@@ -24,7 +24,11 @@ Stop and evaluate after 5. Only start 6 if 1-5 are worth using.
 - An error, a skipped repo or an empty result is a fail, never a pass.
 - Agents may not change criteria, pins, reference tools or expected results to get a pass.
   If one looks wrong, stop and ask.
-- All PoC code is throwaway. The analyzer stays on the PoC branch so later PoCs can reuse it,
-  and is rewritten for real after the ADRs.
+- All PoC code is throwaway and stays on `poc/*` branches. It never goes to `main`. Later PoCs
+  may build on it.
+- The real implementation is a clean rewrite from `main`. Whoever writes it, person or agent,
+  works from the ADRs, the contracts and the PoC results, and does not read or copy PoC code.
+  The branches are kept only so the evidence in the ADRs can be rerun. Before the rewrite, move
+  what it needs to `main`: contracts, and test cases as input and expected output.
 - Done means: `make poc-N` output, the "you judge" items answered, and an ADR with the
   result, also when the answer is no.
