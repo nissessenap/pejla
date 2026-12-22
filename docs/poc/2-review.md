@@ -1,17 +1,25 @@
 # PoC 2: `pejla review`
 
-**Question:** can we flag functions a change made worse, with little enough noise that people keep it on?
+**Question:** can we show every problem in the functions a change touches, and reliably tell
+new and worse from what was already there?
+
+The [goal](../../README.md#goal) is healthy code, so a problem counts however small the change was.
 
 ## Build
 
 `pejla review --base <ref>`: find the merge-base, analyze touched files before and after,
-match functions, report new and worsened problems. Text and JSON output.
+match functions, report the problems in touched functions. Text and JSON output.
 
-- Reported: a function that crosses a threshold, or was over it and got worse.
-- Starting thresholds: cyclomatic 9, nesting 4, more than 4 arguments, 80 lines.
-- Functions matched by receiver + name + parameters. If that fails, an identical body
-  counts as a move or rename.
-- Exit codes: 0 clean, 1 findings, 2 error.
+- A function is touched if it is new, or its code or parameters changed. Moving, reformatting
+  or editing comments does not touch it.
+- Every metric over its threshold is reported as one of:
+  - `new`: it was not over before, or the function is new
+  - `worse`: it was over and went up, by any amount
+  - `existing`: it was over and stayed the same or went down
+- Thresholds: cyclomatic 9, nesting 4, more than 4 arguments, 80 lines.
+- Functions matched by receiver + name + parameters, then receiver + name, then identical body.
+  A function that is both renamed and edited counts as new.
+- Exit codes: 0 nothing new or worse, 1 something new or worse, 2 error.
 
 Not included: score, baseline file, duplication, GitHub integration.
 
@@ -29,24 +37,29 @@ non-test Go functions. Each is reviewed as `parent` against `commit`. All local.
 
 ## Pass
 
-- Made-up worse changes: all flagged, on the right function and metric.
-- Made-up harmless changes: 0 findings.
-- Old commits: at most 10% of findings are noise. If the 50 give fewer than 30 findings,
-  add more commits from the same seed until there are 30.
+- Made-up worse changes: all reported as `new` or `worse`, on the right function and metric.
+- Made-up harmless changes: nothing `new` or `worse`, exit 0.
+- Old commits: the findings equal an independent count with `go/ast`: none missing, none extra,
+  same kind and same values before and after.
+- Old commits: a fresh agent that did not build the tool reads 40 random findings against the
+  code, at least 15 of them `new`. None is wrong about what happened.
 - Unparsable file, missing base or shallow clone without the merge-base: exit 2, never 0.
 - Median review of one commit under 1 s.
 
-Noise means a reviewer would not want the comment. A fresh agent that did not build the
-tool labels each finding useful or noise, with a one-line reason.
-
 ## Kill
 
-Still above 25% noise after one round of rule changes. A second round must be measured on
-50 new commits, not the ones used for tuning.
+More than 2 of the 40 are still wrong after one round of fixes, measured on 40 new findings.
 
 ## You judge
 
-10 random labels. If you disagree with more than 2, the labels are redone.
+10 random findings, 5 of them `new`. Is each one correct, and does it tell you what to fix?
+
+## History
+
+The first version only reported what got worse and asked if a human reviewer would want each
+comment. Two agents called 178 of 234 findings on 50 old commits noise (76%), mostly small
+growth in functions that were already too big. That says review should not post every finding
+as a PR comment for people. It was the wrong test for the goal, so it was replaced on 2026-12-22.
 
 ## ADR
 

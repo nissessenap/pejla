@@ -2,13 +2,14 @@
 
 **Question:** do hotspots and a 1-10 score point at files that later need fixes, better than file size does?
 
-If not, we drop the score. The review in PoC 2 does not need it.
+If not, the score does not rank files. Whether it helps agents as a target is PoC 4.
 
 ## Build
 
 - `pejla hotspots`: files ranked by churn x complexity, both shown next to the rank.
   From `git log --first-parent --numstat -M`.
-- File score 1-10 from function problems. File size is not an input.
+- File score 1-10 from function problems. A file without problems scores 10. File size is not
+  an input. Fixing any problem must raise the score, or an agent can't use it as a target.
 - Default exclude list: lockfiles, generated and vendored code.
 
 Not included: coupling, ownership, trends, database.
@@ -46,7 +47,8 @@ The two are judged separately; one can pass without the other.
 
 ## Kill
 
-- Score fails: drop it, show the list of problems instead.
+- Score fails: don't rank files by it, show the list of problems instead. It is dropped for
+  good only if it also fails in PoC 4.
 - Hotspots don't beat churn alone: rank by churn and show complexity beside it.
 
 Four repos is a small sample. A pass means "worth keeping", not "proven".
@@ -57,4 +59,4 @@ Do the top 10 hotspots look right in a repo you know?
 
 ## ADR
 
-Score or no score; hotspot formula; exclude list.
+Score for ranking or not; hotspot formula; exclude list.

@@ -4,10 +4,10 @@ Each PoC answers one question. In order:
 
 | # | Question | Builds on |
 |---|---|---|
-| [1](1-analyze-go.md) | Can tree-sitter give correct numbers for Go? | - |
-| [2](2-review.md) | Can we flag functions that got worse, without noise? | 1 |
+| [1](1-analyze-go.md) | Can tree-sitter give correct numbers for Go? Yes, but it rejects valid Go: [ADR 0001](../adr/0001-parse-go-with-go-ast.md) | - |
+| [2](2-review.md) | Can we show every problem in the functions a change touches, and tell new from old? | 1 |
 | [3](3-hotspots-score.md) | Do hotspots and a 1-10 score point at the files that get fixed? | 1 |
-| [4](4-agent-value.md) | Do agents write better code with pejla? CLI or MCP? | 2 |
+| [4](4-agent-value.md) | Do agents write better code with pejla? Does a score to reach help? CLI or MCP? | 2, 3 |
 | [5](5-scala.md) | Does the same approach work for Scala? | 1 |
 | [6](6-server.md) | Does "CI pushes metrics" work for many repos? | 3 |
 
@@ -24,6 +24,7 @@ Stop and evaluate after 5. Only start 6 if 1-5 are worth using.
 - An error, a skipped repo or an empty result is a fail, never a pass.
 - Agents may not change criteria, pins, reference tools or expected results to get a pass.
   If one looks wrong, stop and ask.
-- Analyzer code is kept. Scripts and glue under `poc/` are throwaway.
+- All PoC code is throwaway. The analyzer stays on the PoC branch so later PoCs can reuse it,
+  and is rewritten for real after the ADRs.
 - Done means: `make poc-N` output, the "you judge" items answered, and an ADR with the
   result, also when the answer is no.

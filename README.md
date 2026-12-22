@@ -5,11 +5,27 @@
 pejla measures how healthy your code is and where it hurts: per-function code
 smells, a 1–10 score, and hotspots and change coupling from git history.
 
+## Goal
+
+Healthy code that both people and coding agents can work in. pejla shows how
+healthy code is now, whatever the size of the latest change, and gives agents a
+clear list of what to fix and a target to reach: review, refactor, measure again.
+
+Every new feature should serve that. The idea comes from CodeScene's work on code
+health. Their results are for their own metric; pejla has to prove its own.
+
+- [How Code Health Determines AI Performance](https://codescene.com/hubfs/whitepapers/AI-Ready-Code-How-Code-Health-Determines-AI-Performance.pdf) (whitepaper, PDF): agents introduce more defects in unhealthy code
+- [Refactoring at Scale with Agents](https://codescene.com/blog/case-study-refactoring-at-scale-with-agents): 300k lines brought to a perfect score, with the metric as feedback
+- [Practices I Abandoned with Agents](https://adamtornhill.substack.com/p/practices-i-abandoned-with-agents): larger steps, still driven by a failing test
+- [The Cost of Faster Coding](https://adamtornhill.substack.com/p/compressed-cognition-the-hidden-cost): automate checks, because people can't review every detail
+- [CodeHealth MCP](https://codescene.com/product/code-health-mcp): the closest existing product
+
 One Go binary that runs where the code already is:
 
 - **CLI**: `pejla analyze`, `pejla review --base <ref>`, `pejla hotspots`
 - **MCP server** over stdio for coding agents: `pejla mcp`
-- **CI step** that flags functions a PR made worse
+- **CI step** that shows the problems in the functions a PR touched, and fails if it
+  added or worsened any
 - **Optional server** (`pejla serve`, Postgres + web UI) for org-wide views,
   fed metrics by CI. It never receives source code.
 
