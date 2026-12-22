@@ -20,6 +20,7 @@ Postgres for org-wide views.
 | Go parsed with `go/ast`, other languages with tree-sitter in-process | [ADR 0001](adr/0001-parse-go-with-go-ast.md). Same smell definitions across languages; tree-sitter needs cgo |
 | If we build MCP: stdio, in the same binary | The agent already has the working tree; nothing is uploaded |
 | Review lists every problem in touched functions; only new or worse ones fail | [ADR 0002](adr/0002-review-lists-all-problems.md). The goal is healthy code, not small diffs. Old problems are shown without blocking a one-line fix |
+| Files ranked by churn x complexity; the 1-10 score is for people, agents get the list | [ADR 0003](adr/0003-hotspots-rank-score-does-not.md). The score did not find later fixes better than file size |
 | No way to ignore a finding | [ADR 0002](adr/0002-review-lists-all-problems.md). An agent would use it instead of fixing the code |
 | PR gate compares functions at merge-base and head | No baseline file to maintain; does not depend on the score |
 | Functions matched by receiver/class + name + parameters, not line | Lines shift when code is added above |
@@ -28,9 +29,9 @@ Postgres for org-wide views.
 
 ## Open, settled by [proofs of concept](poc/README.md)
 
-- Do agents need MCP, or is the CLI enough?
-- Does a 1-10 score rank risky files better than lines of code, and does it help agents as a
-  target? If neither, drop it.
+- Own checks, or a wrapper around existing linters that adds before/after, history, score and UI?
+- Do agents need MCP, or is the CLI enough? After that.
+- How to add up a score for a whole repo.
 - Server ingest: leaning towards CI pushing metrics, so the server never sees code.
 - Scala counting rules.
 - Whether to store commit author identity (ownership views) on the server.

@@ -1,62 +1,60 @@
-# PoC 4: does pejla help agents?
+# PoC 4: does pejla give an agent more than existing linters?
 
-**Question:** does an agent write better code when it gets the problems, does a score to reach
-help further, and is MCP better than just the CLI?
+**Question:** does an agent write healthier code with pejla than with the linters that already
+exist? If not, pejla should wrap linters and add what they lack: before/after, history, score, UI.
 
-An MCP server is easy to build, so building one proves little. This tests whether we need it.
+A small trial to learn from, not proof.
 
 ## Compare
 
 | Setup | What the agent gets |
 |---|---|
-| A | Nothing |
-| B | The CLI, and one line in CLAUDE.md: run `pejla review` before finishing |
-| S | As B, plus the file score, and the line says: bring the files you touch to 10 |
-| C | A minimal stdio MCP server with one tool, `review`, and the same line pointing at it |
+| A | `golangci-lint` with its default linters. None of them checks complexity |
+| B | As A, plus its complexity linters: `gocyclo`, `nestif`, `funlen`, `revive` argument-limit |
+| C | As A, plus pejla |
 
-Same model, prompt and limits in all four. Any other tools the agent has are identical.
+Limits in B are set as close to pejla's as the linters allow. In all three, one line in CLAUDE.md
+says to run the tool and leave no problems in the code you touch. Same model, prompt and limits.
+CLI only: no MCP, and the score is not a target ([ADR 0003](../adr/0003-hotspots-rank-score-does-not.md)).
 
 ## Tasks
 
-10 old commits from the PoC 1 repos that add behaviour, come with tests, and touch
-functions near a threshold. The agent starts at the parent commit and gets a description
-of the behaviour, not the diff. The commit's tests are hidden and used to check the result.
-No git history after the parent commit and no network, so the answer can't be looked up.
+One small public Go repo that has old problems, pinned before the first run:
 
-3 runs per task and setup: 120 runs. Runs from the four setups are mixed, not run in blocks.
+1. **Feature:** an old commit that adds behaviour in or near a bad function. The agent gets a
+   description, not the diff. The commit's tests are hidden and check the result.
+2. **Refactor:** bring one bad package to zero problems. The existing tests must still pass.
 
-First do 2 tasks x 4 setups x 1 run. That checks the setup and gives a cost estimate.
-**Ask before starting the full 120.**
+2 tasks x 3 setups = 6 runs. No network, and no git history after the start commit.
+
+## Before the first run
+
+pejla must do these, or the trial tests its rough edges and not the idea:
+
+- List all problems in a repo, a directory or a file, worst first, also when nothing changed.
+- One entry per function with all its metrics, the line of the deepest nesting, and the largest
+  block that could be moved out.
+- Length without comments and blank lines, so that deleting comments is not a fix.
 
 ## Measure
 
-- Problems left in the functions the agent touched, and how many are new or worse. Counted with
-  gocyclo and an independent `go/ast` count, not with pejla.
-- Size of the diff outside the task, as the price of cleaning up.
-- Hidden tests passing.
-- Tokens and time.
-- Did the agent run the review, and did it act on the findings?
-
-## Pass
-
-- C's `review` returns the same findings as the CLI for the same change.
-- **pejla helps:** B, S or C leaves at least 30% fewer problems than A, and passes
-  at most 1 fewer of its 30 test runs.
-- **The score helps:** S leaves at least 20% fewer problems than B, with no more test failures.
-- **MCP is worth it:** C leaves at least 20% fewer problems than B, or the agent
-  uses it in at least 20 percentage points more of the runs, with no more test failures.
+- Problems left in the touched functions, new and worse ones counted apart. Counted with `gocyclo`
+  and an independent `go/ast` count, not with pejla or golangci-lint.
+- Tests passing, size of the diff, tokens and time.
+- Did the agent run the tool, and what did it do with the output?
 
 ## Outcome
 
-- pejla doesn't help: improve the findings before building anything more for agents.
-- The score adds nothing, and it failed in PoC 3 too: drop it.
-- It helps, MCP adds nothing: ship the CLI and a hook, postpone MCP.
-- MCP is better: build it, and choose tools from what the agents used.
+- B is as good as C: wrap existing linters, and write a rule only where none exists.
+- C is better: find out which part did it, and keep that.
+- A is as good as both: the lists don't help agents. Focus on the UI for people.
+- Unclear: decide if more runs are worth it. Ask first.
 
 ## You judge
 
-Read 5 diffs from B, S or C. Is the code better, or just split into pointless helper functions?
+Read all 6 diffs without knowing the setup. Which code would you rather maintain? Is it better, or
+just split into pointless helper functions?
 
 ## ADR
 
-CLI or MCP for agents; the tool list if MCP; score as a target or not.
+Own checks or a wrapper around linters. MCP or CLI is a later question.

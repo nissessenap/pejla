@@ -6,8 +6,8 @@ Each PoC answers one question. In order:
 |---|---|---|
 | [1](1-analyze-go.md) | Can tree-sitter give correct numbers for Go? Yes, but it rejects valid Go: [ADR 0001](../adr/0001-parse-go-with-go-ast.md) | - |
 | [2](2-review.md) | Can we show every problem in the functions a change touches, and tell new from old? | 1 |
-| [3](3-hotspots-score.md) | Do hotspots and a 1-10 score point at the files that get fixed? | 1 |
-| [4](4-agent-value.md) | Do agents write better code with pejla? Does a score to reach help? CLI or MCP? | 2, 3 |
+| [3](3-hotspots-score.md) | Do hotspots and a 1-10 score point at the files that get fixed? Not better than file size: [ADR 0003](../adr/0003-hotspots-rank-score-does-not.md) | 1 |
+| [4](4-agent-value.md) | Do agents write healthier code with pejla than with existing linters? | 2 |
 | [5](5-scala.md) | Does the same approach work for Scala? | 1 |
 | [6](6-server.md) | Does "CI pushes metrics" work for many repos? | 3 |
 

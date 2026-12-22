@@ -1,8 +1,10 @@
 # PoC 3: hotspots and score
 
+**Result:** no for both. Hotspots still beat churn alone: [ADR 0003](../adr/0003-hotspots-rank-score-does-not.md).
+
 **Question:** do hotspots and a 1-10 score point at files that later need fixes, better than file size does?
 
-If not, the score does not rank files. Whether it helps agents as a target is PoC 4.
+If not, the score does not rank files.
 
 ## Build
 
@@ -47,9 +49,8 @@ The two are judged separately; one can pass without the other.
 
 ## Kill
 
-- Score fails: don't rank files by it, show the list of problems instead. It is dropped for
-  good only if it also fails in PoC 4.
-- Hotspots don't beat churn alone: rank by churn and show complexity beside it.
+- Score fails: don't rank files by it, show the list of problems instead.
+- Hotspots don't beat churn alone (same 0.02 rule, set before the final test): rank by churn and show complexity beside it.
 
 Four repos is a small sample. A pass means "worth keeping", not "proven".
 
