@@ -1,0 +1,29 @@
+# Proofs of concept
+
+Each PoC answers one question. In order:
+
+| # | Question | Builds on |
+|---|---|---|
+| [1](1-analyze-go.md) | Can tree-sitter give correct numbers for Go? | - |
+| [2](2-review.md) | Can we flag functions that got worse, without noise? | 1 |
+| [3](3-hotspots-score.md) | Do hotspots and a 1-10 score point at the files that get fixed? | 1 |
+| [4](4-agent-value.md) | Do agents write better code with pejla? CLI or MCP? | 2 |
+| [5](5-scala.md) | Does the same approach work for Scala? | 1 |
+| [6](6-server.md) | Does "CI pushes metrics" work for many repos? | 3 |
+
+Stop and evaluate after 5. Only start 6 if 1-5 are worth using.
+
+## Rules for all PoCs
+
+- Everything runs locally on linux/amd64. No CI, no releases, nothing posted to GitHub.
+- One command per PoC: `make poc-N`. It prints each criterion with its number and
+  pass/fail, and exits 0 only if all pass. `make poc-N QUICK=1` runs a small subset in
+  under a minute, for the edit loop.
+- Public repos at the commits pinned in the PoC page, cloned to a gitignored cache.
+  Running on private code locally is fine; nothing from it gets committed.
+- An error, a skipped repo or an empty result is a fail, never a pass.
+- Agents may not change criteria, pins, reference tools or expected results to get a pass.
+  If one looks wrong, stop and ask.
+- Analyzer code is kept. Scripts and glue under `poc/` are throwaway.
+- Done means: `make poc-N` output, the "you judge" items answered, and an ADR with the
+  result, also when the answer is no.

@@ -13,12 +13,13 @@ One Go binary that runs where the code already is:
 - **Optional server** (`pejla serve`, Postgres + web UI) for org-wide views,
   fed metrics by CI. It never receives source code.
 
-No telemetry. Nothing leaves your machine unless you send it to your own server.
+No telemetry. No code or metrics leave your machine unless you send them to your
+own server. Auto-update checks for new releases and can be turned off.
 
 ## Status
 
-Pre-alpha: design and proofs of concept. Decisions are recorded in
-[docs/adr](docs/adr).
+Pre-alpha: design and proofs of concept. See
+[docs/architecture.md](docs/architecture.md) and [docs/adr](docs/adr).
 
 ## Licence
 
