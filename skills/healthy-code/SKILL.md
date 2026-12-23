@@ -30,20 +30,29 @@ If nobody can answer, take the second and say what it left.
 4. **Read for what the check misses:** near copies, files that mix subjects, names that say nothing.
 5. **Finish** when the goal is met on every file you touched. Run the check on the whole change against the base. List each problem that is left, with the reason.
 
-In a refactoring of several files, keep a `PLAYBOOK.md`: which kinds of change worked here, when not to use them, and what failed. Read it first and improve it as you go.
+## Large refactorings: keep a playbook
+
+When the work covers several files, or several agents or sessions, keep a `PLAYBOOK.md` in the repo. It carries what you learn in one file to the next.
+
+- **Before each file:** read it, and use what fits.
+- **After each file:** add what you learned. One entry per kind of change: when to use it, how, a short before and after from this repo, and when not to.
+- **Write down what failed too,** and why, so nobody tries it again.
+- **Correct it** when an entry turns out wrong. Keep it short enough to read every time.
+
+Take one file at a time, and start with a small one to get the first entries.
 
 ## What a good fix looks like
 
 - Each new function does one thing, and its name says what. A reader can understand the caller without opening it.
 - Return early instead of nesting. Put a rule that is used in several places in one place.
-- Arguments that travel together become a type when they are something with a name: a branch, a page, a committer. Look for an existing type first.
+- Values that are always passed together become a type, if the group has a natural name in this domain. Look for an existing type first.
 
 ## What is not a fix
 
 The check is a signal, not the goal. These satisfy it and make the code worse:
 
-- cutting a function in pieces named `part1`, `helper` or `doRest`, or that only make sense together
-- packing unrelated arguments in a type, or passing many variables along just to move a block out
+- cutting a function in pieces that have no clear name, or only make sense together
+- grouping unrelated values only to make a list shorter
 - joining lines, or hiding branches in clever expressions
 - turning a check off, changing its limits, or adding an exception
 
