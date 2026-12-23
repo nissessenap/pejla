@@ -4,14 +4,15 @@ Each PoC answers one question. In order:
 
 | # | Question | Builds on |
 |---|---|---|
-| [1](1-analyze-go.md) | Can tree-sitter give correct numbers for Go? Yes, but it rejects valid Go: [ADR 0001](../adr/0001-parse-go-with-go-ast.md) | - |
+| [1](1-analyze-go.md) | Can tree-sitter give correct numbers for Go? Yes, but it rejects valid Go: [ADR 0001](https://github.com/NissesSenap/pejla/blob/a944d6e/docs/adr/0001-parse-go-with-go-ast.md) | - |
 | [2](2-review.md) | Can we show every problem in the functions a change touches, and tell new from old? | 1 |
-| [3](3-hotspots-score.md) | Do hotspots and a 1-10 score point at the files that get fixed? Not better than file size: [ADR 0003](../adr/0003-hotspots-rank-score-does-not.md) | 1 |
-| [4](4-agent-value.md) | Do agents write healthier code with pejla than with existing linters? No, but limits and a skill help: [ADR 0004](../adr/0004-wrap-existing-linters.md) | 2 |
-| [5](5-wrapper.md) | Can linters give one list of new, worse and old problems, for Go and Scala? Not for the basics, so we measure those ourselves: [ADR 0005](../adr/0005-measure-the-basics-ourselves.md) | 2, 4 |
+| [3](3-hotspots-score.md) | Do hotspots and a 1-10 score point at the files that get fixed? Not better than file size: [ADR 0003](https://github.com/NissesSenap/pejla/blob/a944d6e/docs/adr/0003-hotspots-rank-score-does-not.md) | 1 |
+| [4](4-agent-value.md) | Do agents write healthier code with pejla than with existing linters? No, but limits and a skill help: [ADR 0004](https://github.com/NissesSenap/pejla/blob/a944d6e/docs/adr/0004-wrap-existing-linters.md) | 2 |
+| [5](5-wrapper.md) | Can linters give one list of new, worse and old problems, for Go and Scala? Not for the basics, so we measure those ourselves: [ADR 0005](https://github.com/NissesSenap/pejla/blob/a944d6e/docs/adr/0005-measure-the-basics-ourselves.md) | 2, 4 |
 | [6](6-server.md) | Does "CI pushes metrics" work for many repos? | 3 |
 
-Stop and evaluate after 5. Only start 6 if 1-5 are worth using.
+1-5 are done and 6 was not run. [ADR 0006](../adr/0006-wrap-linters-build-the-rest.md) replaces the ADRs
+linked above, and takes over from here.
 
 ## Rules for all PoCs
 

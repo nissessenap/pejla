@@ -1,8 +1,7 @@
 # pejla
 
 Go code-health tool: one binary (CLI, stdio MCP, CI step, optional server).
-Overview and quick decisions: `docs/architecture.md`. Larger decisions: `docs/adr/`.
-Read them before changing architecture.
+Overview: `docs/adr/0006-wrap-linters-build-the-rest.md`. Read it before changing architecture.
 
 ## Goal
 
@@ -25,5 +24,5 @@ Background and sources: the goal in `README.md`. If a task drifts from this, say
 - PoC code lives on `poc/*` branches and never goes to `main`. The real implementation is a clean
   rewrite: don't read or copy PoC code for it. See `docs/poc/README.md`.
 - Test data must be public code. Never commit code, results or repo names from private repos.
-- Small decision: one row in `docs/architecture.md`. ADR only if contested, costly to reverse, or a PoC result.
+- Small decision: explain it in the pull request. ADR only if contested, costly to reverse, or a PoC result.
 - New ADR: copy `docs/adr/template.md`, next number, keep it short.

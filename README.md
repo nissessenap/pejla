@@ -7,9 +7,10 @@ smells, a 1–10 score, and hotspots and change coupling from git history.
 
 ## Goal
 
-Healthy code that both people and coding agents can work in. pejla shows how
-healthy code is now, whatever the size of the latest change, and gives agents a
-clear list of what to fix and a target to reach: review, refactor, measure again.
+Get the best possible code out of agents, in feature work and in large refactorings:
+healthy code that both people and agents can work in. Fixed rules decide what is
+unhealthy, whatever the size of the latest change. A skill guides how to fix it, with a
+clear list and a target. A UI shows an organisation where to focus.
 
 Every new feature should serve that. The idea comes from CodeScene's work on code
 health. Their results are for their own metric; pejla has to prove its own.
@@ -35,7 +36,7 @@ own server. Auto-update checks for new releases and can be turned off.
 ## Status
 
 Pre-alpha: design and proofs of concept. See
-[docs/architecture.md](docs/architecture.md) and [docs/adr](docs/adr). Planning to let
+[ADR 0006](docs/adr/0006-wrap-linters-build-the-rest.md) for the overview. Planning to let
 agents clean up a lot of old code? Read [this](docs/large-refactorings.md) first.
 
 [skills/healthy-code](skills/healthy-code/SKILL.md) is a skill for coding agents. It works with

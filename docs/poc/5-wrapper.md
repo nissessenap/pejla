@@ -1,7 +1,7 @@
 # PoC 5: one list from existing linters, for Go and Scala
 
 **Question:** can pejla take its numbers from existing linters, in two languages, and still tell new,
-worse and old problems apart? [ADR 0004](../adr/0004-wrap-existing-linters.md) says to wrap linters;
+worse and old problems apart? [ADR 0004](https://github.com/NissesSenap/pejla/blob/a944d6e/docs/adr/0004-wrap-existing-linters.md) says to wrap linters;
 this tests if it works.
 
 ## Tools
@@ -51,7 +51,7 @@ project). lizard is not used at all: on hugo it missed 18% of the Go functions o
 | lichess-org/lila | `f0a3c843cda1cc5966f8b6a604182aae73ebfce3` | 3 |
 
 **Result:** all pass except 6 for Go: only 3 of 20 changes that add nesting were found. The kill rule applies
-to Go: we keep our own measuring. See [ADR 0005](../adr/0005-measure-the-basics-ourselves.md).
+to Go: we keep our own measuring. See [ADR 0005](https://github.com/NissesSenap/pejla/blob/a944d6e/docs/adr/0005-measure-the-basics-ourselves.md).
 
 ## Trial with agents
 
@@ -86,4 +86,4 @@ simple `match` arms counted too hard?
 
 ## ADR
 
-Whether [ADR 0001](../adr/0001-parse-go-with-go-ast.md) still stands: our own Go numbers, or the linter's.
+Whether [ADR 0001](https://github.com/NissesSenap/pejla/blob/a944d6e/docs/adr/0001-parse-go-with-go-ast.md) still stands: our own Go numbers, or the linter's.

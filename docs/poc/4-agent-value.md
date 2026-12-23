@@ -17,7 +17,7 @@ A small trial to learn from, not proof.
 
 Limits in B are set as close to pejla's as the linters allow. In all five, one line of standing
 instructions says to run the tool and leave no problems in the code you touch. Same model, prompt and limits.
-CLI only: no MCP, and the score is not a target ([ADR 0003](../adr/0003-hotspots-rank-score-does-not.md)).
+CLI only: no MCP, and the score is not a target ([ADR 0003](https://github.com/NissesSenap/pejla/blob/a944d6e/docs/adr/0003-hotspots-rank-score-does-not.md)).
 
 ## Tasks
 

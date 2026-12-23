@@ -1,6 +1,6 @@
 # PoC 3: hotspots and score
 
-**Result:** no for both. Hotspots still beat churn alone: [ADR 0003](../adr/0003-hotspots-rank-score-does-not.md).
+**Result:** no for both. Hotspots still beat churn alone: [ADR 0003](https://github.com/NissesSenap/pejla/blob/a944d6e/docs/adr/0003-hotspots-rank-score-does-not.md).
 
 **Question:** do hotspots and a 1-10 score point at files that later need fixes, better than file size does?
 
