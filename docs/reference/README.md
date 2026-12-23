@@ -8,7 +8,7 @@ These are test results and notes, **not decisions**. What we are building is in
 | [Existing tools](existing-tools.md) | Can we use a finished product? | None covers both agents and a whole organisation |
 | [Linter output](linter-output.md) | What do linters give us, for the shared format? | Values are often in text, and sometimes missing |
 | [Linter setup](linter-setup/README.md) | Which linters and settings find what? | Configs that worked on small test files |
-| [Wrapping linters](wrapping-linters.md) | Can pejla get all numbers from linters? | Yes for Go, except nesting. Scala needed a rule of our own |
+| [Wrapping linters](wrapping-linters.md) | Can pejla get all numbers from linters? | Yes for Go, with revive run directly. Scala needed a rule of our own |
 | [Counting rules](counting-rules.md) | What counts as complexity, nesting and so on? | Our rules for Go and Scala, CodeScene's limits |
 | [Review](review.md) | Can we tell new, worse and existing problems apart? | Yes, with our own counter for Go. With linters, only as well as they count |
 | [Hotspots and score](hotspots-and-score.md) | Do they point at the right files? How do we score a repo? | No better than file size. A repo score must count per function |
@@ -37,8 +37,8 @@ All public. "PoC 1-5" were our five proofs of concept, on 22-23 December 2026.
 
 ## Rerunning a test
 
-The test code is on the branch `poc/5-wrapper`, which contains all five PoCs. **It was not pushed when this was written**,
-so it may only exist on Edvin's computer. There, `make poc-1`, `poc-2`, `poc-3` and `poc-5` run the checks, and
+The test code is on the branch `poc/5-wrapper`, which contains all five PoCs. **It is only on Edvin's computer**, and will
+be deleted when the new Scala rule has been checked against it. There, `make poc-1`, `poc-2`, `poc-3` and `poc-5` run the checks, and
 `QUICK=1` a small part. It is only for checking these results: the real code is written from scratch, without
 reading or copying it. The original test plans, with what counted as a pass, are in the
 [git history](https://github.com/NissesSenap/pejla/tree/a944d6e/docs/poc).

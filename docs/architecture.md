@@ -45,6 +45,7 @@ The same CLI runs on the laptop and in CI, so with the same linter versions they
 | What | Choice |
 |---|---|
 | Rules for Go, Python, TypeScript | Existing linters, with our config |
+| Go linter | [revive](https://github.com/mgechev/revive), run directly and not through golangci-lint |
 | Rules for Scala | One small Scalafix rule of our own, as we found no linter that covers it well |
 | Copied code | An existing tool, jscpd or PMD's CPD |
 | CLI, storage, UI | Our own |
@@ -53,14 +54,15 @@ The same CLI runs on the laptop and in CI, so with the same linter versions they
 | Fail or warn | A setting in the CLI. Turning pejla on must not break everyone's CI |
 | Limits | Start from [CodeScene's](reference/counting-rules.md#limits), and adjust as we learn |
 | Installing linters | The user does it. pejla uses what is on the machine, and gives an error if a linter it needs is missing |
-| Accepting a problem | With the linter's own way, such as `//nolint`. pejla has no rules or exceptions of its own |
+| Accepting a problem | With the linter's own way, such as `//nolint`. pejla has no rules or exceptions of its own, but lists these as "accepted" |
+| New, worse or existing | Not in the first version. Later, by comparing with the numbers that main has stored |
 | MCP | After the CLI. Local checks over stdio. Possibly HTTP later, for data about the organisation |
 
 We don't want to maintain linters: every language has its own syntax, and it keeps changing.
 
 What follows from this:
 
-- A problem that someone accepted is gone from the linter's output, so pejla can't show or count it.
+- Linters must run so that accepted problems are still reported. [How, for each linter](reference/linter-output.md#problems-that-someone-accepted).
 - Our Scala rule must report through Scalafix, so that `scalafix:off` works on it. The one in our test didn't.
 - Two machines can have different linter versions and get different answers. pejla should show the versions, and
   say which ones it is tested with.
@@ -72,7 +74,7 @@ What follows from this:
 
 ```mermaid
 flowchart LR
-  code["Code"] --> go["Go:<br>golangci-lint"]
+  code["Code"] --> go["Go:<br>revive"]
   code --> scala["Scala:<br>Scalafix + our rule"]
   code --> copies["Copied code:<br>jscpd or CPD"]
   go --> format["One format"]
@@ -80,22 +82,25 @@ flowchart LR
   copies --> format
   git["git history"] --> hot["Hotspots"]
   format --> hot
-  format --> review["review: new, worse<br>or existing"]
+  format --> review["review: problems in<br>what you touched"]
   format --> report["report: sent<br>to the server"]
   hot --> report
 ```
 
-- `pejla review` runs the linters on the base and on the current code. It lists every problem in the
-  functions a change touches, as new, worse or existing. [How we did that in a test](reference/review.md).
+- `pejla review` runs the linters on the current code, and lists every problem in the functions a change touches.
+  `git diff` tells which those are.
+- **Later it also says new, worse or existing.** Main stores the numbers for every function on each merge, starting when a repo
+  joins. Review then compares with the commit the branch started from, so no old code is linted. Without stored
+  numbers for that commit, it only lists the problems. A renamed or moved function will look new.
 - Agents work from that list, and the target is zero. The score is an overview for people.
 - **Decided:** a file that can't be parsed, or a linter that fails, is an error and never a pass. A file that a linter skipped is listed.
 
-**The format is the hardest part, and comes first.** To say "worse", each entry needs at least the fields below. An
+**The format is the hardest part, and comes first.** Each entry needs at least the fields below. An
 example of what it could look like, to be changed when we try it on real output:
 
 ```json
 {"file":"server.go","function":"(*Server).Start","first_line":10,"last_line":95,
- "rule":"complexity","value":23,"limit":9,"linter":"gocyclo"}
+ "rule":"complexity","value":23,"limit":9,"linter":"revive"}
 ```
 
 | Field | Example | Difficulty |
@@ -127,7 +132,7 @@ sequenceDiagram
   API->>DB: Store under repo and commit
 ```
 
-- **What is sent:** repo, commit and time; the entries above; for each new commit, which files changed and
+- **What is sent:** repo, commit and time; the entries above, for every function; for each new commit, which files changed and
   how many lines. No code and no author names.
 - **First run:** the server knows no commit, so CI sends the whole git history. Hotspots work from day one. Trends for
   linter problems start that day.
@@ -173,16 +178,15 @@ Step 3 can start while step 2 is in use, as trends need time to build up.
 
 These come first, as step 1 depends on them:
 
-- **How do we get all values from golangci-lint and still respect `//nolint`?** With low limits, a function with `//nolint` disappears
-  completely, also from hotspots. Files for another operating system are skipped without a word. Suggestion: run it in the repo, accept
-  the first, and list the skipped files.
+- **How does pejla know that a problem in Go was accepted?** revive doesn't read `//nolint`, so it reports everything. Suggestion: pejla finds the
+  comment with Go's parser, and marks the problem.
 - **Who finds where a function starts and ends?** Suggestion: Go's own parser for Go, and our rule for Scala. Python and TypeScript
   linters mostly give the line of the function.
-- **How do we read the base in a review?** Linters need files on disk. Suggestion: a temporary `git worktree`.
 
 The rest can wait until they come up:
 
-- **Nesting in Go** needs revive 1.18.0, and golangci-lint had 1.17.1 on 2026-12-23. Until it is updated, `range` loops are missed.
+- **Nesting in Go:** revive counts each `else if` as one level deeper, so a long flat chain looks deep. Suggestion: accept it at first, and
+  propose a setting to revive if it's in the way.
 - **jscpd or CPD?** Suggestion: jscpd, as it also finds near copies. We installed it with npm. CPD needs Java.
 - **What is the default, fail or warn?** Suggestion: warn.
 - **How do users get our Scala rule?** Scalafix can load one from a published package.

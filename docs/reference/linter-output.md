@@ -96,6 +96,22 @@ lizard (`--csv`) gives every function with all values, also those under a limit.
 SARIF is a standard format that golangci-lint, complexipy, biome, jscpd and ast-grep can write, according to their help. It has a place for file, line, rule and text,
 but no common place for the value. We have not compared their output.
 
+## Problems that someone accepted
+
+Tested on 2026-12-23 with one accepted problem for each linter:
+
+| Linter | How to see it |
+|---|---|
+| eslint | In `suppressedMessages` in the JSON output, with the reason |
+| ruff | `--ignore-noqa` |
+| pylint | `--enable=suppressed-message`. Gives the rule, but not the value |
+| complexipy | `--no-ignore` |
+| gocyclo, gocognit, revive, run directly | They don't read `//nolint`, so it is reported as usual. A `//revive:disable` does hide it |
+| golangci-lint | We found no way |
+| Scalafix | No flag found. Our own rule can report it |
+
+We didn't look at jscpd, CPD or ast-grep.
+
 ## What this means for the format
 
 1. **Finding the function** takes its first and last line, so that a line can be matched to it. Something must read the code for that. In Go
@@ -103,4 +119,4 @@ but no common place for the value. We have not compared their output.
 2. **Finding the value** means one pattern for each rule and linter version. Pin versions, and test on a file with known numbers, so that a
    changed text gives an error and not silence.
 3. **"Over" is counted in two ways:** gocyclo with 9 reports from 10. In our tests, 9 was already a problem.
-4. **Suppressed problems are gone** from the output (`//nolint`), so pejla can't show or count them.
+4. **revive has no function name, and no value for nesting.** The rest of its values are in the text.

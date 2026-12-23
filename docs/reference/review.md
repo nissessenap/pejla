@@ -1,5 +1,8 @@
 # Review: new, worse or existing
 
+This compares two versions of the code by measuring both. The plan is now to compare with numbers that main has stored, see
+[architecture](../architecture.md#in-one-repo-from-linters-to-one-list). What new and worse mean is the same, but matching by body needs the old code.
+
 **Question:** can we show every problem in the functions a change touches, and tell new from old? (PoC 2)
 
 ## How it worked

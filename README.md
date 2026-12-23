@@ -23,10 +23,10 @@ health. Their results are for their own metric; pejla has to prove its own.
 
 One Go binary that runs where the code already is:
 
-- **CLI**: `pejla review --base <ref>` for a change, `pejla report` for the server
+- **CLI**: `pejla review` for a change, `pejla report` for the server
 - **MCP server** over stdio for coding agents, after the CLI
-- **CI step** that shows the problems in the functions a PR touched. A setting decides if new or
-  worse ones fail the build
+- **CI step** that shows the problems in the functions a PR touched. A setting decides if
+  they fail the build
 - **Optional server** (`pejla serve`, Postgres + web UI) for org-wide views,
   fed metrics by CI. It never receives source code.
 

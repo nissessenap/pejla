@@ -29,6 +29,20 @@ golangci-lint 2.15.0 in a small repo with the lowest limit: a function with `//n
 - **Nesting has since been fixed** in [revive 1.18.0](https://github.com/mgechev/revive/releases/tag/v1.18.0). We tried it on one small file.
 - The length problem goes away with `ignore-comments: false` in `funlen`, but then comments count as lines.
 
+## revive run directly, 2026-12-23
+
+golangci-lint hides problems with `//nolint`, so we tried [revive](https://github.com/mgechev/revive) 1.18.0 by itself, on the five Go repos. We gave it
+the file names, and limits of 0 to get every value.
+
+- **Fast:** 0.2 s or less for each whole repo. It needs no dependencies, and also reads files for other operating systems.
+- **Complexity:** the same as gocyclo, except that revive counts `default`. That explained every one of the 1,156 differences in 31,343 functions.
+- **Generated files** are left out, as we want. They were the only functions missing.
+- **Nesting:** first it looked wrong, with 764 deep functions where our counter had 1,777. The definitions differ: revive starts again from 0 in a closure, and
+  counts `else if` as one level deeper. With those rules, our count found the same 764 and one more.
+- **A file that doesn't parse gives exit code 0.** pejla has to check for that itself, or a broken file passes.
+
+Its numbers for arguments, length and cognitive complexity were not compared with anything.
+
 ## How we did it, Scala
 
 We found no linter that handled nesting, so we wrote a rule of about 250 lines for [Scalafix](https://github.com/scalacenter/scalafix) 0.14.10. Copied

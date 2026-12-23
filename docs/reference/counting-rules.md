@@ -30,6 +30,7 @@ In Scala, copies of 50-75 tokens were mostly argument lists. From 75 they were b
 - **Complexity:** as gocyclo v0.6.0. 1, plus one for each `if`, `for`, `case`, `&&` and `||`. `default` adds nothing.
 - **Cognitive complexity:** as gocognit v1.3.0.
 - **Nesting:** the body is 0. `if`, `for`, `switch`, `select` and a closure add 1. `else if` and `case` add nothing.
+- **revive differs,** and is what we plan to use: `default` adds 1 to complexity, `else if` adds a level, and a closure starts again from 0.
 - **Arguments:** `a, b int` is 2. The receiver is not counted.
 - **Length:** first with every line, then without comments and blank lines. Otherwise deleting comments is a "fix".
 - **What is a function:** declared functions, and function literals directly in a package-level `var`. Closures in other values, such as
