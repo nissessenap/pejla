@@ -35,7 +35,8 @@ own server. Auto-update checks for new releases and can be turned off.
 ## Status
 
 Pre-alpha: design and proofs of concept. See
-[docs/architecture.md](docs/architecture.md) and [docs/adr](docs/adr).
+[docs/architecture.md](docs/architecture.md) and [docs/adr](docs/adr). Planning to let
+agents clean up a lot of old code? Read [this](docs/large-refactorings.md) first.
 
 ## Licence
 

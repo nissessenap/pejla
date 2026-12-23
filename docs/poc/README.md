@@ -8,7 +8,7 @@ Each PoC answers one question. In order:
 | [2](2-review.md) | Can we show every problem in the functions a change touches, and tell new from old? | 1 |
 | [3](3-hotspots-score.md) | Do hotspots and a 1-10 score point at the files that get fixed? Not better than file size: [ADR 0003](../adr/0003-hotspots-rank-score-does-not.md) | 1 |
 | [4](4-agent-value.md) | Do agents write healthier code with pejla than with existing linters? No, but limits and a skill help: [ADR 0004](../adr/0004-wrap-existing-linters.md) | 2 |
-| [5](5-wrapper.md) | Can linters give one list of new, worse and old problems, for Go and Scala? | 2, 4 |
+| [5](5-wrapper.md) | Can linters give one list of new, worse and old problems, for Go and Scala? Not for the basics, so we measure those ourselves: [ADR 0005](../adr/0005-measure-the-basics-ourselves.md) | 2, 4 |
 | [6](6-server.md) | Does "CI pushes metrics" work for many repos? | 3 |
 
 Stop and evaluate after 5. Only start 6 if 1-5 are worth using.

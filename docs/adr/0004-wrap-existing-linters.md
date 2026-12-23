@@ -1,6 +1,6 @@
 # 0004: Use existing linters to find problems; pejla adds before/after, history, score and UI
 
-- Status: accepted
+- Status: accepted. Changed by [ADR 0005](0005-measure-the-basics-ourselves.md): pejla measures the four basics itself
 - Date: 2026-12-22
 
 ## Context

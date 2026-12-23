@@ -1,6 +1,6 @@
 # 0002: Review lists every problem in touched functions, and fails on new or worse
 
-- Status: accepted
+- Status: accepted. Changed by [ADR 0005](0005-measure-the-basics-ourselves.md): a person can accept a problem
 - Date: 2026-12-22
 
 ## Context
