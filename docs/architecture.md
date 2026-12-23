@@ -54,7 +54,9 @@ The same CLI runs on the laptop and in CI, so with the same linter versions they
 | Fail or warn | A setting in the CLI. Turning pejla on must not break everyone's CI |
 | Limits | Start from [CodeScene's](reference/counting-rules.md#limits), and adjust as we learn |
 | Installing linters | The user does it. pejla uses what is on the machine, and gives an error if a linter it needs is missing |
-| Accepting a problem | With the linter's own way, such as `//nolint`. pejla has no rules or exceptions of its own, but lists these as "accepted" |
+| Accepting a problem | With the linter's own way, such as `//nolint`. pejla has no rules or exceptions of its own. Agents and people may both do it, with a reason |
+| Showing accepted problems | Two modes: with them, or without. The UI gets a filter for it |
+| What a change touched | Whole functions. Go's parser says where they start and end |
 | New, worse or existing | Not in the first version. Later, by comparing with the numbers that main has stored |
 | MCP | After the CLI. Local checks over stdio. Possibly HTTP later, for data about the organisation |
 
@@ -92,7 +94,10 @@ flowchart LR
 - **Later it also says new, worse or existing.** Main stores the numbers for every function on each merge, starting when a repo
   joins. Review then compares with the commit the branch started from, so no old code is linted. Without stored
   numbers for that commit, it only lists the problems. A renamed or moved function will look new.
-- Agents work from that list, and the target is zero. The score is an overview for people.
+- Agents work from that list. **The goal decides which mode:**
+  - *Adding a feature:* without accepted problems. The target is zero of the others, and pejla says how many were left out.
+  - *Refactoring for the best possible code:* with them, as a 10 out of 10 has no exceptions.
+- The score is an overview for people.
 - **Decided:** a file that can't be parsed, or a linter that fails, is an error and never a pass. A file that a linter skipped is listed.
 
 **The format is the hardest part, and comes first.** Each entry needs at least the fields below. An
@@ -166,7 +171,7 @@ The formula for one file, examples, and numbers for five repos are in [hotspots 
 
 | Step | Done when |
 |---|---|
-| 1. The format: a short document with a JSON example for each kind of problem | [Saved output](reference/linter-output.md) from all four languages fits, and the first three open questions are answered |
+| 1. The format: a short document with a JSON example for each kind of problem | [Saved output](reference/linter-output.md) from all four languages fits, and every problem can be tied to a function or a file |
 | 2. CLI for Go and Scala, with the skill and install instructions | Used for daily feature work and one large refactoring |
 | 3. Server and `pejla report` | A few repos send data on every merge |
 | 4. UI | Someone uses it to choose what to fix |
@@ -176,15 +181,7 @@ Step 3 can start while step 2 is in use, as trends need time to build up.
 
 ## Open
 
-These come first, as step 1 depends on them:
-
-- **How does pejla know that a problem in Go was accepted?** revive doesn't read `//nolint`, so it reports everything. Suggestion: pejla finds the
-  comment with Go's parser, and marks the problem.
-- **Who finds where a function starts and ends?** Suggestion: Go's own parser for Go, and our rule for Scala. Python and TypeScript
-  linters mostly give the line of the function.
-
-The rest can wait until they come up:
-
+- **Does the score count accepted problems?** Suggestion: yes, so that 10 means no exceptions. The UI can also show it without them.
 - **Nesting in Go:** revive counts each `else if` as one level deeper, so a long flat chain looks deep. Suggestion: accept it at first, and
   propose a setting to revive if it's in the way.
 - **jscpd or CPD?** Suggestion: jscpd, as it also finds near copies. We installed it with npm. CPD needs Java.
