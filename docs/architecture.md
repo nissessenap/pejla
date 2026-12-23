@@ -10,7 +10,7 @@ something to decided.
 
 - **State:** nothing is built. `cmd/pejla/main.go` only prints "not implemented yet". The
   [skill for agents](../skills/healthy-code/SKILL.md) exists and works with any linter.
-- **Next:** step 1 in [the way forward](#the-way-forward), the shared format. Read
+- **Next:** [the format](format.md), then step 2 in [the way forward](#the-way-forward). Read
   [linter output](reference/linter-output.md), [linter setup](reference/linter-setup/README.md) and
   [wrapping linters](reference/wrapping-linters.md) first.
 - **What we know from tests:** the [reference pages](reference/README.md). They are results, not decisions.
@@ -100,25 +100,7 @@ flowchart LR
 - The score is an overview for people.
 - **Decided:** a file that can't be parsed, or a linter that fails, is an error and never a pass. A file that a linter skipped is listed.
 
-**The format is the hardest part, and comes first.** Each entry needs at least the fields below. An
-example of what it could look like, to be changed when we try it on real output:
-
-```json
-{"file":"server.go","function":"(*Server).Start","first_line":10,"last_line":95,
- "rule":"complexity","value":23,"limit":9,"linter":"revive"}
-```
-
-| Field | Example | Difficulty |
-|---|---|---|
-| File and function | `server.go`, `(*Server).Start` | Many linters only give a line |
-| Rule | `complexity` | Every linter has its own names |
-| Value and limit | 23, 9 | Often only inside a text, and only when over the limit |
-
-The example doesn't cover everything yet. Copied code has two or more places, a long file has no function, and matching a
-function with its old version also takes its argument types.
-
-Hotspots and trends need the complexity of every function, not only those over the limit. In our test we got that by
-setting the linters' limits as low as they go, and applying our own afterwards.
+**The format comes first,** as everything else builds on it. See [the format](format.md).
 
 ## From repos to the server
 
@@ -171,7 +153,7 @@ The formula for one file, examples, and numbers for five repos are in [hotspots 
 
 | Step | Done when |
 |---|---|
-| 1. The format: a short document with a JSON example for each kind of problem | [Saved output](reference/linter-output.md) from all four languages fits, and every problem can be tied to a function or a file |
+| 1. [The format](format.md), with a JSON example for each kind of problem | [Saved output](reference/linter-output.md) from all four languages fits, and every problem can be tied to a function or a file |
 | 2. CLI for Go and Scala, with the skill and install instructions | Used for daily feature work and one large refactoring |
 | 3. Server and `pejla report` | A few repos send data on every merge |
 | 4. UI | Someone uses it to choose what to fix |
