@@ -25,7 +25,8 @@ Stop and evaluate after 5. Only start 6 if 1-5 are worth using.
 - Agents may not change criteria, pins, reference tools or expected results to get a pass.
   If one looks wrong, stop and ask.
 - All PoC code is throwaway and stays on `poc/*` branches. It never goes to `main`. Later PoCs
-  may build on it.
+  may build on it. One exception, as it is text and not code: the skill for agents from PoC 4 and 5,
+  now in [`skills/healthy-code`](../../skills/healthy-code/SKILL.md).
 - The real implementation is a clean rewrite from `main`. Whoever writes it, person or agent,
   works from the ADRs, the contracts and the PoC results, and does not read or copy PoC code.
   The branches are kept only so the evidence in the ADRs can be rerun. Before the rewrite, move

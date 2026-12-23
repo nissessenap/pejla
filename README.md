@@ -38,6 +38,9 @@ Pre-alpha: design and proofs of concept. See
 [docs/architecture.md](docs/architecture.md) and [docs/adr](docs/adr). Planning to let
 agents clean up a lot of old code? Read [this](docs/large-refactorings.md) first.
 
+[skills/healthy-code](skills/healthy-code/SKILL.md) is a skill for coding agents. It works with
+any check of code health, not only pejla.
+
 ## Licence
 
 [Apache-2.0](LICENSE)
