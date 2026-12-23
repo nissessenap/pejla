@@ -36,7 +36,8 @@ own server. Auto-update checks for new releases and can be turned off.
 ## Status
 
 Pre-alpha: design and proofs of concept. See
-[ADR 0006](docs/adr/0006-wrap-linters-build-the-rest.md) for the overview. Planning to let
+[docs/architecture.md](docs/architecture.md) for the plan, and [docs/reference](docs/reference/README.md) for
+what we have tested. Planning to let
 agents clean up a lot of old code? Read [this](docs/large-refactorings.md) first.
 
 [skills/healthy-code](skills/healthy-code/SKILL.md) is a skill for coding agents. It works with

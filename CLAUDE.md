@@ -1,7 +1,8 @@
 # pejla
 
 Go code-health tool: one binary (CLI, stdio MCP, CI step, optional server).
-Overview: `docs/adr/0006-wrap-linters-build-the-rest.md`. Read it before changing architecture.
+What we are building, and what is open: `docs/architecture.md`. Read it before changing architecture.
+Test results: `docs/reference/`. They are findings, not decisions.
 
 ## Goal
 
@@ -22,7 +23,6 @@ Background and sources: the goal in `README.md`. If a task drifts from this, say
   the binary; the request must carry nothing about the user or repo.
 - Config that holds URLs or tokens comes from env or a human-edited file, never from an MCP tool.
 - PoC code lives on `poc/*` branches and never goes to `main`. The real implementation is a clean
-  rewrite: don't read or copy PoC code for it. See `docs/poc/README.md`.
+  rewrite: don't read or copy PoC code for it.
 - Test data must be public code. Never commit code, results or repo names from private repos.
-- Small decision: explain it in the pull request. ADR only if contested, costly to reverse, or a PoC result.
-- New ADR: copy `docs/adr/template.md`, next number, keep it short.
+- Decisions go in `docs/architecture.md`, marked decided, planned or open. Only a person moves something to decided.

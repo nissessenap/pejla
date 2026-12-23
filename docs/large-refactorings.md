@@ -1,6 +1,6 @@
 # Before you let agents clean up a lot of old code
 
-Draft. It builds on two small trials of our own ([PoC 4](poc/4-agent-value.md) in C, [PoC 5](poc/5-wrapper.md) in Scala).
+Draft. It builds on two small trials of our own in C and Scala ([agent trials](reference/agent-trials.md)).
 
 No single number says that code got better. A list of problems with target zero gives agents a direction, but an
 agent can reach zero and leave code that is harder to use. Try it on a small part first, then decide.
