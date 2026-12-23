@@ -42,5 +42,5 @@ Then change the limits or the instructions, and try again. Go on with the rest o
 ## 3. While it runs
 
 - One kind of change in each commit, small enough to review and to undo.
-- When the only fix left makes the code worse, stop and say why, so that a person can accept it. It stays in the list.
+- When the only fix left makes the code worse, stop and say why, so that a person can accept it, in the linter's own way.
 - Stop and look again when the same kind of odd fix shows up in several files.

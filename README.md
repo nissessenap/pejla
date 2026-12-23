@@ -3,7 +3,7 @@
 > *pejla läget* (Swedish): to take a sounding; to check how things stand.
 
 pejla measures how healthy your code is and where it hurts: per-function code
-smells, a 1–10 score, and hotspots and change coupling from git history.
+smells, a 1–10 score, and hotspots from git history.
 
 ## Goal
 
@@ -23,10 +23,10 @@ health. Their results are for their own metric; pejla has to prove its own.
 
 One Go binary that runs where the code already is:
 
-- **CLI**: `pejla analyze`, `pejla review --base <ref>`, `pejla hotspots`
-- **MCP server** over stdio for coding agents: `pejla mcp`
-- **CI step** that shows the problems in the functions a PR touched, and fails if it
-  added or worsened any
+- **CLI**: `pejla review --base <ref>` for a change, `pejla report` for the server
+- **MCP server** over stdio for coding agents, after the CLI
+- **CI step** that shows the problems in the functions a PR touched. A setting decides if new or
+  worse ones fail the build
 - **Optional server** (`pejla serve`, Postgres + web UI) for org-wide views,
   fed metrics by CI. It never receives source code.
 
@@ -36,8 +36,8 @@ own server. Auto-update checks for new releases and can be turned off.
 ## Status
 
 Pre-alpha: design and proofs of concept. See
-[docs/architecture.md](docs/architecture.md) for the plan, and [docs/reference](docs/reference/README.md) for
-what we have tested. Planning to let
+[docs/architecture.md](docs/architecture.md) for the plan and where to start, and
+[docs/reference](docs/reference/README.md) for what we have tested and how. Planning to let
 agents clean up a lot of old code? Read [this](docs/large-refactorings.md) first.
 
 [skills/healthy-code](skills/healthy-code/SKILL.md) is a skill for coding agents. It works with

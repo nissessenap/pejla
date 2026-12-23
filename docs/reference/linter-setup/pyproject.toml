@@ -1,0 +1,28 @@
+[tool.ruff]
+preview = true
+[tool.ruff.lint]
+explicit-preview-rules = true
+select = ["C901","PLR0911","PLR0912","PLR0913","PLR0915","PLR0904","PLR0916","PLR1702","RUF100","PGH004"]
+[tool.ruff.lint.mccabe]
+max-complexity = 9
+[tool.ruff.lint.pylint]
+max-args = 4
+max-nested-blocks = 3
+max-bool-expr = 3
+max-statements = 70
+max-public-methods = 20
+[tool.pylint.main]
+load-plugins = ["pylint.extensions.mccabe"]
+[tool.pylint."messages control"]
+disable = ["all"]
+enable = ["too-many-lines","duplicate-code","too-many-complex","too-many-nested-blocks","too-many-boolean-expressions","too-many-arguments","too-many-public-methods","too-many-instance-attributes","too-many-statements"]
+[tool.pylint.design]
+max-args = 4
+max-nested-blocks = 3
+max-bool-expr = 3
+max-complexity = 9
+max-statements = 70
+[tool.pylint.format]
+max-module-lines = 1000
+[tool.pylint.similarities]
+min-similarity-lines = 8

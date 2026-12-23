@@ -3,8 +3,19 @@
 What we have decided, how we think the rest will work, and what is open. Why pejla exists: see the
 goal in the [README](../README.md#goal).
 
-Nothing here is built yet. Each part is marked **decided**, **planned** (our best idea, not tested) or
-**open**. What we have tested so far is in [reference](reference/README.md).
+Each part is marked **decided**, **planned** (our best idea, not tested) or **open**. Only a person moves
+something to decided.
+
+## Start here
+
+- **State:** nothing is built. `cmd/pejla/main.go` only prints "not implemented yet". The
+  [skill for agents](../skills/healthy-code/SKILL.md) exists and works with any linter.
+- **Next:** step 1 in [the way forward](#the-way-forward), the shared format. Read
+  [linter output](reference/linter-output.md), [linter setup](reference/linter-setup/README.md) and
+  [wrapping linters](reference/wrapping-linters.md) first.
+- **What we know from tests:** the [reference pages](reference/README.md). They are results, not decisions.
+- **Rules for the code,** such as how to call git: [CLAUDE.md](../CLAUDE.md).
+- Code from the proofs of concept is not reused. Write it from scratch.
 
 ## The whole picture
 
@@ -27,20 +38,33 @@ flowchart TB
   ui --> people["People: what to<br>fix first?"]
 ```
 
-The same CLI runs on the laptop and in CI, so an agent and a pull request get the same answer.
+The same CLI runs on the laptop and in CI, so with the same linter versions they give the same answer.
 
 ## Decided
 
 | What | Choice |
 |---|---|
-| Rules for Go, Python, TypeScript | Existing linters, with our config and pinned versions |
-| Rules for Scala | One small Scalafix rule of our own, as no linter covers it well |
+| Rules for Go, Python, TypeScript | Existing linters, with our config |
+| Rules for Scala | One small Scalafix rule of our own, as we found no linter that covers it well |
 | Copied code | An existing tool, jscpd or PMD's CPD |
 | CLI, storage, UI | Our own |
 | What leaves the repo | Metrics, never code |
 | Skill for agents | Ships with pejla. Asks what a refactoring should achieve, and if public functions may change |
+| Fail or warn | A setting in the CLI. Turning pejla on must not break everyone's CI |
+| Limits | Start from [CodeScene's](reference/counting-rules.md#limits), and adjust as we learn |
+| Installing linters | The user does it. pejla uses what is on the machine, and gives an error if a linter it needs is missing |
+| Accepting a problem | With the linter's own way, such as `//nolint`. pejla has no rules or exceptions of its own |
+| MCP | After the CLI. Local checks over stdio. Possibly HTTP later, for data about the organisation |
 
 We don't want to maintain linters: every language has its own syntax, and it keeps changing.
+
+What follows from this:
+
+- A problem that someone accepted is gone from the linter's output, so pejla can't show or count it.
+- Our Scala rule must report through Scalafix, so that `scalafix:off` works on it. The one in our test didn't.
+- Two machines can have different linter versions and get different answers. pejla should show the versions, and
+  say which ones it is tested with.
+- We need good instructions for installing the linters, above all for Scala, which needs Java.
 
 ## In one repo: from linters to one list
 
@@ -62,19 +86,29 @@ flowchart LR
 ```
 
 - `pejla review` runs the linters on the base and on the current code. It lists every problem in the
-  functions a change touches, as new, worse or existing.
+  functions a change touches, as new, worse or existing. [How we did that in a test](reference/review.md).
 - Agents work from that list, and the target is zero. The score is an overview for people.
-- A file that can't be parsed, or a linter that fails, is an error and never a pass.
-- The config comes from pejla, so a repo can't quietly turn a rule off. A repo can change limits in a file
-  that people edit.
+- **Decided:** a file that can't be parsed, or a linter that fails, is an error and never a pass. A file that a linter skipped is listed.
 
-**The format is the hardest part, and comes first.** To say "worse", each entry needs at least:
+**The format is the hardest part, and comes first.** To say "worse", each entry needs at least the fields below. An
+example of what it could look like, to be changed when we try it on real output:
+
+```json
+{"file":"server.go","function":"(*Server).Start","first_line":10,"last_line":95,
+ "rule":"complexity","value":23,"limit":9,"linter":"gocyclo"}
+```
 
 | Field | Example | Difficulty |
 |---|---|---|
 | File and function | `server.go`, `(*Server).Start` | Many linters only give a line |
 | Rule | `complexity` | Every linter has its own names |
 | Value and limit | 23, 9 | Often only inside a text, and only when over the limit |
+
+The example doesn't cover everything yet. Copied code has two or more places, a long file has no function, and matching a
+function with its old version also takes its argument types.
+
+Hotspots and trends need the complexity of every function, not only those over the limit. In our test we got that by
+setting the linters' limits as low as they go, and applying our own afterwards.
 
 ## From repos to the server
 
@@ -95,12 +129,25 @@ sequenceDiagram
 
 - **What is sent:** repo, commit and time; the entries above; for each new commit, which files changed and
   how many lines. No code and no author names.
-- **First run:** the server knows no commit, so CI sends the whole git history. Problems from before that
-  day are unknown until we decide on a backfill.
+- **First run:** the server knows no commit, so CI sends the whole git history. Hotspots work from day one. Trends for
+  linter problems start that day.
 - **Sent twice:** the same commit gives the same rows. A repo that rewrites main is imported again.
 - **Access:** each repo can only write its own data. Unknown fields are rejected, so code can't slip in.
+- **How repos start:** a GitHub Action for the organisation, which each repo adds to its workflow. Rules for a whole
+  organisation can't do it, as GitHub's required workflows don't run on push to main.
 
 From this, the database can answer how a repo changes over time, and which files are both complex and often changed.
+
+## Score
+
+**Planned, and part of the work to find out.** The idea so far:
+
+- One score from 1 to 10 for each category, such as complexity, nesting and length. The total comes from those.
+- It depends on how many functions there are. In our test, just adding up the problems gave every large repo about 1.
+- The aim: fixing any problem raises the score, and 10 means no problems. That works for one file, but is not solved for a repo.
+- It is for people. We tested if it finds files that later get bug fixes, and file size did that better.
+
+The formula for one file, examples, and numbers for five repos are in [hotspots and score](reference/hotspots-and-score.md).
 
 ## UI
 
@@ -114,8 +161,8 @@ From this, the database can answer how a repo changes over time, and which files
 
 | Step | Done when |
 |---|---|
-| 1. The format | Real output from Go and Scala tools fits, and Python and TypeScript are checked on paper |
-| 2. CLI for Go and Scala, with the skill | Used for daily feature work and one large refactoring |
+| 1. The format: a short document with a JSON example for each kind of problem | [Saved output](reference/linter-output.md) from all four languages fits, and the first three open questions are answered |
+| 2. CLI for Go and Scala, with the skill and install instructions | Used for daily feature work and one large refactoring |
 | 3. Server and `pejla report` | A few repos send data on every merge |
 | 4. UI | Someone uses it to choose what to fix |
 | 5. Python and TypeScript | Same as step 2 |
@@ -124,11 +171,31 @@ Step 3 can start while step 2 is in use, as trends need time to build up.
 
 ## Open
 
-- Does a pull request fail on new problems from day one, or only warn?
-- Which limits? Is a long file a problem in itself? Does cognitive complexity get one?
-- How do the linters get installed, on a laptop and in CI? Scala needs Java.
-- How can a person accept a problem that isn't worth fixing?
-- How do we score a repo, and then an organisation?
-- How do hundreds of repos start sending data? GitHub's org-wide required workflows don't run on push to main.
-- Backfill: do we run linters on old commits to get a trend from day one?
-- Change coupling, ownership and an MCP server: when, if at all?
+These come first, as step 1 depends on them:
+
+- **How do we get all values from golangci-lint and still respect `//nolint`?** With low limits, a function with `//nolint` disappears
+  completely, also from hotspots. Files for another operating system are skipped without a word. Suggestion: run it in the repo, accept
+  the first, and list the skipped files.
+- **Who finds where a function starts and ends?** Suggestion: Go's own parser for Go, and our rule for Scala. Python and TypeScript
+  linters mostly give the line of the function.
+- **How do we read the base in a review?** Linters need files on disk. Suggestion: a temporary `git worktree`.
+
+The rest can wait until they come up:
+
+- **Nesting in Go** needs revive 1.18.0, and golangci-lint had 1.17.1 on 2026-12-23. Until it is updated, `range` loops are missed.
+- **jscpd or CPD?** Suggestion: jscpd, as it also finds near copies. We installed it with npm. CPD needs Java.
+- **What is the default, fail or warn?** Suggestion: warn.
+- **How do users get our Scala rule?** Scalafix can load one from a published package.
+- **Whose linter config runs?** A repo often has its own, with other limits and rules turned off. Ours gives numbers that
+  can be compared between repos. Suggestion: ours, next to the repo's own.
+- **Problems right at the limit:** is complexity 9 a problem, or only 10? CodeScene and our tests say 9.
+- **Limits we have not tested with agents:** all but complexity, nesting, arguments, function length and copies. Cognitive complexity has no limit
+  from CodeScene.
+- **The scale of the score,** so that good and bad repos differ clearly.
+
+## Later
+
+- **Backfill:** running linters on old commits, to get trends from before a repo started.
+- **Change coupling:** files that are often changed together though they are in different places. It points at hidden
+  dependencies, and comes from git history.
+- **Ownership:** who knows a file, and what happens if they leave. Also from git history, but it means storing names.

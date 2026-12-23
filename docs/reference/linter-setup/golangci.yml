@@ -1,0 +1,19 @@
+version: "2"
+linters:
+  default: none
+  enable: [gocyclo, gocognit, cyclop, funlen, nestif, dupl, revive, maintidx, nolintlint]
+  settings:
+    gocyclo: {min-complexity: 9}
+    gocognit: {min-complexity: 14}
+    cyclop: {max-complexity: 9}
+    funlen: {lines: 70, statements: -1, ignore-comments: false}
+    nestif: {min-complexity: 5}
+    dupl: {threshold: 60}
+    nolintlint: {require-explanation: true, require-specific: true}
+    revive:
+      rules:
+        - {name: argument-limit, arguments: [4]}
+        - {name: max-control-nesting, arguments: [3]}
+        - {name: function-length, arguments: [0, 70]}
+        - {name: file-length-limit, arguments: [{max: 1000, skipComments: true, skipBlankLines: true}]}
+issues: {max-issues-per-linter: 0, max-same-issues: 0, uniq-by-line: false}
