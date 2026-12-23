@@ -1,6 +1,6 @@
 # 0005: We measure four things ourselves, with each language's own parser; other tools do the rest
 
-- Status: proposed
+- Status: accepted, to be rewritten together with the other ADRs
 - Date: 2026-12-23
 
 ## Context
