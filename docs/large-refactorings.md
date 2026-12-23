@@ -1,6 +1,6 @@
 # Before you let agents clean up a lot of old code
 
-Draft. It builds on two small trials of our own ([PoC 4](poc/4-agent-value.md) in C, [PoC 5](poc/5-wrapper.md) in Scala).
+Draft. It builds on two small trials of our own in C and Scala ([agent trials](reference/agent-trials.md)).
 
 No single number says that code got better. A list of problems with target zero gives agents a direction, but an
 agent can reach zero and leave code that is harder to use. Try it on a small part first, then decide.
@@ -42,5 +42,5 @@ Then change the limits or the instructions, and try again. Go on with the rest o
 ## 3. While it runs
 
 - One kind of change in each commit, small enough to review and to undo.
-- When the only fix left makes the code worse, stop and say why, so that a person can accept it. It stays in the list.
+- When the only fix left makes the code worse, stop and say why, so that a person can accept it, in the linter's own way.
 - Stop and look again when the same kind of odd fix shows up in several files.

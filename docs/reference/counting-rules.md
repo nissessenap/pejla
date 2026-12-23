@@ -1,0 +1,52 @@
+# Counting rules and limits
+
+The rules our tests used. Two linters can count the same function differently, so compare tools only after checking this.
+
+## Limits
+
+CodeScene's [default limits](https://helpcenter.codescene.com/articles/6084507-what-are-the-default-threshold-values-for-different-programming-languages),
+from its rule files downloaded in December 2026. The file for JavaScript stands in for TypeScript, which had none of its own.
+
+| Limit | Go | Scala | Python | JavaScript | In our tests |
+|---|---|---|---|---|---|
+| Complexity of a function | 9 | 9 | 9 | 9 | 9 or more is a problem |
+| Nesting | 4 | 4 | 4 | 4 | 4 or more |
+| Arguments, at most | 4 | 4 | 4 | 4 | 5 or more |
+| Lines in a function | 80 | 70 | 70 | 70 | 80 or more, also in Scala |
+| Lines in a file | 1,000 | 600 | 600 | 1,000 | not tested |
+| Average complexity in a file | 5 | 4 | 4 | 4 | not tested |
+| Arguments of a constructor | 5 | 5 | 5 | 5 | not tested |
+| Branches in one condition | 2 | 2 | 2 | 2 | not tested |
+| Bumpy road: blocks, with nesting of | 2, 2 | 2, 2 | 2, 2 | 2, 2 | not tested |
+| Copied code: from lines, similar | 10, 75% | 10, 75% | 10, 75% | 10, 75% | By number of tokens instead: `dupl` 150, CPD 75 |
+
+Copied code "75%" means that two functions can differ a little and still count. A token is a word or sign in the code.
+
+CodeScene has 23 rules, and no cognitive complexity among them. It gives a second, higher limit for some of them, such as 500 lines in a function.
+In Scala, copies of 50-75 tokens were mostly argument lists. From 75 they were blocks that could be a function.
+
+## Go
+
+- **Complexity:** as gocyclo v0.6.0. 1, plus one for each `if`, `for`, `case`, `&&` and `||`. `default` adds nothing.
+- **Cognitive complexity:** as gocognit v1.3.0.
+- **Nesting:** the body is 0. `if`, `for`, `switch`, `select` and a closure add 1. `else if` and `case` add nothing.
+- **revive differs,** and is what we plan to use: `default` adds 1 to complexity, `else if` adds a level, and a closure starts again from 0.
+- **Arguments:** `a, b int` is 2. The receiver is not counted.
+- **Length:** first with every line, then without comments and blank lines. Otherwise deleting comments is a "fix".
+- **What is a function:** declared functions, and function literals directly in a package-level `var`. Closures in other values, such as
+  `&cobra.Command{Run: func...}`, were not measured on their own. Five in the test repos were over a limit and invisible.
+
+## Scala
+
+- **Complexity:** 1, plus one for each `if`, `while`, `do`, `case`, guard, `&&`, `||`, and `for` without `yield`. A `case` that matches everything
+  (`case _`, `case x`) adds nothing, unless it has a guard. `for ... yield` adds nothing, as it is `map` and `flatMap`.
+- **Nesting:** `if`, `match`, `while`, `do`, `for` without `yield`, `try`, and a function with two or more `case`s add 1. A lambda adds nothing, so that
+  HTTP routes don't look deep. `{ case (a, b) => ... }` adds nothing, as it only takes a pair apart.
+- **Arguments:** all lists together, except `implicit` and `using`. Methods marked `override` are left out, as their author can't change the arguments.
+- **Length:** lines with code, not comments.
+- **What is a function:** every `def`. A `def` inside another counts on its own. `val route = ...` was not measured.
+
+## Generated and skipped files
+
+Generated files were left out but listed. Go has a fixed text for it: `// Code generated ... DO NOT EDIT.` Scala has none, so we looked for similar words in the first
+comment. `vendor`, `testdata` and folders starting with `.` or `_` were skipped. Test files were measured.

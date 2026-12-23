@@ -1,0 +1,95 @@
+id: go-nesting-4
+language: go
+severity: error
+message: nested 4 or more levels
+utils:
+  body: {kind: block, inside: {any: [{kind: if_statement}, {kind: for_statement}]}}
+rule:
+  matches: body
+  inside:
+    stopBy: {any: [{kind: func_literal}, {kind: function_declaration}]}
+    matches: body
+    inside:
+      stopBy: {any: [{kind: func_literal}, {kind: function_declaration}]}
+      matches: body
+      inside:
+        stopBy: {any: [{kind: func_literal}, {kind: function_declaration}]}
+        matches: body
+---
+id: go-bumpy
+language: go
+severity: error
+message: bumpy road (a later sibling block with nested logic)
+utils:
+  ctrl: {any: [{kind: if_statement}, {kind: for_statement}, {kind: expression_switch_statement}, {kind: type_switch_statement}]}
+  bump: {matches: ctrl, has: {kind: block, has: {matches: ctrl, stopBy: end}}}
+rule:
+  matches: bump
+  follows: {matches: bump, stopBy: end}
+---
+id: go-complex-conditional
+language: go
+severity: error
+message: complex conditional (4 or more operands)
+utils:
+  logic: {kind: binary_expression, has: {field: operator, regex: '&&|\|\|'}}
+rule:
+  matches: logic
+  not: {inside: {matches: logic}}
+  regex: '(?s)(&&|\|\|).*(&&|\|\|).*(&&|\|\|)'
+---
+id: scala-complex-conditional
+language: scala
+severity: error
+message: complex conditional (4 or more operands)
+utils:
+  logic: {kind: infix_expression, has: {field: operator, regex: '&&|\|\|'}}
+rule:
+  matches: logic
+  not: {inside: {matches: logic}}
+  regex: '(?s)(&&|\|\|).*(&&|\|\|).*(&&|\|\|)'
+---
+id: scala-nesting-4
+language: scala
+severity: error
+message: nested 4 or more levels
+utils:
+  ctrl:
+    any: [{kind: for_expression}, {kind: match_expression}, {kind: while_expression}, {kind: try_expression}, {kind: if_expression, not: {inside: {kind: if_expression, field: alternative}}}]
+rule:
+  matches: ctrl
+  inside: {stopBy: {kind: function_definition}, matches: ctrl, inside: {stopBy: {kind: function_definition}, matches: ctrl, inside: {stopBy: {kind: function_definition}, matches: ctrl}}}
+---
+id: scala-parse-error
+language: scala
+severity: warning
+message: parse error node
+rule: {kind: ERROR}
+---
+id: scala-bumpy
+language: scala
+severity: error
+message: bumpy road
+utils:
+  ctrl: {any: [{kind: if_expression}, {kind: for_expression}, {kind: match_expression}, {kind: while_expression}]}
+  bump: {matches: ctrl, has: {matches: ctrl, stopBy: end}}
+rule:
+  matches: bump
+  follows: {matches: bump, stopBy: end}
+---
+id: python-bumpy
+language: python
+severity: error
+message: bumpy road
+utils:
+  ctrl: {any: [{kind: if_statement}, {kind: for_statement}, {kind: while_statement}, {kind: try_statement}, {kind: match_statement}]}
+  bump: {matches: ctrl, has: {kind: block, has: {matches: ctrl, stopBy: end}}}
+rule:
+  matches: bump
+  follows: {matches: bump, stopBy: end}
+---
+id: any-go-parse-error
+language: go
+severity: warning
+message: parse error node
+rule: {kind: ERROR}

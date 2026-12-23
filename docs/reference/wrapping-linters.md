@@ -1,0 +1,104 @@
+# Wrapping linters
+
+**Question:** can pejla take all its numbers from existing linters, and still tell new, worse and old problems apart? (PoC 5)
+
+## How we did it, Go
+
+- We ran `golangci-lint` with `gocyclo`, `funlen`, `revive` and `dupl`, and compared with our own counter built on Go's parser, on hugo
+  and prometheus.
+- **To get every value:** linters report only what is over the limit, so we set each limit as low as it goes. Then we applied our own limits.
+- **revive never says how deep the nesting is,** so we ran it again with limit 4, 5, 6 and so on until it was quiet.
+- **The linters read a copy of the code,** not the repo. In the copy all files were one package, imports were gone and comments were blanked. In
+  the repo itself, golangci-lint silently skipped files for other systems, and obeyed `//nolint`.
+- **To notice when a linter is off,** we added a file with known numbers to every run. Wrong or missing numbers for it were an error.
+
+That copying also removes `//nolint`. We now want people to use a linter's own way to accept a problem, so it can't be reused as it is. On 2026-12-23 we ran
+golangci-lint 2.15.0 in a small repo with the lowest limit: a function with `//nolint:gocyclo` was gone from the output, and so was a `_windows.go` file.
+
+## Result, Go: worked, except for nesting
+
+| | `golangci-lint` wrapped | Our own counter |
+|---|---|---|
+| Complexity, arguments | Equal for all 18,559 functions | - |
+| Nesting | Missed 878 of 1,067 deep functions: `range` loops didn't count | - |
+| Length | A comment at the end of a line made a function shorter | Comments don't matter |
+| Made-up worse nesting found | 3 of 20 | 20 of 20, in PoC 2 |
+| Code needed | 466 lines | 348 lines |
+| Review of one changed file in hugo | 4.9 s | 0.2 s |
+
+- **Nesting has since been fixed** in [revive 1.18.0](https://github.com/mgechev/revive/releases/tag/v1.18.0). We tried it on one small file.
+- The length problem goes away with `ignore-comments: false` in `funlen`, but then comments count as lines.
+
+## revive run directly, 2026-12-23
+
+golangci-lint hides problems with `//nolint`, so we tried [revive](https://github.com/mgechev/revive) 1.18.0 by itself, on the five Go repos. We gave it
+the file names, and limits of 0 to get every value.
+
+- **Fast:** 0.2 s or less for each whole repo. It needs no dependencies, and also reads files for other operating systems.
+- **Complexity:** the same as gocyclo, except that revive counts `default`. That explained every one of the 1,156 differences in 31,343 functions.
+- **Generated files** are left out, as we want. They were the only functions missing.
+- **Nesting:** first it looked wrong, with 764 deep functions where our counter had 1,777. The definitions differ: revive starts again from 0 in a closure, and
+  counts `else if` as one level deeper. With those rules, our count found the same 764 and one more.
+- **A file that doesn't parse gives exit code 0.** pejla has to check for that itself, or a broken file passes.
+
+Its numbers for arguments, length and cognitive complexity were not compared with anything.
+
+## How we did it, Scala
+
+We found no linter that handled nesting, so we wrote a rule of about 250 lines for [Scalafix](https://github.com/scalacenter/scalafix) 0.14.10. Copied
+code came from CPD in PMD 7.30.0. Both ran as Java programs, with fixed versions from Maven Central.
+
+- Scalafix's parser, Scalameta, reads the code. The project is not compiled.
+- Each file is tried as Scala 3 first, then 2.13. The other way around, 2.13 accepts some Scala 3 code and gets it wrong.
+- The rule writes its numbers to a file instead of reporting problems, so `scalafix:off` had no effect.
+
+**How we checked it,** on the five Scala repos:
+
+1. Against a second, separate Scalafix rule that is not public: complexity and length.
+2. Against SonarSource's Scala analyser 1.17.0.146, the last one under an open licence. The two count differently, so we wrote down each
+   difference as a rule, such as "a guard in a `for` counts", until every function agreed.
+3. With changes made on purpose to real functions, some worse and some harmless.
+
+## Result, Scala
+
+- Complexity, nesting and arguments matched SonarSource's for all 40,113 functions, after 12 such differences. It found one bug in our rule.
+- Complexity and length matched the other rule for 40,737 of 40,747 methods. The other 10 write `a.&&(b)`.
+- 58 of 58 worse changes were found, and none of 51 harmless ones was reported.
+- A review took 3-20 s. It needs Java 11 and 74 MB of downloads the first time.
+- We changed three counting rules afterwards (`case _`, `for` loops, `override`). Every new difference had a known cause.
+
+**The 12 differences,** where our rule and SonarSource's count differently:
+
+| Complexity | Nesting | Arguments |
+|---|---|---|
+| A nested `def` counts on its own | The same | Extra constructors (`def this`) are methods |
+| A `case` in a `catch` or a function counts | An `if` with `else` counts also when used as a value | `implicit` and `using` don't count |
+| `case x`, which matches everything, doesn't | Two or more `case`s in a function are a level | |
+| A guard in a `for` counts | A condition is not inside its own `if` or loop | |
+| `a.&&(b)` counts like `a && b` | | |
+| Extra constructors (`def this`) are methods | | |
+
+The two totals differ as SonarSource has no entry for methods without a body.
+
+**Hard cases:** a long, flat `match` counts as very complex though it is easy to read. In lila, 51 of 178 methods over the limit had about one line
+for each `case`, before we changed the rules.
+
+ast-grep can also check nesting in Scala, without Java. We found that later, and have not compared the two.
+
+## Also tried: parsing Go with tree-sitter
+
+(PoC 1) We compared tree-sitter with gocyclo v0.6.0 and gocognit v1.3.0 on the five Go repos, 31,343 functions.
+
+| | tree-sitter-go v0.25.0 | A maintained fork, v0.25.2 | Go's own parser, `go/ast` |
+|---|---|---|---|
+| Valid files rejected | 16, all in cli | 0 | 0 |
+| Complexity equal | 100% on the other four | 100% | 100% |
+| Time, five repos | - | 3.8 s | 0.3 s |
+| Needs a C compiler | Yes | Yes | No |
+
+- The official grammar lacks `new(expr)` (Go 1.26) and generic methods (Go 1.27). Its last commit is from September 2025
+  ([#195](https://github.com/tree-sitter/tree-sitter-go/issues/195)).
+- The fork rejects some other valid Go, and accepts some code that Go rejects.
+- Tools built on tree-sitter can have the same gaps, such as repowise and qlty.
+- `go/ast` is a library that comes with Go, not a linter. It follows new syntax by itself. Our cognitive count left out recursion, so it was
+  1 lower for 163 functions.
