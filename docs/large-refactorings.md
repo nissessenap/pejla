@@ -11,6 +11,9 @@ the only thing that made agents split a file of 1,540 lines. Describing good cod
 
 ## 1. Decide first
 
+- **What are you trying to achieve?** The best code possible, even if a thousand files change? Or the best code
+  possible without changing public functions? Both are fine, but an agent can't guess which. The first fits when all
+  callers are in the repo, the second when others depend on your code.
 - **What must not change?** Say which functions others call: plugins, other repos, a public API. Shortening an
   argument list there breaks code you can't see.
 - **Do the limits fit this code?** A limit that suits new code can hit half of an old code base. Look at what each

@@ -31,6 +31,13 @@ that for Go and Scala, for complexity, nesting, function length and arguments.
   - An agent may suggest one, never add one. pejla can't stop an agent from editing the file, so a review lists
     every new exception for a person to approve.
 - The skill comes first and the list helps it. A list with target zero and no skill is not a setup we recommend.
+- Before a refactoring, the skill asks one question: what are we trying to achieve?
+  - **As good as it can get:** the target is 10. Public functions may change, however many files that touches, as
+    long as every caller is updated. "It breaks callers" is no reason for an exception.
+  - **As good as it can get without breaking others:** public functions stay as they are. What can't be fixed without
+    changing them stays in the list, and the agent may suggest an exception.
+  - The skill also asks if anyone outside the repo calls the code, as an agent can't update those callers.
+  - If the task already says, it doesn't ask. If nobody can answer, it takes the second and says what that left.
 - Generated files are left out, but always listed. A header can be faked, so a review shows files that
   became generated.
 
@@ -74,7 +81,9 @@ Details: [PoC 5](../poc/5-wrapper.md).
   gave worse. The likely reason: long argument lists had made agents split it, and nothing else in the list did.
 - Why 4 anyway: at 7, nothing asked agents to fix `getDiffs`, with exactly 7 arguments. At 4 they did, and a reviewer
   called one of the results "the best API change of all". The same reviewer said of a type made only to hold two
-  arguments: "Not worth breaking a public function". That is what exceptions are for.
+  arguments: "Not worth breaking a public function". If that is right depends on the goal, which is why the skill asks.
+- The trial had one fixed answer: parameters may change if all callers are updated, names may not. The skill alone
+  changed no other files. So the costs and grades above hold for that goal, and could differ for another.
 - Everything together beat nothing in both languages (readable/easy to change): 7.4/7.5 against 6.8/5.9 in Scala, first
   round, and 7.9/8.2 against 6.9/6.2 in C ([ADR 0004](0004-wrap-existing-linters.md)).
 - What reviewers missed most was not in the list: near copies that the check for copied code doesn't
@@ -88,6 +97,7 @@ for file length, though all three files were over 600 lines of code.
 ## Not shown
 
 - That 4 arguments with exceptions works. It was not tried.
+- That asking for the goal gives better results. It was not tried.
 - That the file limit makes agents split files well. The trial had none.
 - That the list gives better code than the skill alone. It gives the same check every time, stops code from getting
   worse, and lets people follow it over time. The skill was not tested alone in C.
