@@ -124,7 +124,8 @@ sequenceDiagram
 - **First run:** the server knows no commit, so CI sends the whole git history. Hotspots work from day one. Trends for
   linter problems start that day.
 - **Sent twice:** the same commit gives the same rows. A repo that rewrites main is imported again.
-- **Access:** each repo can only write its own data. Unknown fields are rejected, so code can't slip in.
+- **Access:** each repo can only write its own data. Unknown fields are rejected, so code can't slip in. The one free text is the
+  reason for accepting a problem, so people shouldn't write anything secret there.
 - **How repos start:** a GitHub Action for the organisation, which each repo adds to its workflow. Rules for a whole
   organisation can't do it, as GitHub's required workflows don't run on push to main.
 

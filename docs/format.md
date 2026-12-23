@@ -69,7 +69,8 @@ repo and commit. `pejla review` prints the problems in the functions a change to
 - **A value at the limit is a problem.** So limits are written as the first bad value: arguments 5, not "at most 4".
 - **Lines and columns start at 1,** and `last_line` is included. Paths are from the root of the repo, with `/`.
 - **`column` tells functions on the same line apart.** `name` is empty for a function without one.
-- **No code and no linter messages,** as a message can contain code. The reason for accepting is the only free text.
+- **No code and no linter messages,** as a message can contain code. The reason for accepting is the only free text. **Decided:** it is sent to the server too,
+  so that the UI can show why.
 - **A value a linter didn't give is left out,** and never 0.
 - **`format` goes up** when something is removed or changes meaning.
 
@@ -90,9 +91,23 @@ repo and commit. `pejla review` prints the problems in the functions a change to
 - **Python and Scala: only compared with [saved output](reference/linter-output.md).** The Scala rule in our test had all the values, but not accepted problems.
 - **Copied code: only compared with saved output** from jscpd and CPD.
 
-## Open
+## Accepted problems in Go
 
-- **Which linter names in `//nolint` count for which rule?** Suggestion: `gocyclo` and `cyclop` for complexity, `gocognit` for cognitive, `funlen` for length, `nestif` for nesting,
-  and `revive` or no name for all of them.
-- **May the reason be sent to the server?** People write it freely, so it could mention code or customers. Suggestion: send only that the problem was accepted, and show
-  the reason in the CLI.
+`//nolint` works as in golangci-lint:
+
+- **Names:** `//nolint` and `//nolint:all` accept everything. `//nolint:gocyclo,funlen` accepts what those linters measure.
+- **Place:** on the line above a function it covers the whole function, and above `package` the whole file. At the end of a line it covers that line.
+- **Reason:** what comes after a second `//`.
+
+Every golangci-lint linter that measures the same thing counts, whichever one pejla runs:
+
+| Rule | Linters |
+|---|---|
+| `complexity` | gocyclo, cyclop, revive |
+| `cognitive` | gocognit, revive |
+| `nesting` | nestif, revive |
+| `length` | funlen, revive |
+| `arguments`, `file-length` | revive |
+| `copy` | dupl |
+
+Names of other linters, such as `errcheck`, are fine but accept nothing here.
