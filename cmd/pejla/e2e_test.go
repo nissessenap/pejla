@@ -76,10 +76,19 @@ func sample(t *testing.T, name string) string {
 	return string(code)
 }
 
+// differentLines gives calls that aren't copies of each other.
+func differentLines(n int) string {
+	var b strings.Builder
+	for i := range n {
+		fmt.Fprintf(&b, "\tadd(%d)\n", i)
+	}
+	return b.String()
+}
+
 // The bad sample for each rule is exactly at the limit, and the good one is just below it.
 func TestSamples(t *testing.T) {
 	longFunction := func(lines int) string {
-		return "package shop\n\nfunc seed(add func(string)) {\n" + strings.Repeat("\tadd(\"product\")\n", lines) + "}\n"
+		return "package shop\n\nfunc seed(add func(int)) {\n" + differentLines(lines) + "}\n"
 	}
 	longFile := func(lines int) string { return "package shop\n" + strings.Repeat("// More.\n", lines-1) }
 
@@ -144,7 +153,7 @@ func TestWorkOnOldCode(t *testing.T) {
 	git(t, "add", ".")
 	git(t, "commit", "-qm", "old code")
 	git(t, "checkout", "-qb", "work")
-	if out := reviewed(t, exitOK); out != "Problems: 0. Go functions touched: 0.\nNot checked yet: copied code.\n" {
+	if out := reviewed(t, exitOK); out != "Problems: 0. Go functions touched: 0.\n" {
 		t.Errorf("without changes: %s", out)
 	}
 
@@ -180,6 +189,36 @@ func TestWorkOnOldCode(t *testing.T) {
 	if out := reviewed(t, exitOK, "Problems: 0. Go functions touched: 2."); strings.Contains(out, "Accepted") {
 		t.Errorf("it is fixed and not accepted:\n%s", out)
 	}
+}
+
+// Copying a function, and then accepting it or fixing it.
+func TestCopiedCode(t *testing.T) {
+	old, twin := sample(t, "bad/copy.go"), sample(t, "bad/copy_twin.go")
+	inRepo(t)
+	write(t, "shipping.go", old)
+	git(t, "add", ".")
+	git(t, "commit", "-qm", "old code")
+	git(t, "checkout", "-qb", "work")
+
+	write(t, "returns.go", twin)
+	reviewed(t, exitProblems, "returns.go:3-19\nshipping.go:3-19\n  copy 17, should be below 10\n\nProblems: 1. Go functions touched: 1.\n")
+	const warning = "::warning file=returns.go,line=3,title=pejla::copy 17, should be below 10: the same as shipping.go:3-19\n"
+	if _, stdout, _ := execute(t, "review", "--base", "main", "--github"); !strings.HasSuffix(stdout, warning) {
+		t.Errorf("no warning in\n%s", stdout)
+	}
+
+	// Each copy is accepted where it is. One comment isn't enough.
+	accept := func(code string) string {
+		return strings.Replace(code, "func", "//nolint:dupl // returns will change soon\nfunc", 1)
+	}
+	write(t, "returns.go", accept(twin))
+	reviewed(t, exitProblems, "returns.go:4-20, accepted: \"returns will change soon\"\nshipping.go:3-19\n  copy 17")
+	write(t, "shipping.go", accept(old))
+	reviewed(t, exitOK, "Problems: 0.", "Accepted problems not shown: 1.")
+
+	write(t, "shipping.go", old)
+	write(t, "returns.go", "package shop\n\nfunc returns(orders []Order, home string) (int, error) { return shipping(orders, home) }\n")
+	reviewed(t, exitOK, "Problems: 0.")
 }
 
 func TestSkippedFiles(t *testing.T) {

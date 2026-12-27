@@ -6,7 +6,6 @@ What each rule measures, and its limit, is in [the table of rules](format.md#rul
 **What doesn't work yet:**
 
 - **Only Go.** There is a [rule for Scala](../scalafix/README.md) that you can run yourself, but pejla doesn't run it.
-- **Copied code is not checked.** The output says so each time.
 - **There is no server or UI,** and no `pejla report`.
 - **There are no releases.** You build pejla from source, and it doesn't update itself.
 
@@ -40,7 +39,6 @@ shipping.go:9 Shipping
 
 Problems: 3. Go functions touched: 1.
 Measured with revive 1.18.0 and pejla 0.0.0-20261227204606-2182cfd75427.
-Not checked yet: copied code.
 ```
 
 This is the function it's about. Line 14 is the inner `if`:
@@ -68,9 +66,29 @@ func Shipping(orders []Order, home string, free, member bool, limit int) int {
 - **You see all problems in a function you touched,** also those that were there before you. Functions you didn't touch are left out, with
   [a few exceptions](format.md#what-a-review-shows).
 - **0 functions touched** means that no function was checked, not that the code is healthy. Are you on the right branch, with the right `--base`?
+- **Copied code** is listed when you touched one of the copies, see [below](#copied-code).
 - **Generated files, `vendor` and `testdata` are skipped.** The output says how many files.
 
 `--json` gives [JSON](format.md) for scripts. It always has the [accepted problems](#accept-a-problem) too, so don't just count the problems in it.
+
+### Copied code
+
+pejla lists code that is the same in two or more places, from 10 lines and 75 words and signs. Comments and spaces make no difference, but one other name does. The places that you touched come first:
+
+```console
+$ pejla review --base origin/main
+returns.go:3-19
+shipping.go:3-19
+  copy 17, should be below 10
+
+Problems: 1. Go functions touched: 1.
+```
+
+- **The number** is the lines of the longest place. A place can have only a part of the longest one, so look at the lines of each.
+- **A copy can start or end in the middle of a line,** or in the middle of a function.
+- **pejla reads all Go files in the repo for this,** also those you didn't change. So it is an error if one of them is missing, as in a sparse checkout, or has a string or comment that never ends.
+
+What counts as a copy is in [counting rules](reference/counting-rules.md#copied-code).
 
 ## Review the whole repo
 
@@ -113,7 +131,6 @@ shipping.go:10 Shipping
 
 Problems: 3. Go functions touched: 1.
 Measured with revive 1.18.0 and pejla 0.0.0-20261227204606-2182cfd75427.
-Not checked yet: copied code.
 ```
 
 | To accept | Write above the function |
@@ -123,10 +140,12 @@ Not checked yet: copied code.
 | `length` | `//nolint:funlen // reason` |
 | `arguments` | `//revive:disable-next-line:argument-limit reason`, on the line just above `func` |
 | `conditional` | `//nolint:revive // reason`, above the statement with the condition, or at the end of the line for an `else if` |
+| `copy` | `//nolint:dupl // reason`, above each of the copies |
 | `file-length` | `//nolint:revive // reason`, on the line just above `package`. This accepts every rule in the whole file |
 
+- **A copy is accepted when all its places are,** as it's one problem. If a place goes through several functions, each of them needs the comment.
 - **Several problems in one function:** put the names in one comment, such as `//nolint:gocyclo,nestif // reason`. Of several `//nolint` comments above each other, only the first counts.
-- **`revive` accepts all rules** for the code it covers, as `conditional` and `file-length` have no name of their own. pejla then adds a line that says "Accepted by a comment that doesn't name what it accepts".
+- **`revive` accepts all rules but `copy`** for the code it covers, as `conditional` and `file-length` have no name of their own. pejla then adds a line that says "Accepted by a comment that doesn't name what it accepts".
 
 `//nolint` without a name accepts everything, so avoid it. There is more in [accepted problems in Go](format.md#accepted-problems-in-go).
 

@@ -24,7 +24,7 @@ const usage = `pejla review --base <ref> lists the problems in the Go functions 
 pejla review --all lists the problems in the whole repo.
 
 Both read the files on disk, also those not yet added to git. --base compares them with the commit where HEAD left <ref>.
-Copied code is not checked yet.
+Copied code is listed with --base if the change touched one of the copies.
 
 Exit code: 0, or 1 for problems with --fail, or 2 when something could not be checked.
 

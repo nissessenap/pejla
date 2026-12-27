@@ -1,5 +1,5 @@
-// Package copies finds copied code by comparing words, signs and strings. It knows no grammar, so a new language
-// only needs its own rules for comments and strings.
+// Package copies finds copied code by comparing words, signs and strings. It knows nearly no grammar, so a new language
+// only needs its own rules for comments, strings and which words start a function.
 package copies
 
 import (
@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
 )
 
@@ -16,25 +17,22 @@ const (
 	minTokens = 75
 )
 
-// File is code to look for copies in.
-type File struct {
-	Name string
-	Code []byte
-}
+// fewTokens is about how much two unrelated functions can have in common at the start, such as func (s *Server).
+const fewTokens = 6
 
 // Find gives one problem for each group of copies in the files, which are all in the same language. A copy has the
 // same tokens in the same order. Comments, spaces and where the lines break make no difference. No place is accepted
 // yet, as that is up to each language.
-func Find(language Language, files []File) ([]format.Problem, error) {
+func Find(language Language, all []files.File) ([]format.Problem, error) {
 	c := &corpus{ids: map[string]int{}}
-	for _, file := range files {
+	for _, file := range all {
 		if err := c.add(language, file); err != nil {
 			return nil, err
 		}
 	}
 	var problems []format.Problem
-	for _, spans := range c.group(c.repeats()) {
-		problems = append(problems, c.problem(files, spans))
+	for _, members := range c.group(c.repeats()) {
+		problems = append(problems, c.problem(all, members))
 	}
 	return problems, nil
 }
@@ -128,7 +126,7 @@ func (c *corpus) extend(found []repeat, starts []int, length int) []repeat {
 	for length < stop && c.sameAt(starts, length) {
 		length++
 	}
-	if r := (repeat{thin(starts, length), length}); c.bigEnough(r) {
+	if r, ok := c.withoutEnds(repeat{thin(starts, length), length}); ok {
 		found = append(found, r)
 	}
 	next := map[int][]int{}
@@ -183,6 +181,47 @@ func nextGap(starts []int, length int) int {
 	return next
 }
 
+// withoutEnds leaves out the end of the declaration before and the start of the one after, if they are too short to be
+// copies. Or else a copied function reaches into the next one, as that also starts with func. If too little is left,
+// only a few tokens are left out, as the ends can be a big part of the copy. It is not ok if that is too little too.
+func (c *corpus) withoutEnds(r repeat) (cut repeat, ok bool) {
+	for _, most := range []int{minTokens - 1, fewTokens} {
+		if cut = c.cutEnds(r, most); c.bigEnough(cut) {
+			return cut, true
+		}
+	}
+	return cut, false
+}
+
+// cutEnds leaves out at most so many tokens at each end.
+func (c *corpus) cutEnds(r repeat, most int) repeat {
+	start, end := r.starts[0], r.starts[0]+r.length
+	declares := func(t token) bool { return t.declares }
+	if i := slices.IndexFunc(c.tokens[start:end], declares); 0 < i && i <= most {
+		start += i
+	}
+	goesOn := func(s int) bool { return !c.tokens[s+r.length].declares }
+	if slices.ContainsFunc(r.starts, goesOn) { // the last declaration, after the end of the place
+		if last := c.lastDeclaration(start, end); last > start && end-last <= most {
+			end = last
+		}
+	}
+	var starts []int
+	for _, s := range r.starts {
+		starts = append(starts, s+start-r.starts[0])
+	}
+	return repeat{starts, end - start}
+}
+
+// lastDeclaration gives where the last one after start begins, or start if there is none.
+func (c *corpus) lastDeclaration(start, end int) int {
+	last := end - 1
+	for last > start && !c.tokens[last].declares {
+		last--
+	}
+	return last
+}
+
 func (c *corpus) bigEnough(r repeat) bool {
 	if r.length < minTokens || len(apart(r.starts, r.length)) < 2 {
 		return false
@@ -197,30 +236,38 @@ func (c *corpus) lines(s span) int {
 
 // grouping puts repeats together that are about the same code.
 type grouping struct {
-	groups [][]span
-	byFile map[int][]member // the same places, to find them fast
+	groups [][]*member
+	byFile map[int][]*member // the same places, to find them fast
 }
 
+// member is a place in a problem.
 type member struct {
 	span
 	group int
+	near  span // the place, and shorter copies that have most of their code in it. They are not listed
+}
+
+// add makes near bigger.
+func (m *member) add(place span) {
+	m.near = span{min(m.near.start, place.start), max(m.near.end, place.end)}
 }
 
 // group makes the problems. When most of what is in a third place is a part of a long copy, that place belongs to the
 // long copy. If it's a part of several long copies, it goes with the one that has it most times. That way the same
 // lines aren't listed again and again, and what two long copies share doesn't make them one problem.
-func (c *corpus) group(repeats []repeat) [][]span {
+func (c *corpus) group(repeats []repeat) [][]*member {
 	slices.SortFunc(repeats, func(a, b repeat) int { // longest first, and always in the same order
 		return cmp.Or(b.length-a.length, slices.Compare(a.starts, b.starts))
 	})
-	g := grouping{byFile: map[int][]member{}}
+	g := grouping{byFile: map[int][]*member{}}
 	for _, r := range repeats {
 		var others []span                   // not in a longer copy
 		times := make([]int, len(g.groups)) // how many of the places each group has
 		for _, start := range r.starts {
 			place := span{start, start + r.length}
-			if group, ok := g.find(c.file(start), place); ok {
-				times[group]++
+			if m := g.find(c.file(start), place); m != nil {
+				m.add(place)
+				times[m.group]++
 			} else {
 				others = append(others, place)
 			}
@@ -244,25 +291,28 @@ func (g *grouping) most(times []int) int {
 	return best
 }
 
-// find gives the group of a longer place that has most of this one in it. What is left must be too short to be a copy.
-func (g *grouping) find(file int, place span) (group int, ok bool) {
+// find gives a longer place that has most of this one in it, or nil. What is left must be too short to be a copy.
+func (g *grouping) find(file int, place span) *member {
 	members := g.byFile[file]
-	i := slices.IndexFunc(members, func(m member) bool { return place.mostlyIn(m.span) && place.length()-place.shared(m.span) < minTokens })
+	i := slices.IndexFunc(members, func(m *member) bool { return place.mostlyIn(m.span) && place.length()-place.shared(m.span) < minTokens })
 	if i < 0 {
-		return 0, false
+		return nil
 	}
-	return members[i].group, true
+	return members[i]
 }
 
 // addTo leaves out places when the group already has a place with more than half of it. That happens in code that repeats itself.
 func (c *corpus) addTo(g *grouping, group int, places []span) {
 	for _, place := range places {
-		if slices.ContainsFunc(g.groups[group], func(other span) bool { return 2*place.shared(other) > place.length() }) {
+		has := func(m *member) bool { return 2*place.shared(m.span) > place.length() }
+		if i := slices.IndexFunc(g.groups[group], has); i >= 0 {
+			g.groups[group][i].add(place)
 			continue
 		}
-		g.groups[group] = append(g.groups[group], place)
+		m := &member{span: place, group: group, near: place}
+		g.groups[group] = append(g.groups[group], m)
 		file := c.file(place.start)
-		g.byFile[file] = append(g.byFile[file], member{place, group})
+		g.byFile[file] = append(g.byFile[file], m)
 	}
 }
 
@@ -272,14 +322,15 @@ func (c *corpus) file(at int) int {
 	return i
 }
 
-func (c *corpus) problem(files []File, places []span) format.Problem {
-	slices.SortFunc(places, func(a, b span) int { return cmp.Compare(a.start, b.start) })
+func (c *corpus) problem(all []files.File, places []*member) format.Problem {
+	slices.SortFunc(places, func(a, b *member) int { return cmp.Compare(a.start, b.start) })
 	p := format.Problem{Rule: format.Copy, Limit: minLines, Linter: "pejla"}
 	for _, place := range places {
 		first, last := c.tokens[place.start], c.tokens[place.end-1]
-		p.Value = max(p.Value, c.lines(place))
+		p.Value = max(p.Value, c.lines(place.span))
 		p.Places = append(p.Places, format.Place{
-			File: files[c.file(place.start)].Name, FirstLine: first.firstLine, Column: first.column, LastLine: last.lastLine,
+			File: all[c.file(place.start)].Name, FirstLine: first.firstLine, Column: first.column, LastLine: last.lastLine,
+			NearFirst: c.tokens[place.near.start].firstLine, NearLast: c.tokens[place.near.end-1].lastLine,
 		})
 	}
 	return p

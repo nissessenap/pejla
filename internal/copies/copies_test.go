@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/NissesSenap/pejla/internal/files"
 )
 
 // block gives lines of code with tokens on them, so that no two parts of it are equal. Blocks with different names
@@ -26,11 +28,11 @@ func block(name string, lines, tokens int) string {
 // find gives each problem as its value and places. The files are called a, b and so on.
 func find(t *testing.T, codes ...string) []string {
 	t.Helper()
-	var files []File
+	var all []files.File
 	for i, code := range codes {
-		files = append(files, File{string(rune('a' + i)), []byte(code)})
+		all = append(all, files.File{Name: string(rune('a' + i)), Code: []byte(code)})
 	}
-	problems, err := Find(Go, files)
+	problems, err := Find(Go, all)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,6 +105,31 @@ func TestFind(t *testing.T) {
 	}
 }
 
+// The copy ends with the function, though the next one also starts with func.
+func TestDeclarations(t *testing.T) {
+	x, long, short := block("x", 10, 75), block("p", 20, 100), block("s", 5, 30)
+	for name, c := range map[string]struct {
+		a, b string
+		want []string
+	}{
+		"func after it":           {"func a() {\n" + x + "}\n\nfunc c() {}\n", "func b() {\n" + x + "}\n\nfunc d() {}\n", []string{"12: a1-12 b1-12"}},
+		"only big enough with it": {"func a\n" + block("x", 9, 74) + "\nfunc c() {}\n", "func b\n" + block("x", 9, 74) + "\nfunc d() {}\n", nil},
+		"the end of one before":   {"func a() {\n1\n" + short + "}\nfunc c() {\n" + long + "}\n", "func b() {\n2\n" + short + "}\nfunc c() {\n" + long + "}\n", []string{"22: a9-30 b9-30"}},
+		"much of all three": {"func a() {\n1\n" + block("s", 5, 60) + "}\nfunc c() {\n" + short + "}\nfunc d() {\n" + block("t", 5, 60) + "1",
+			"func b() {\n2\n" + block("s", 5, 60) + "}\nfunc c() {\n" + short + "}\nfunc d() {\n" + block("t", 5, 60) + "2", []string{"19: a3-21 b3-21"}},
+		"goes on in the first":  {"func a() {\n" + x + "}\nvar v = 1.x()\n", "func b() {\n" + x + "}\nvar v = 1\n", []string{"12: a1-12 b1-12"}},
+		"goes on in the second": {"func a() {\n" + x + "}\nvar v = 1\n", "func b() {\n" + x + "}\nvar v = 1.x()\n", []string{"12: a1-12 b1-12"}},
+		"two whole ones":        {"func c() {\n" + short + "}\nfunc d() {\n" + long + "}\n", "\nfunc c() {\n" + short + "}\nfunc d() {\n" + long + "}\n", []string{"29: a1-29 b2-30"}},
+		"most of the next one":  {"func a() {\n" + x + "}\nfunc c() {\n" + long + "1", "func b() {\n" + x + "}\nfunc c() {\n" + long + "2", []string{"33: a1-33 b1-33"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := find(t, c.a, c.b); !slices.Equal(got, c.want) {
+				t.Errorf("got  %q\nwant %q", got, c.want)
+			}
+		})
+	}
+}
+
 // A table with equal lines is a copy of itself from every line. That must not take forever, or give a problem for each.
 func TestEqualLines(t *testing.T) {
 	row := "{0, 0, 0, 0},\n"
@@ -142,7 +169,7 @@ func randomCorpus(t *testing.T, random *rand.Rand) *corpus {
 			i := random.IntN(5)
 			code.WriteString(block(string(rune('p'+i)), 3+2*i, 20+20*i))
 		}
-		if err := c.add(Go, File{Code: []byte(code.String())}); err != nil {
+		if err := c.add(Go, files.File{Code: []byte(code.String())}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -176,7 +203,7 @@ func (c *corpus) equal(i, j int) int {
 
 func TestColumn(t *testing.T) {
 	x := block("x", 10, 75)
-	problems, err := Find(Go, []File{{"a", []byte("func a() { " + x)}, {"b", []byte("func b() {\n\t" + x)}})
+	problems, err := Find(Go, []files.File{{Name: "a", Code: []byte("func a() { " + x)}, {Name: "b", Code: []byte("func b() {\n\t" + x)}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +250,7 @@ func TestGoTokens(t *testing.T) {
 // texts gives the text of each token.
 func texts(code string) ([]string, error) {
 	c := &corpus{ids: map[string]int{}}
-	if err := c.add(Go, File{"a.go", []byte(code)}); err != nil {
+	if err := c.add(Go, files.File{Name: "a.go", Code: []byte(code)}); err != nil {
 		return nil, err
 	}
 	byID := map[int]string{}
@@ -238,7 +265,7 @@ func texts(code string) ([]string, error) {
 }
 
 func TestError(t *testing.T) {
-	_, err := Find(Go, []File{{"a.go", []byte("a\nb /*\n")}})
+	_, err := Find(Go, []files.File{{Name: "a.go", Code: []byte("a\nb /*\n")}})
 	if err == nil || !strings.HasPrefix(err.Error(), "a.go:2: ") {
 		t.Errorf("got %v", err)
 	}

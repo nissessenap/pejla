@@ -73,11 +73,9 @@ func warnings(problems []format.Problem) string {
 }
 
 func warning(p format.Problem) string {
-	at := p.Places[0]
 	// Point at a place that nobody accepted, if there is one.
-	if i := slices.IndexFunc(p.Places, func(p format.Place) bool { return p.Accepted == nil }); i >= 0 {
-		at = p.Places[i]
-	}
+	i := max(0, slices.IndexFunc(p.Places, func(p format.Place) bool { return p.Accepted == nil }))
+	at := p.Places[i]
 	line := at.Line
 	if line == 0 {
 		line = at.FirstLine
@@ -86,6 +84,18 @@ func warning(p format.Problem) string {
 	if in == "" {
 		in = escape(at.File)
 	}
+	if p.Rule == format.Copy {
+		in = sameAs(slices.Concat(p.Places[:i], p.Places[i+1:]))
+	}
 	return fmt.Sprintf("::warning file=%s,line=%d,title=pejla::%s\n",
 		propertyEscaper.Replace(at.File), line, messageEscaper.Replace(measured(p)+": "+in))
+}
+
+// sameAs says where the other places of a copy are. The report has all of them.
+func sameAs(others []format.Place) string {
+	s := "the same as " + linesOf(others[0])
+	if more := len(others) - 1; more > 0 {
+		s += fmt.Sprintf(" and %d more", more)
+	}
+	return s
 }

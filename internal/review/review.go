@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"os"
 	"slices"
 	"strings"
 
@@ -26,14 +25,23 @@ func All(ctx context.Context, dir string) (*format.Report, error) {
 		return nil, errors.New("found no Go files, and pejla checks nothing else yet")
 	}
 	report, err := measure(root, names)
-	if err == nil && len(report.Skipped) == len(names) {
+	if err != nil {
+		return nil, err
+	}
+	if len(report.Skipped) == len(names) {
 		return nil, errors.New("all Go files are generated or excluded, so nothing was checked")
 	}
-	return report, err
+	found, err := findCopies(root, names)
+	if err != nil {
+		return nil, err
+	}
+	report.Problems = append(report.Problems, found.problems...)
+	return report, nil
 }
 
 // Run compares the repo that dir is in with the commit where HEAD left base. The report has the functions
-// that the change touched and their problems, and problems outside functions in the files it touched.
+// that the change touched and their problems, problems outside functions in the files it touched, and copied code if it
+// touched one of the places.
 func Run(ctx context.Context, dir, base string) (*format.Report, error) {
 	root, changes, err := git.Changes(ctx, dir, base, ".go")
 	if err != nil {
@@ -61,17 +69,20 @@ func Run(ctx context.Context, dir, base string) (*format.Report, error) {
 			return p.Function == "" || touched[placeAt(p)]
 		})
 	})
+	if len(report.Skipped) == len(changes) { // nothing that can be a copy was touched
+		return report, nil
+	}
+	problems, err := touchedCopies(ctx, dir, root, changes)
+	if err != nil {
+		return nil, err
+	}
+	report.Problems = append(report.Problems, problems...)
 	return report, nil
 }
 
 // measure reads the files from disk. Any file that can't be read, parsed or measured is an error.
-func measure(rootDir string, names []string) (*format.Report, error) {
-	root, err := os.OpenRoot(rootDir)
-	if err != nil {
-		return nil, err
-	}
-	defer root.Close()
-	read, skipped, err := files.Read(root, names, golang.Excluded)
+func measure(root string, names []string) (*format.Report, error) {
+	read, skipped, err := readFiles(root, names)
 	if err != nil {
 		return nil, err
 	}
