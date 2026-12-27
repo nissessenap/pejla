@@ -12,6 +12,7 @@ const (
 	Length      = "length"
 	Conditional = "conditional"
 	FileLength  = "file-length"
+	Copy        = "copy"
 )
 
 const (

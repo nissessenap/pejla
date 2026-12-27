@@ -142,8 +142,34 @@ body such as `{ ... }.recover { ... }`, where the braces are not around the whol
 
   We didn't look into the differences. jscpd's `--similarity 0.8` also found 15 near copies in gitbucket's Scala files, which ours can't. jscpd's own program is 54 MB, and it
   reads a repo's `.jscpd.json` unless it gets another config.
+  The real check has since been written, see [below](#our-check-for-copied-code-2026-12-27).
 - **A Scala rule from a file:** Scalafix 0.14.10 with `--rules=file:Probe.scala` compiled and ran a tiny rule on one folder in gitbucket in 3 s.
 - **Long conditions:** Go's parser and ast-grep 0.51.4 found the same 8 conditions in 16 files in cli. ast-grep reported syntax errors in all 16, though they are valid Go.
 - **`else if` in revive:** of 764 functions with nesting 4 or more in the five Go repos, 87 are only that deep because of `else if`. `directive` in caddy gets 8, and would be 3.
 - **Without a rule for nesting,** 99 of the 764 would get no warning for complexity (9) or length (80) either. golangci-lint's `nestif` only looks at `if`, and scores
   complexity and not depth.
+
+## Our check for copied code, 2026-12-27
+
+The check in `internal/copies`, written from scratch, against jscpd 5.4.4 with `--min-tokens 75 --min-lines 10 --mode weak`. Both got the same Go files: without generated ones, `vendor` and `testdata`. The commits were the
+latest on that day, so newer than in [test repos](README.md#test-repos), except for cobra.
+
+| | Lines jscpd found | Of those, ours found | Lines ours found | Pairs in jscpd | Problems in ours | Time, ours |
+|---|---|---|---|---|---|---|
+| cobra `7e347144575b` | 790 | 691 (87%) | 691 | 26 | 17 | 0.05 s |
+| caddy `5d7ae8cad659` | 6,482 | 5,491 (85%) | 5,612 | 191 | 122 | 0.5 s |
+| hugo `a6bbad429353` | 12,998 | 7,981 (61%) | 7,981 | 338 | 124 | 0.7 s |
+| prometheus `af9983c9b63d` | 51,718 | 45,849 (89%) | 45,990 | 1,686 | 910 | 1.5 s |
+| cli `0c8853fe5d5b` | 57,355 | 46,636 (81%) | 46,733 | 2,206 | 781 | 1.0 s |
+
+- **Why jscpd finds more:** it splits strings into words, and hugo's tests have whole web pages in strings. In four others that we looked at by hand, it had also counted code at the ends that differs
+  between the places, and what is equal was fewer than 75 tokens.
+- **Fewer problems than pairs,** as all places with the same code are one problem.
+- **Words and signs:** compared with Go's own scanner on all 3,369 Go files in the five repos, also generated ones, 900 of 6.2 million tokens differ. Those are numbers such as `1e-3`, which
+  are three tokens here, and signs without a space between them, such as `...*`, which are one.
+- **Most copies are in tests.** 1,612 of the 1,954 problems have only test files.
+- **Copies directly after each other** are the hard part. The first version missed two pairs in prometheus, though its tests passed. Now a test compares with a slow and simple search on random code.
+- **Known gaps, only seen in made-up code:** in code that repeats itself, a copy can be left out when it's next to a longer one in the same problem. After tables with more than 100 equal lines in
+  several files, the same copy can be listed in more than one problem.
+- **Many files that are nearly the same are slow:** 800 made-up files with 5,000 tokens each, and one different word in each, took 25 s.
+- **Memory:** up to 0.4 GB, for prometheus. Kubernetes, with 10,082 files, took 12 s and 2.4 GB.
