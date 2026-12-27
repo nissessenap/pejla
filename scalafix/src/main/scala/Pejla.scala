@@ -6,8 +6,9 @@ import java.nio.file.{Path, Paths, StandardOpenOption}
 import java.util.concurrent.FutureTask
 import metaconfig.{ConfDecoder, ConfError, Configured}
 import metaconfig.generic.{deriveDecoder, deriveSurface, Surface}
+import scala.annotation.tailrec
 import scala.meta._
-import scala.meta.tokens.Token
+import scala.meta.tokens.{Token, Tokens}
 import scalafix.v1._
 
 /** The first bad value of each, so 5 arguments is a problem. 0 reports every function. */
@@ -42,7 +43,7 @@ class Pejla(limits: Limits) extends SyntacticRule("Pejla") {
     val tree = doc.tree
     val task = new FutureTask(() => {
       val functions = Function.allIn(tree)
-      list.foreach(write(_, Json.file(doc.input.syntax, functions)))
+      list.foreach(write(_, Json.file(functions)))
       functions.flatMap(problems)
     })
     new Thread(null, task, "pejla", 1L << 30).start()
@@ -76,10 +77,21 @@ class Pejla(limits: Limits) extends SyntacticRule("Pejla") {
 
 /** What pejla reads: one line for each file, also for one without functions. By hand, as a rule that is given as source can't have dependencies. */
 object Json {
-  def file(name: String, functions: List[Function]): String =
-    fields("file" -> string(name), "functions" -> list(functions.map(function)))
+  def file(functions: List[Function])(implicit doc: SyntacticDocument): String = {
+    val comments = doc.tokens.toList.collect { case c: Token.Comment => c }
+    def lines(tokens: List[Token]) = tokens.flatMap(t => t.pos.startLine to t.pos.endLine).toSet
+    val onlyComment = lines(comments) -- lines(Function.code(doc.tokens).toList)
+    // The comments right above a function belong to it.
+    @tailrec def docLine(line: Int): Int = if (onlyComment(line - 1)) docLine(line - 1) else line
+    val forScalafix = comments.filter(_.value.trim.startsWith("scalafix:"))
+    fields(
+      "file" -> string(doc.input.syntax),
+      "functions" -> list(functions.map(f => function(f, docLine(f.tree.pos.startLine)))),
+      "comments" -> list(forScalafix.map(c => fields("line" -> s"${c.pos.startLine + 1}", "column" -> s"${c.pos.startColumn + 1}", "text" -> string(c.value))))
+    )
+  }
 
-  private def function(f: Function): String = {
+  private def function(f: Function, docLine: Int): String = {
     val (nesting, deepest) = f.nesting
     val (conditional, longest) = f.conditional
     val values = List("complexity" -> f.complexity, "nesting" -> nesting, "length" -> f.length, "conditional" -> conditional) ++
@@ -88,11 +100,13 @@ object Json {
     fields(
       "name" -> string(f.name),
       "parameters" -> list(f.parameters.map(string)),
+      "doc_line" -> s"${docLine + 1}",
       "first_line" -> s"${f.position.startLine + 1}",
       "column" -> s"${f.position.startColumn + 1}",
       "last_line" -> s"${f.position.endLine + 1}",
       "values" -> numbers(values),
-      "lines" -> numbers(lines) // where to look
+      "lines" -> numbers(lines), // where to look
+      "suppressed" -> list(f.suppressed.map(string))
     )
   }
 
@@ -115,13 +129,9 @@ class Function(val tree: Tree, ownName: String, mods: List[Mod], clauses: List[T
   /** Without the annotations before it. All problems are here, so that one comment covers everything about the function. */
   val position: Position = {
     val after = mods.takeWhile(_.is[Mod.Annot]).lastOption.fold(tree.pos.start)(_.pos.end)
-    val start = code(tree).map(_.start).find(_ >= after).getOrElse(tree.pos.start)
+    val start = Function.code(tree.tokens).map(_.start).find(_ >= after).getOrElse(tree.pos.start)
     Position.Range(tree.pos.input, start, tree.pos.end)
   }
-
-  private def code(t: Tree): Iterator[Token] = withoutComments(t).filterNot(_.is[Token.Trivia])
-
-  private def withoutComments(t: Tree): Iterator[Token] = t.tokens.iterator.filterNot(t => t.is[Token.Comment] || t.text.isEmpty)
 
   /** Such as `Server.start(String, Int)`. */
   def signature: String = name + parameters.mkString("(", ", ", ")")
@@ -135,7 +145,7 @@ class Function(val tree: Tree, ownName: String, mods: List[Mod], clauses: List[T
   /** The type of each. What an extension is for comes first, as in `isBig(Int)`. */
   def parameters: List[String] = (extended ++ clauses).flatMap(_.values).map(_.decltpe.fold("")(text))
 
-  private def text(t: Tree): String = withoutComments(t).map(_.text).mkString.replaceAll("\\s+", " ")
+  private def text(t: Tree): String = Function.withoutComments(t.tokens).map(_.text).mkString.replaceAll("\\s+", " ")
 
   private def extended: List[Term.ParamClause] =
     Iterator.iterate(tree.parent)(_.flatMap(_.parent)).take(2).flatten.collectFirst { case e: Defn.ExtensionGroup => e }
@@ -150,6 +160,14 @@ class Function(val tree: Tree, ownName: String, mods: List[Mod], clauses: List[T
     case d: Stat.WithMods with Member if d.name.value.nonEmpty => Some(d.name.value)
     case _                                                     => None
   }
+
+  /** What each `@SuppressWarnings` on it, or on something around it, says. Scalafix obeys those too. */
+  def suppressed: List[String] =
+    Iterator.iterate(Option(tree))(_.flatMap(_.parent)).takeWhile(_.nonEmpty).flatten
+      .collect { case t: Stat.WithMods => t.mods }.flatten
+      .collect { case a: Mod.Annot if a.init.tpe.syntax.endsWith("SuppressWarnings") => a }
+      .flatMap(_.collect { case Lit.String(rule) => rule })
+      .toList
 
   /** None for an override, as its author can't change them. */
   def arguments: Option[Int] =
@@ -237,7 +255,7 @@ class Function(val tree: Tree, ownName: String, mods: List[Mod], clauses: List[T
   /** Lines with code in the body, so neither blank ones nor comments. Its own braces don't count either. */
   lazy val length: Int = body.iterator
     .flatMap { b =>
-      val all = code(b).toList
+      val all = Function.code(b.tokens).toList
       val isBlock = b.is[Term.Block] || b.is[Ctor.Block] || b.is[Term.PartialFunction]
       // In Scala 3 a block can have no braces, and start with a part that has.
       if (isBlock && all.headOption.exists(t => t.is[Token.LeftBrace] && b.children.forall(_.pos.start > t.start))) all.drop(1).dropRight(1) else all
@@ -248,6 +266,10 @@ class Function(val tree: Tree, ownName: String, mods: List[Mod], clauses: List[T
 }
 
 object Function {
+  def code(tokens: Tokens): Iterator[Token] = withoutComments(tokens).filterNot(_.is[Token.Trivia])
+
+  def withoutComments(tokens: Tokens): Iterator[Token] = tokens.iterator.filterNot(t => t.is[Token.Comment] || t.text.isEmpty)
+
   def allIn(tree: Tree): List[Function] = of(tree).toList ++ tree.children.flatMap(allIn)
 
   def of(tree: Tree): Option[Function] = tree match {

@@ -1,5 +1,0 @@
-Sample.scala:16:3: [Pejla.complexity] complexity 9, limit 9, lines 16-26: Sample.complex(Int)
-Sample.scala:28:3: [Pejla.conditional] conditional 2, limit 2, lines 28-28, longest at line 28: Sample.longCondition(Int, Int)
-Sample.scala:31:3: [Pejla.conditional] conditional 2, limit 2, lines 31-31, longest at line 31: Sample.accepted(Int, Int, Int, Int, Int)
-Sample.scala:5:3: [Pejla.arguments] arguments 5, limit 5, lines 5-5: Sample.manyArguments(Int, Int, Int, Int, Int)
-Sample.scala:7:3: [Pejla.nesting] nesting 4, limit 4, lines 7-14, deepest at line 11: Sample.deep(Int)

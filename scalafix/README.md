@@ -36,18 +36,21 @@ With the environment variable `PEJLA_LIST` set to the absolute path of a file, t
 
 ```json
 {"file": "/repo/A.scala", "functions": [
-  {"name": "Server.start", "parameters": ["String", "Int"], "first_line": 12, "column": 3, "last_line": 40,
-   "values": {"complexity": 7, "nesting": 4, "length": 25, "conditional": 0, "arguments": 2}, "lines": {"nesting": 31}}
-]}
+  {"name": "Server.start", "parameters": ["String", "Int"], "doc_line": 10, "first_line": 12, "column": 3, "last_line": 40,
+   "values": {"complexity": 7, "nesting": 4, "length": 25, "conditional": 0, "arguments": 2}, "lines": {"nesting": 31},
+   "suppressed": ["scalafix:Pejla.length"]}
+], "comments": [{"line": 5, "column": 1, "text": " scalafix:off Pejla.nesting; the parser needs it"}]}
 ```
 
+- `doc_line` is where the comments and annotations right above the function start.
+- `suppressed` has what `@SuppressWarnings` says, on the function and on everything around it. `comments` has those that start with `scalafix:`.
 - `lines` is where to look, for `nesting` and `conditional` that aren't 0.
 - `parameters` also has `implicit` and `using` ones and what an extension is for. `arguments` doesn't count those, and an `override` has none, as its author can't change them.
 - A file without functions has an empty list. One that can't be parsed is not there at all.
 - `file` is the path as Scalafix has it, which can have a `/./` in it.
 
 A value at the limit or over, that Scalafix printed nothing about for that file, line, column and rule, is accepted. The list doesn't say what the limits were, so give Scalafix your own with `--config`. Otherwise it uses those in the project's `.scalafix.conf`. Use a new file for each run, and not with `--diff` or `--diff-base`:
-those also hide problems, and they would look accepted. pejla still has to read the reason, and if the comment names what it accepts, from the code.
+those also hide problems, and they would look accepted. pejla finds the reason in `comments`, and gives an error if nothing in the file accepts the problem.
 
 ## Test and try it
 
@@ -58,7 +61,7 @@ those also hide problems, and they would look accepted. pejla still has to read 
 scalafix --rules file:src/main/scala/Pejla.scala --syntactic --scala-version 2.13 <folder>
 ```
 
-`sample/test.sh` does that on a small Gradle project, and compares with `sample/expected.txt` and `sample/expected.jsonl`. It needs [`cs`](https://get-coursier.io/docs/cli-installation) and `jq`.
+pejla runs it with the limits in `internal/limits`. The tests for that are in `cmd/pejla/scala_test.go`, and use the small Gradle project in `sample`. They need `scalafix` on the `PATH`, and are skipped without it: `go test -v -run Scala ./cmd/pejla`.
 
 It doesn't matter if the project is built with sbt, Gradle or something else, as nothing is compiled. In a Gradle project with the
 [Scalafix plugin](https://github.com/cosmicsilence/gradle-scalafix) this also works, and runs the build:

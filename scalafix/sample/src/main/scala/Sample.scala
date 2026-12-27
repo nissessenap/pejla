@@ -1,4 +1,4 @@
-/** Small functions with known problems. test.sh checks that the rule finds them. */
+/** Small functions with known problems. The tests in cmd/pejla check that pejla finds them. */
 object Sample {
   def healthy(a: Int, b: Int): Int = if (a > b) a else b
 

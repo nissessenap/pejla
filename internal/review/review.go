@@ -12,26 +12,25 @@ import (
 	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/git"
-	"github.com/NissesSenap/pejla/internal/golang"
 )
 
-// All measures every Go file on disk in the repo that dir is in.
+// All measures every Go and Scala file on disk in the repo that dir is in.
 func All(ctx context.Context, dir string) (*format.Report, error) {
-	root, names, err := git.Files(ctx, dir, ".go")
+	root, names, err := git.Files(ctx, dir, suffixes()...)
 	if err != nil {
 		return nil, err
 	}
 	if len(names) == 0 {
-		return nil, errors.New("found no Go files, and pejla checks nothing else yet")
+		return nil, errors.New("found no Go or Scala files, and pejla checks nothing else yet")
 	}
-	report, err := measure(root, names)
+	report, err := measure(ctx, root, names)
 	if err != nil {
 		return nil, err
 	}
 	if len(report.Skipped) == len(names) {
-		return nil, errors.New("all Go files are generated or excluded, so nothing was checked")
+		return nil, errors.New("all files are generated or excluded, so nothing was checked")
 	}
-	found, err := findCopies(root, names)
+	found, err := findCopies(root, onlyGo(names))
 	if err != nil {
 		return nil, err
 	}
@@ -43,11 +42,11 @@ func All(ctx context.Context, dir string) (*format.Report, error) {
 // that the change touched and their problems, problems outside functions in the files it touched, and copied code if it
 // touched one of the places.
 func Run(ctx context.Context, dir, base string) (*format.Report, error) {
-	root, changes, err := git.Changes(ctx, dir, base, ".go")
+	root, changes, err := git.Changes(ctx, dir, base, suffixes()...)
 	if err != nil {
 		return nil, err
 	}
-	report, err := measure(root, slices.Sorted(maps.Keys(changes)))
+	report, err := measure(ctx, root, slices.Sorted(maps.Keys(changes)))
 	if err != nil {
 		return nil, err
 	}
@@ -62,14 +61,13 @@ func Run(ctx context.Context, dir, base string) (*format.Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	touchNoLongerAccepted(open, old, signatures(report), touched)
-	report.Functions = slices.DeleteFunc(report.Functions, func(f format.Function) bool { return !touched[placeOf(f)] })
-	report.Problems = slices.DeleteFunc(report.Problems, func(p format.Problem) bool {
-		return !slices.ContainsFunc(p.Places, func(p format.Place) bool {
-			return p.Function == "" || touched[placeAt(p)]
-		})
-	})
-	if len(report.Skipped) == len(changes) { // nothing that can be a copy was touched
+	was, err := measureOld(ctx, old)
+	if err != nil {
+		return nil, err
+	}
+	was.touchNoLongerAccepted(open, signatures(report), touched)
+	keep(report, touched)
+	if !goChecked(changes, report.Skipped) { // nothing that can be a copy was touched
 		return report, nil
 	}
 	problems, err := touchedCopies(ctx, dir, root, changes)
@@ -80,13 +78,23 @@ func Run(ctx context.Context, dir, base string) (*format.Report, error) {
 	return report, nil
 }
 
+// keep leaves out the functions that were not touched, and their problems.
+func keep(report *format.Report, touched map[place]bool) {
+	report.Functions = slices.DeleteFunc(report.Functions, func(f format.Function) bool { return !touched[placeOf(f)] })
+	report.Problems = slices.DeleteFunc(report.Problems, func(p format.Problem) bool {
+		return !slices.ContainsFunc(p.Places, func(p format.Place) bool {
+			return p.Function == "" || touched[placeAt(p)]
+		})
+	})
+}
+
 // measure reads the files from disk. Any file that can't be read, parsed or measured is an error.
-func measure(root string, names []string) (*format.Report, error) {
+func measure(ctx context.Context, root string, names []string) (*format.Report, error) {
 	read, skipped, err := readFiles(root, names)
 	if err != nil {
 		return nil, err
 	}
-	report, broken, err := golang.Measure(read)
+	report, broken, err := measureFiles(ctx, read)
 	if err != nil {
 		return nil, err
 	}
@@ -124,14 +132,19 @@ func signatures(report *format.Report) map[place]string {
 	return all
 }
 
+// earlier is what someone had accepted before the change.
+type earlier struct {
+	accepted map[problem]bool
+	unknown  map[string]bool // files that could not be measured, or were generated
+}
+
 // touchNoLongerAccepted adds functions with a problem that was accepted before the change and isn't now, though no
 // line in them changed. The comment that did it can be anywhere: above package, or a //revive:disable further up.
-func touchNoLongerAccepted(open map[string][]format.Problem, old []files.File, now map[place]string, touched map[place]bool) {
-	accepted, unknown := acceptedIn(old)
+func (was earlier) touchNoLongerAccepted(open map[string][]format.Problem, now map[place]string, touched map[place]bool) {
 	for file, problems := range open {
 		for _, p := range problems {
 			at := placeAt(p.Places[0])
-			if unknown[file] || accepted[problem{file, now[at], p.Rule}] {
+			if was.unknown[file] || was.accepted[problem{file, now[at], p.Rule}] { // when unknown, show too much
 				touched[at] = true
 			}
 		}
@@ -168,36 +181,33 @@ func oldVersions(ctx context.Context, root string, changes map[string]git.Change
 	}
 	var old []files.File
 	for i, name := range names {
-		if golang.CanHide(codes[i]) {
+		if languageOf(name).canHide(codes[i]) {
 			old = append(old, files.File{Name: name, Code: codes[i]})
 		}
 	}
 	return old, nil
 }
 
-// acceptedIn measures all the old versions at once, as a linter can take seconds to start. For files in unknown it
-// can't tell, as they were broken or generated. That is no error, as it only makes the review show too much.
-func acceptedIn(old []files.File) (accepted map[problem]bool, unknown map[string]bool) {
-	accepted, unknown = map[problem]bool{}, map[string]bool{}
-	report, broken, err := golang.Measure(old)
+// measureOld takes all the old versions at once, as a linter can take seconds to start. A file that can't be
+// read only makes the review show too much. If the linter itself fails, that is an error.
+func measureOld(ctx context.Context, old []files.File) (earlier, error) {
+	was := earlier{accepted: map[problem]bool{}, unknown: map[string]bool{}}
+	report, broken, err := measureFiles(ctx, old)
 	if err != nil {
-		for _, f := range old {
-			unknown[f.Name] = true
-		}
-		return accepted, unknown
+		return was, err
 	}
 	for file := range broken {
-		unknown[file] = true
+		was.unknown[file] = true
 	}
 	for _, s := range report.Skipped {
-		unknown[s.File] = true
+		was.unknown[s.File] = true
 	}
 	functions := signatures(report)
 	for _, p := range report.Problems {
 		if is, _ := p.Accepted(); is {
 			at := p.Places[0]
-			accepted[problem{at.File, functions[placeAt(at)], p.Rule}] = true
+			was.accepted[problem{at.File, functions[placeAt(at)], p.Rule}] = true
 		}
 	}
-	return accepted, unknown
+	return was, nil
 }

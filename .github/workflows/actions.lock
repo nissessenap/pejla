@@ -6,11 +6,14 @@ workflows:
     '.github/workflows/ci.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-go@v7.1.0'
+        - 'actions/setup-java@v6.3.0'
+        - 'coursier/setup-action@v3.1.1'
         - 'github/gh-actions-lock@verify/v0.5.1'
         - 'golangci/golangci-lint-action@v10.0.0'
     '.github/workflows/dependabot-merge.yml': []
     '.github/workflows/scalafix.yml':
         - 'actions/checkout@v7.0.1'
+        - 'actions/setup-go@v7.1.0'
         - 'actions/setup-java@v6.3.0'
         - 'coursier/setup-action@v3.1.1'
         - 'sbt/setup-sbt@v1.6.1'

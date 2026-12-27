@@ -235,24 +235,44 @@ class PejlaTest extends munit.FunSuite {
   }
 
   test("the list has every function with its values, also what is suppressed") {
-    val code = s"object A {\n$tooMany // scalafix:ok Pejla.arguments\n@deprecated override def g(a: Int) =\n    if (a > 1)\n      a > 2 && b\n}"
-    val f = """{"name":"A.f","parameters":["Int","Int","Int","Int","Int"],"first_line":2,"column":1,"last_line":2,""" +
-      """"values":{"complexity":1,"nesting":0,"length":1,"conditional":0,"arguments":5},"lines":{}}"""
-    val g = """{"name":"A.g","parameters":["Int"],"first_line":3,"column":13,"last_line":5,""" +
-      """"values":{"complexity":3,"nesting":1,"length":2,"conditional":1},"lines":{"nesting":4,"conditional":5}}"""
-    assertEquals(listed(code), List(s"""{"file":"A.scala","functions":[$f,$g]}"""))
+    val code = s"object A {\n$tooMany // scalafix:ok Pejla.arguments; why\n@deprecated override def g(a: Int) =\n    if (a > 1)\n      a > 2 && b\n}"
+    val f = """{"name":"A.f","parameters":["Int","Int","Int","Int","Int"],"doc_line":2,"first_line":2,"column":1,"last_line":2,""" +
+      """"values":{"complexity":1,"nesting":0,"length":1,"conditional":0,"arguments":5},"lines":{},"suppressed":[]}"""
+    val g = """{"name":"A.g","parameters":["Int"],"doc_line":3,"first_line":3,"column":13,"last_line":5,""" +
+      """"values":{"complexity":3,"nesting":1,"length":2,"conditional":1},"lines":{"nesting":4,"conditional":5},"suppressed":[]}"""
+    val comment = s"""{"line":2,"column":${tooMany.length + 2},"text":" scalafix:ok Pejla.arguments; why"}"""
+    assertEquals(listed(code), List(s"""{"file":"A.scala","functions":[$f,$g],"comments":[$comment]}"""))
   }
 
   test("a file without functions is in the list, and one that can't be parsed is not") {
-    assertEquals(listed("object A { val a = 1 }"), List("""{"file":"A.scala","functions":[]}"""))
-    assertEquals(listed(""), List("""{"file":"A.scala","functions":[]}"""))
+    val empty = """{"file":"A.scala","functions":[],"comments":[]}"""
+    assertEquals(listed("object A { val a = \"// scalafix:off\" }"), List(empty))
+    assertEquals(listed(""), List(empty))
     assertEquals(listed("object A { def"), Nil)
+  }
+
+  test("a function in the list has the line where its comments and annotations start") {
+    def docLine(before: String) = {
+      val line = listed(s"object A {\n  val a = 1 // one\n${before}def f = 1\n}").head
+      raw""""doc_line":(\d+)""".r.findFirstMatchIn(line).get.group(1).toInt
+    }
+    assertEquals(docLine(""), 3)
+    assertEquals(docLine("/** Text.\n  *\n  */\n"), 3)
+    assertEquals(docLine("// No.\n\n// Yes.\n/* Yes. */\n@a\n"), 5)
+    assertEquals(docLine("\n@a\n@b\n"), 4)
+  }
+
+  test("a function in the list has what @SuppressWarnings on it or around it says") {
+    val code = "@SuppressWarnings(Array(\"a\")) object A {\n@b(\"c\") @SuppressWarnings(Array(\"scalafix:Pejla\", \"d\")) def f = 1\ndef g = 1\n}"
+    val line = listed(code).head
+    assert(line.contains(""""suppressed":["scalafix:Pejla","d","a"]"""), line)
+    assert(line.contains(""""suppressed":["a"]"""), line)
   }
 
   test("odd names and types in the list are valid JSON") {
     def f(function: String) = {
       val line = listed(s"object A { $function }", "3.3.6").head
-      line.substring(line.indexOf("\"name\""), line.indexOf(",\"first_line\""))
+      line.substring(line.indexOf("\"name\""), line.indexOf(",\"doc_line\""))
     }
     assertEquals(f("def `a(b, c)`(d: Int) = 1"), """"name":"A.a(b, c)","parameters":["Int"]""")
     assertEquals(f("def g(a: \"a, b\", c: (Int, String) => Int) = 1"), """"name":"A.g","parameters":["\"a, b\"","(Int, String) => Int"]""")

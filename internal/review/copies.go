@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"os"
+	"path"
 	"slices"
 
 	"github.com/NissesSenap/pejla/internal/copies"
@@ -44,6 +45,18 @@ func findCopies(root string, names []string) (*copied, error) {
 		}
 	}
 	return found, nil
+}
+
+// onlyGo is there as copied code is not looked for in Scala yet.
+func onlyGo(names []string) []string {
+	return slices.DeleteFunc(slices.Clone(names), func(name string) bool { return path.Ext(name) != ".go" })
+}
+
+// goChecked says if any changed Go file was not skipped.
+func goChecked(changes map[string]git.Change, skipped []format.Skipped) bool {
+	return slices.ContainsFunc(onlyGo(slices.Collect(maps.Keys(changes))), func(name string) bool {
+		return !slices.ContainsFunc(skipped, func(s format.Skipped) bool { return s.File == name })
+	})
 }
 
 // touchedCopies gives the copies with a place that the change touched, and those places first. Any file
@@ -115,5 +128,5 @@ func readFiles(rootDir string, names []string) ([]files.File, []format.Skipped, 
 		return nil, nil, err
 	}
 	defer root.Close()
-	return files.Read(root, names, golang.Excluded)
+	return files.Read(root, names, func(name string) bool { return languageOf(name).excluded(name) })
 }

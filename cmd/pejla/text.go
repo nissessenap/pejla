@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -37,9 +38,9 @@ func text(r *format.Report, shown []format.Problem, all bool) string {
 	if len(shown) > 0 {
 		b.WriteString("\n")
 	}
-	functions := "Go functions touched"
+	functions := "Functions touched"
 	if all {
-		functions = "Go functions"
+		functions = "Functions"
 	}
 	fmt.Fprintf(&b, "Problems: %d. %s: %d.\n", len(shown), functions, len(r.Functions))
 	b.WriteString(leftOut(r, len(shown)))
@@ -53,7 +54,7 @@ func measured(p format.Problem) string {
 func where(p format.Place) string {
 	s := fmt.Sprintf("%s:%d", escape(p.File), p.FirstLine)
 	if p.Function != "" {
-		s += " " + p.Function
+		s += " " + escape(p.Function)
 	}
 	return s
 }
@@ -102,6 +103,9 @@ func leftOut(r *format.Report, shown int) string {
 	if len(linters) > 0 {
 		fmt.Fprintf(&b, "Measured with %s.\n", strings.Join(linters, " and "))
 	}
+	if slices.ContainsFunc(r.Linters, func(l format.Linter) bool { return l.Name == "scalafix" }) {
+		b.WriteString("Not checked yet: copied code in Scala, and the length of Scala files.\n")
+	}
 	return b.String()
 }
 
@@ -115,7 +119,7 @@ func count[T any](list []T, is func(T) bool) int {
 	return n
 }
 
-// escape makes characters visible that could change what a terminal or a CI log shows. File names can have them.
+// escape makes characters visible that could change what a terminal or a CI log shows. File names can have them, and in Scala names of functions too.
 func escape(s string) string {
 	var b strings.Builder
 	for _, r := range s {
