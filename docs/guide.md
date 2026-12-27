@@ -18,6 +18,13 @@ You need git, and Go 1.21 or later. pejla is built with Go 1.27, which an older 
 go install github.com/NissesSenap/pejla/cmd/pejla@main
 ```
 
+`@main` can give you a version that is behind, as Go's proxy remembers for a while which commit `main` was. If something in this guide is missing, such as `--all`,
+skip the proxy for pejla:
+
+```sh
+GONOPROXY=github.com/NissesSenap/pejla go install github.com/NissesSenap/pejla/cmd/pejla@main
+```
+
 If the shell can't find `pejla` afterwards, add `$(go env GOPATH)/bin` to your `PATH`.
 
 ### For Scala
@@ -209,11 +216,11 @@ Other agents that read `SKILL.md` files have their own folder for them.
 The skill works with any check, so tell the agent which one you use, in `CLAUDE.md` or `AGENTS.md`:
 
 ```markdown
-Code health check for Go and Scala: `pejla review --base origin/main`. It only lists functions that this branch has touched, so before
-an edit it says nothing about them. Run it after each change, and before you say that you are done.
-Install: `go install github.com/NissesSenap/pejla/cmd/pejla@main`.
+Code health check for Go and Scala. Before the first edit, `pejla review --all` lists the problems that are already in the repo.
+After each change, and before you say that you are done, run `pejla review --base origin/main`. It only lists functions that
+this branch has touched.
+Install: `GONOPROXY=github.com/NissesSenap/pejla go install github.com/NissesSenap/pejla/cmd/pejla@main`.
+For Scala also: `cs install scalafix`.
 ```
-
-Before an edit, `pejla review --all` shows the problems that are already there.
 
 For cleaning up a lot of old code, read [large refactorings](large-refactorings.md) first.
