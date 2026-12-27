@@ -46,7 +46,7 @@ func (s *source) readComments(tree *ast.File, pos position) {
 			if isLineMark.MatchString(c.Text) {
 				s.lineMarks = append(s.lineMarks, pos(c.Pos()).Offset+len("//"))
 			}
-			if d, ok := parseDirective(c, pos); ok {
+			if d, ok := parseDirective(c, pos(group.End()).Line, pos); ok {
 				s.directives = append(s.directives, d)
 			}
 			if n, ok := parseNolint(c.Text); ok {
@@ -58,14 +58,15 @@ func (s *source) readComments(tree *ast.File, pos position) {
 	s.expand(tree, pos)
 }
 
-func parseDirective(c *ast.Comment, pos position) (directive, bool) {
+// parseDirective reads one of revive's own comments. Like revive, it says that all comments in a group are on its last line.
+func parseDirective(c *ast.Comment, line int, pos position) (directive, bool) {
 	m := isDirective.FindStringSubmatch(c.Text)
 	if m == nil {
 		return directive{}, false
 	}
 	d := directive{
 		colon:  pos(c.Pos()).Offset + strings.Index(c.Text, ":"),
-		line:   pos(c.End()).Line,
+		line:   line,
 		reason: strings.TrimSpace(m[3]),
 	}
 	switch m[1] {
@@ -180,16 +181,27 @@ func (s *source) acceptedByRevive(h hit) *format.Accepted {
 	if h.ours || !s.hides(h) {
 		return nil
 	}
-	a := &format.Accepted{General: true}
-	for _, d := range s.directives { // the last one before the end of the problem is the closest
-		if d.covers(h) {
-			a = &format.Accepted{Reason: d.reason, General: d.names == nil}
+	var closest directive
+	for _, d := range s.directives { // the last one before the end of the problem
+		if d.covers(h) && !closest.saysMore(d) {
+			closest = d
 		}
 	}
-	return a
+	return &format.Accepted{Reason: closest.reason, General: closest.names == nil}
 }
 
-// CanAccept is a fast check for comments that can accept a problem.
-func CanAccept(code []byte) bool {
-	return bytes.Contains(code, []byte("nolint")) || bytes.Contains(code, []byte("revive:disable"))
+// saysMore is for two comments in the same group, where one with a name says more than one without.
+func (d directive) saysMore(than directive) bool {
+	if d.line != than.line {
+		return false
+	}
+	return d.names != nil && than.names == nil
+}
+
+// CanHide is a fast check for what can keep a problem from being shown: a comment that accepts it, or the header of
+// generated code.
+func CanHide(code []byte) bool {
+	return slices.ContainsFunc([]string{"nolint", "revive:disable", "Code generated"}, func(word string) bool {
+		return bytes.Contains(code, []byte(word))
+	})
 }

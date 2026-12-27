@@ -3,39 +3,19 @@ package golang
 import (
 	"fmt"
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
 )
 
-func measureFiles(t *testing.T, files map[string]string) (*format.Report, error) {
-	t.Helper()
-	dir := t.TempDir()
-	for name, code := range files {
-		if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(name)), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(code), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer root.Close()
-	return Measure(root, slices.Sorted(maps.Keys(files)))
-}
-
 func mustMeasure(t *testing.T, code string) *format.Report {
 	t.Helper()
-	report, err := measureFiles(t, map[string]string{"a.go": code})
-	if err != nil {
-		t.Fatal(err)
+	report, broken, err := Measure([]files.File{{Name: "a.go", Code: []byte(code)}})
+	if err != nil || len(broken) > 0 {
+		t.Fatal(broken, err)
 	}
 	return report
 }
@@ -76,6 +56,8 @@ var run = func(a int) {
 }
 
 var other = map[string]func(){"x": func() { for { } }}
+
+func last(int) {}
 `)
 	want := []string{
 		"(*List).Add [int int ...string] 4:1-8 doc 3 complexity 3 cognitive 2 nesting 1 arguments 3 length 3 conditional 1",
@@ -88,7 +70,38 @@ var other = map[string]func(){"x": func() { for { } }}
 		"(T).A [] 28:1-28 doc 28 complexity 1 cognitive 0 nesting 0 arguments 0 length 0 conditional 0",
 		"(T).B [] 28:18-28 doc 28 complexity 1 cognitive 0 nesting 0 arguments 0 length 0 conditional 0",
 		"run [int] 30:11-33 doc 30 nesting 1 conditional 0",
+		"last [int] 37:1-37 doc 37 complexity 1 cognitive 0 nesting 0 arguments 1 length 0 conditional 0",
 	}
+	checkFunctions(t, report, want)
+}
+
+func TestNamesAndDocs(t *testing.T) {
+	report := mustMeasure(t, `package a
+
+func (s *Set[T]) Has() {}
+func (s (Set[T])) Len() {}
+
+// doc of the group
+var (
+	// doc
+	a, b = 1, func() {}
+	c = func() {}
+)
+
+// doc
+var d = func() {}
+`)
+	checkFunctions(t, report, []string{
+		"(*Set).Has [] 3:1-3 doc 3 complexity 1 cognitive 0 nesting 0 arguments 0 length 0 conditional 0",
+		"(Set).Len [] 4:1-4 doc 4 complexity 1 cognitive 0 nesting 0 arguments 0 length 0 conditional 0",
+		"b [] 9:12-9 doc 8 nesting 0 conditional 0",
+		"c [] 10:6-10 doc 10 nesting 0 conditional 0",
+		"d [] 14:9-14 doc 13 nesting 0 conditional 0",
+	})
+}
+
+func checkFunctions(t *testing.T, report *format.Report, want []string) {
+	t.Helper()
 	var got []string
 	for _, f := range report.Functions {
 		s := fmt.Sprintf("%s %v %d:%d-%d doc %d", f.Name, f.Parameters, f.FirstLine, f.Column, f.LastLine, f.DocLine)
@@ -137,8 +150,10 @@ func TestLimits(t *testing.T) {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 	for n, want := range map[int]string{999: "", 1000: "file-length 1000"} {
-		if got := summary(mustMeasure(t, "package a"+strings.Repeat("\n", n))); got != want {
-			t.Errorf("%d lines: got %q", n, got)
+		for _, code := range []string{"package a" + strings.Repeat("\n", n), "package a" + strings.Repeat("\n", n-1) + "// no newline"} {
+			if got := summary(mustMeasure(t, code)); got != want {
+				t.Errorf("%d lines: got %q", n, got)
+			}
 		}
 	}
 }
@@ -147,19 +162,32 @@ func TestAccepted(t *testing.T) {
 	const deep = "for {\nfor {\nfor {\nfor { // inner\n}\n}\n}\n}\n"
 	const five = "(a, b, c, d, e int) {}\n"
 	for name, c := range map[string]struct{ code, want string }{
-		"named":           {"//nolint:nestif // flat\nfunc f() {\n" + deep + "}\n", `f nesting 4 line 7 accepted "flat" false`},
-		"no reason":       {"//nolint:nestif\nfunc f() {\n" + deep + "}\n", `f nesting 4 line 7 accepted "" false`},
-		"in the doc":      {"// f is.\n//nolint:gosec,nestif // x\n// More.\nfunc f() {\n" + deep + "}\n", `f nesting 4 line 9 accepted "x" false`},
-		"another linter":  {"//nolint:errcheck // x\nfunc f() {\n" + deep + "}\n", `f nesting 4 line 7`},
-		"nolint":          {"func f" + strings.TrimSpace(five) + " //nolint // x\n", `f arguments 5 accepted "x" true`},
-		"all":             {"//nolint:all\nfunc f" + five, `f arguments 5 accepted "" true`},
-		"revive":          {"//nolint:revive // name\nfunc f" + five, `f arguments 5 accepted "name" true`},
-		"not a nolint":    {"//nolintx\nfunc f" + five, `f arguments 5`},
-		"empty line":      {"//nolint\n\nfunc f" + five, `f arguments 5`},
-		"on the block":    {"func f() {\n" + strings.Replace(deep, "// inner", "//nolint:nestif // x", 1) + "}\n", `f nesting 4 line 6 accepted "x" false`},
-		"above the block": {"func f() {\n//nolint:nestif // x\n" + deep + "}\n", `f nesting 4 line 7 accepted "x" false`},
-		"one of two":      {"func f() {\n//nolint:nestif // x\n" + deep + deep + "}\n", "f complexity 9\nf nesting 4 line 15"},
+		"named":             {"//nolint:nestif // flat\nfunc f() {\n" + deep + "}\n", `f nesting 4 line 7 accepted "flat" false`},
+		"no reason":         {"//nolint:nestif\nfunc f() {\n" + deep + "}\n", `f nesting 4 line 7 accepted "" false`},
+		"in the doc":        {"// f is.\n//nolint:gosec,nestif // x\n// More.\nfunc f() {\n" + deep + "}\n", `f nesting 4 line 9 accepted "x" false`},
+		"another linter":    {"//nolint:errcheck // x\nfunc f() {\n" + deep + "}\n", `f nesting 4 line 7`},
+		"nolint":            {"func f" + strings.TrimSpace(five) + " //nolint // x\n", `f arguments 5 accepted "x" true`},
+		"all":               {"//nolint:all\nfunc f" + five, `f arguments 5 accepted "" true`},
+		"all, and a name":   {"//nolint:gosec,all // x\nfunc f" + five, `f arguments 5 accepted "x" true`},
+		"revive":            {"//nolint:revive // name\nfunc f" + five, `f arguments 5 accepted "name" true`},
+		"not a nolint":      {"//nolintx\nfunc f" + five, `f arguments 5`},
+		"empty line":        {"//nolint\n\nfunc f" + five, `f arguments 5`},
+		"on the block":      {"func f() {\n" + strings.Replace(deep, "// inner", "//nolint:nestif // x", 1) + "}\n", `f nesting 4 line 6 accepted "x" false`},
+		"above the block":   {"func f() {\n//nolint:nestif // x\n" + deep + "}\n", `f nesting 4 line 7 accepted "x" false`},
+		"one of two":        {"func f() {\n//nolint:nestif // x\n" + deep + deep + "}\n", "f complexity 9\nf nesting 4 line 15"},
+		"both, one general": {"func f() {\n//nolint:nestif // x\n" + deep + "//nolint // y\n" + deep + "}\n", "f complexity 9\nf nesting 4 line 7 accepted \"x\" true"},
 		"revive:disable": {"//revive:disable-next-line:argument-limit it is fine\nfunc f" + five + "func g" + five,
+			"f arguments 5 accepted \"it is fine\" false\ng arguments 5"},
+		"revive:disable first in the doc": {"//revive:disable-next-line:argument-limit it is fine\n// f is.\n// More.\nfunc f" + five + "func g" + five,
+			"f arguments 5 accepted \"it is fine\" false\ng arguments 5"},
+		"revive:disable of two rules in the doc": {"//revive:disable-next-line:argument-limit right\n//revive:disable-next-line:cyclomatic wrong\n// f is.\nfunc f" + five,
+			`f arguments 5 accepted "right" false`},
+		"revive:disable with a name, then without": {"//revive:disable-next-line:argument-limit why\n//revive:disable-next-line\nfunc f" + five,
+			`f arguments 5 accepted "why" false`},
+		"revive:disable that was turned off again": {"//revive:disable:argument-limit only g\nfunc g" + five + "\n//revive:enable:argument-limit\n\n//revive:disable-next-line\nfunc f" + five,
+			"g arguments 5 accepted \"only g\" false\nf arguments 5 accepted \"\" true"},
+		"revive:disable above an empty line": {"//revive:disable-next-line:argument-limit x\n// f is.\n\nfunc f" + five, "f arguments 5"},
+		"revive:disable-line": {"func f" + strings.TrimSpace(five) + " //revive:disable-line:argument-limit it is fine\nfunc g" + five,
 			"f arguments 5 accepted \"it is fine\" false\ng arguments 5"},
 		"revive:disable for all": {"//revive:disable\nfunc f" + five + "//revive:enable\nfunc g" + five,
 			"f arguments 5 accepted \"\" true\ng arguments 5"},
@@ -185,55 +213,35 @@ func TestAccepted(t *testing.T) {
 	}
 }
 
-func TestSkipped(t *testing.T) {
-	const broken = "not Go"
-	report, err := measureFiles(t, map[string]string{
-		"gen.go":             "// Code generated by x. DO NOT EDIT.\n\npackage a\nfunc f() {}\n",
-		"vendor/x/a.go":      broken,
-		"a/testdata/a.go":    broken,
-		".hidden/a.go":       broken,
-		"_a.go":              broken,
-		"-config_windows.go": "package a\nfunc f() {}\n",
+func TestExcluded(t *testing.T) {
+	for name, want := range map[string]bool{
+		"vendor/x/a.go": true, "a/testdata/a.go": true, ".hidden/a.go": true, "_a.go": true,
+		"-config_windows.go": false, "a/vendors/a.go": false,
+	} {
+		if Excluded(name) != want {
+			t.Errorf("%s: want %t", name, want)
+		}
+	}
+}
+
+// One broken or generated file doesn't hide what is in the others.
+func TestBrokenAndGenerated(t *testing.T) {
+	report, broken, err := Measure([]files.File{
+		{Name: "a.go", Code: []byte("package a\nfunc f() {\n")},
+		{Name: "b.go", Code: []byte("package a\nfunc f() {}\n")},
+		{Name: "empty.go"},
+		{Name: "gen.go", Code: []byte("// Code generated by x. DO NOT EDIT.\n\npackage a\nfunc f() {}\n")},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := fmt.Sprint(report.Skipped)
-	want := "[{.hidden/a.go excluded} {_a.go excluded} {a/testdata/a.go excluded} {gen.go generated} {vendor/x/a.go excluded}]"
-	if got != want {
-		t.Errorf("got %s", got)
+	var measured []string
+	for _, f := range report.Functions {
+		measured = append(measured, f.File)
 	}
-	if len(report.Functions) != 1 {
-		t.Errorf("functions: %+v", report.Functions)
-	}
-}
-
-func TestErrors(t *testing.T) {
-	if _, err := measureFiles(t, map[string]string{"a.go": "package a\nfunc f() {\n"}); err == nil {
-		t.Error("no error for a file that doesn't parse")
-	}
-	if _, err := measureFiles(t, map[string]string{"a.go": ""}); err == nil {
-		t.Error("no error for an empty file")
-	}
-
-	secret := filepath.Join(t.TempDir(), "secret")
-	if err := os.Mkdir(secret, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(secret, "a.go"), []byte("package a\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	dir := t.TempDir()
-	if err := os.Symlink(secret, filepath.Join(dir, "link")); err != nil {
-		t.Fatal(err)
-	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer root.Close()
-	if _, err := Measure(root, []string{"link/a.go"}); err == nil {
-		t.Error("no error for a file outside the repo")
+	got := fmt.Sprint(slices.Sorted(maps.Keys(broken)), measured, report.Skipped)
+	if got != "[a.go empty.go] [b.go] [{gen.go generated}]" {
+		t.Error(got)
 	}
 }
 

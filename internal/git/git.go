@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"regexp"
@@ -41,12 +42,10 @@ func (c Change) Touches(first, last int) bool {
 // and every file with the suffix that was changed or is new, also those not yet added to git. Deleted files are
 // left out.
 func Changes(ctx context.Context, dir, base, suffix string) (string, map[string]Change, error) {
-	top, err := run(ctx, dir, "rev-parse", "--show-toplevel")
+	root, err := rootOf(ctx, dir)
 	if err != nil {
 		return "", nil, err
 	}
-	root := strings.TrimSuffix(string(top), "\n")
-
 	commit, err := mergeBase(ctx, root, base)
 	if err != nil {
 		return "", nil, err
@@ -55,16 +54,100 @@ func Changes(ctx context.Context, dir, base, suffix string) (string, map[string]
 	if err != nil {
 		return "", nil, err
 	}
-	untracked, err := run(ctx, root, "ls-files", "-z", "--others", "--exclude-standard", "--", "*"+suffix)
+	untracked, err := list(ctx, root, suffix, "--others", "--exclude-standard")
 	if err != nil {
 		return "", nil, err
 	}
-	for name := range strings.SplitSeq(string(untracked), "\x00") {
-		if name != "" {
-			changes[name] = Change{all: true}
-		}
+	for name := range untracked {
+		changes[name] = Change{all: true}
 	}
 	return root, changes, nil
+}
+
+// Files gives the root of the repo that dir is in, and every file on disk with the suffix that git doesn't ignore,
+// also those not yet added to git. Submodules are other repos, so they are left out.
+func Files(ctx context.Context, dir, suffix string) (string, []string, error) {
+	root, err := rootOf(ctx, dir)
+	if err != nil {
+		return "", nil, err
+	}
+	files, err := indexed(ctx, root, suffix)
+	if err != nil {
+		return "", nil, err
+	}
+	untracked, err := list(ctx, root, suffix, "--others", "--exclude-standard")
+	if err != nil {
+		return "", nil, err
+	}
+	maps.Copy(files, untracked)
+	gone, err := deleted(ctx, root, suffix)
+	if err != nil {
+		return "", nil, err
+	}
+	for name := range gone {
+		delete(files, name)
+	}
+	return root, slices.Sorted(maps.Keys(files)), nil
+}
+
+// deleted gives the files that git knows but that are not on disk. Neither command finds all of them: ls-files misses
+// those in a folder that is now a link to another one, and diff-files those with a merge conflict.
+func deleted(ctx context.Context, root, suffix string) (map[string]bool, error) {
+	files, err := list(ctx, root, suffix, "--deleted")
+	if err != nil {
+		return nil, err
+	}
+	out, err := run(ctx, root, "diff-files", "-z", "--name-only", "--diff-filter=D", "--no-ext-diff", "--no-textconv",
+		"--no-relative", "--ignore-submodules=all", "--", "*"+suffix)
+	if err != nil {
+		return nil, err
+	}
+	for name := range strings.SplitSeq(string(out), "\x00") {
+		files[name] = true
+	}
+	return files, nil
+}
+
+// submodule is the mode that git gives one.
+const submodule = "160000 "
+
+// indexed gives the files that git knows, without submodules.
+func indexed(ctx context.Context, root, suffix string) (map[string]bool, error) {
+	entries, err := list(ctx, root, suffix, "--cached", "--stage")
+	if err != nil {
+		return nil, err
+	}
+	files := map[string]bool{}
+	for entry := range entries {
+		info, name, _ := strings.Cut(entry, "\t") // mode, object and stage, then the name
+		if name == "" {
+			return nil, fmt.Errorf("git ls-files: can't read %q", entry)
+		}
+		if !strings.HasPrefix(info, submodule) {
+			files[name] = true
+		}
+	}
+	return files, nil
+}
+
+func rootOf(ctx context.Context, dir string) (string, error) {
+	top, err := run(ctx, dir, "rev-parse", "--show-toplevel")
+	return strings.TrimSuffix(string(top), "\n"), err
+}
+
+// list gives the entries from git ls-files.
+func list(ctx context.Context, root, suffix string, which ...string) (map[string]bool, error) {
+	out, err := run(ctx, root, slices.Concat([]string{"ls-files", "-z"}, which, []string{"--", "*" + suffix})...)
+	if err != nil {
+		return nil, err
+	}
+	names := map[string]bool{}
+	for name := range strings.SplitSeq(string(out), "\x00") {
+		if name != "" {
+			names[name] = true
+		}
+	}
+	return names, nil
 }
 
 // tracked gives the files that git knows and that differ from commit.

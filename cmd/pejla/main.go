@@ -21,8 +21,9 @@ const (
 )
 
 const usage = `pejla review --base <ref> lists the problems in the Go functions that a change touched.
+pejla review --all lists the problems in the whole repo.
 
-It compares the files on disk, also those not yet added to git, with the commit where HEAD left <ref>.
+Both read the files on disk, also those not yet added to git. --base compares them with the commit where HEAD left <ref>.
 Copied code is not checked yet.
 
 Exit code: 0, or 1 for problems with --fail, or 2 when something could not be checked.
@@ -34,8 +35,8 @@ func main() {
 }
 
 type options struct {
-	base                         string
-	json, github, accepted, fail bool
+	base                              string
+	all, json, github, accepted, fail bool
 }
 
 func parseArgs(args []string, stderr io.Writer) (options, error) {
@@ -45,7 +46,8 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 	flags.SetOutput(stderr)
 	flags.Usage = func() { fmt.Fprint(stderr, usage); flags.PrintDefaults() }
 	// ponytail: no default base, as a wrong guess would hide problems.
-	flags.StringVar(&o.base, "base", "", "branch, tag or commit to compare with, such as origin/main (required)")
+	flags.StringVar(&o.base, "base", "", "branch, tag or commit to compare with, such as origin/main")
+	flags.BoolVar(&o.all, "all", false, "check every Go function in the repo, and not only what a change touched")
 	flags.BoolVar(&o.json, "json", false, "write the format in docs/format.md. Accepted problems are always in it")
 	flags.BoolVar(&o.github, "github", false, "for GitHub Actions: also write a warning for each problem that nobody accepted, and add the report to the job summary")
 	flags.BoolVar(&o.accepted, "accepted", false, "also show accepted problems, such as those with //nolint, and count them for --fail")
@@ -64,13 +66,23 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 }
 
 func validate(o options, flags *flag.FlagSet) error {
-	if o.base == "" || flags.NArg() > 0 {
-		return errors.New("review needs --base <ref>, and no other arguments. See pejla --help")
+	if given(flags, "base") == o.all || flags.NArg() > 0 {
+		return errors.New("review needs either --base <ref> or --all, and no other arguments. See pejla --help")
+	}
+	if !o.all && o.base == "" {
+		return errors.New("--base is empty")
 	}
 	if o.json && o.github {
 		return errors.New("--json and --github can't be used together")
 	}
 	return nil
+}
+
+// given says if the user wrote the flag, also with an empty value.
+func given(flags *flag.FlagSet, name string) bool {
+	found := false
+	flags.Visit(func(f *flag.Flag) { found = found || f.Name == name })
+	return found
 }
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -101,7 +113,7 @@ func errorLine(err error, github bool) string {
 
 // reviewTo writes the review, and gives the number of problems that count.
 func reviewTo(ctx context.Context, w io.Writer, o options) (int, error) {
-	report, err := review.Run(ctx, ".", o.base)
+	report, err := measure(ctx, o)
 	if err != nil {
 		return 0, err
 	}
@@ -110,9 +122,9 @@ func reviewTo(ctx context.Context, w io.Writer, o options) (int, error) {
 		return len(shown), writeJSON(w, report)
 	}
 	if o.github {
-		return len(shown), writeGitHub(w, text(report, shown), show(report, false))
+		return len(shown), writeGitHub(w, text(report, shown, o.all), show(report, false))
 	}
-	_, err = io.WriteString(w, text(report, shown))
+	_, err = io.WriteString(w, text(report, shown, o.all))
 	return len(shown), err
 }
 
@@ -121,4 +133,11 @@ func writeJSON(w io.Writer, report *format.Report) error {
 	out.SetEscapeHTML(false)
 	out.SetIndent("", "  ")
 	return out.Encode(report)
+}
+
+func measure(ctx context.Context, o options) (*format.Report, error) {
+	if o.all {
+		return review.All(ctx, ".")
+	}
+	return review.Run(ctx, ".", o.base)
 }

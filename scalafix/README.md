@@ -28,20 +28,37 @@ In [Scalafix's own way](https://scalacenter.github.io/scalafix/docs/users/suppre
 
 A reason goes after a semicolon: `// scalafix:off Pejla.complexity; the parser needs it`. Without the semicolon, Scalafix reads the reason as names of rules, and the comment does nothing.
 
-Scalafix then says nothing about the problem. To see it anyway, set the environment variable `PEJLA_LIST` to the absolute path of a file. The rule adds every problem to it, one on each line,
-as Scalafix prints them but without `error:`. What is only in the list is accepted. Use a new file for each run, and not with `--diff` or `--diff-base`: those also hide
-problems, and they would look accepted. pejla still has to read the reason, and if the comment names what it accepts, from the code.
+Scalafix then says nothing about the problem. [The list](#the-list-for-pejla) still has its value.
+
+## The list for pejla
+
+With the environment variable `PEJLA_LIST` set to the absolute path of a file, the rule adds one line of JSON to it for each file it has read. It has every function, also healthy ones. This is one line, with breaks added:
+
+```json
+{"file": "/repo/A.scala", "functions": [
+  {"name": "Server.start", "parameters": ["String", "Int"], "first_line": 12, "column": 3, "last_line": 40,
+   "values": {"complexity": 7, "nesting": 4, "length": 25, "conditional": 0, "arguments": 2}, "lines": {"nesting": 31}}
+]}
+```
+
+- `lines` is where to look, for `nesting` and `conditional` that aren't 0.
+- `parameters` also has `implicit` and `using` ones and what an extension is for. `arguments` doesn't count those, and an `override` has none, as its author can't change them.
+- A file without functions has an empty list. One that can't be parsed is not there at all.
+- `file` is the path as Scalafix has it, which can have a `/./` in it.
+
+A value at the limit or over, that Scalafix printed nothing about for that file, line, column and rule, is accepted. The list doesn't say what the limits were, so give Scalafix your own with `--config`. Otherwise it uses those in the project's `.scalafix.conf`. Use a new file for each run, and not with `--diff` or `--diff-base`:
+those also hide problems, and they would look accepted. pejla still has to read the reason, and if the comment names what it accepts, from the code.
 
 ## Test and try it
 
-`sbt test`. The rule is one file, so that pejla can carry it and give it to Scalafix, which compiles it. Nothing is published. To try it on a folder, for Scala 3 with
+`sbt testFull`. Not `sbt test`, which can skip the tests when only the rule changed. The rule is one file, so that pejla can carry it and give it to Scalafix, which compiles it. Nothing is published. To try it on a folder, for Scala 3 with
 `--scala-version 3`:
 
 ```
 scalafix --rules file:src/main/scala/Pejla.scala --syntactic --scala-version 2.13 <folder>
 ```
 
-`sample/test.sh` does that on a small Gradle project, and compares with `sample/expected.txt`. It needs [`cs`](https://get-coursier.io/docs/cli-installation) and GNU diff.
+`sample/test.sh` does that on a small Gradle project, and compares with `sample/expected.txt` and `sample/expected.jsonl`. It needs [`cs`](https://get-coursier.io/docs/cli-installation) and `jq`.
 
 It doesn't matter if the project is built with sbt, Gradle or something else, as nothing is compiled. In a Gradle project with the
 [Scalafix plugin](https://github.com/cosmicsilence/gradle-scalafix) this also works, and runs the build:

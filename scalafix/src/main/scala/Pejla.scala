@@ -18,7 +18,7 @@ object Limits {
   implicit val decoder: ConfDecoder[Limits] = deriveDecoder(Limits()).noTypos
 }
 
-/** pejla reads `message`, so a change to it is a change for pejla too. */
+/** For people. pejla only reads the position and the metric, to see what is not accepted. The rest it gets from the list. */
 case class Problem(metric: String, value: Int, limit: Int, position: Position, where: String) extends Diagnostic {
   def message: String = s"$metric $value, limit $limit, $where"
   override def categoryID: String = metric
@@ -34,27 +34,24 @@ class Pejla(limits: Limits) extends SyntacticRule("Pejla") {
     if (list.forall(_.isAbsolute)) config.conf.getOrElse("Pejla")(limits).map(new Pejla(_))
     else ConfError.message("PEJLA_LIST must be an absolute path").notOk
 
-  /** A file to add every problem to, also those that `scalafix:off` hides. Not in the config, as then a repo could write to any file. */
+  /** A file to add every function to, with its values. Not in the config, as then a repo could write to any file. */
   private val list: Option[Path] = sys.env.get("PEJLA_LIST").map(Paths.get(_))
 
   override def fix(implicit doc: SyntacticDocument): Patch = {
     // A long chain of operators is as deep as it is long, too much for a normal stack.
     val tree = doc.tree
-    val task = new FutureTask(() => Function.allIn(tree).flatMap(problems))
+    val task = new FutureTask(() => {
+      val functions = Function.allIn(tree)
+      list.foreach(write(_, Json.file(doc.input.syntax, functions)))
+      functions.flatMap(problems)
+    })
     new Thread(null, task, "pejla", 1L << 30).start()
-    val found = task.get()
-    list.foreach(write(_, found))
-    found.map(Patch.lint).asPatch
+    task.get().map(Patch.lint).asPatch
   }
 
-  /** As Scalafix prints them, but without the severity, as a config can change that. */
-  private def write(list: Path, found: List[Problem]): Unit = {
-    val lines = found.map { p =>
-      val at = p.position
-      s"${at.input.syntax}:${at.startLine + 1}:${at.startColumn + 1}: [Pejla.${p.metric}] ${p.message}\n"
-    }
+  private def write(list: Path, line: String): Unit = {
     // In one go, as a build can run the rule on several modules at the same time.
-    val bytes = ByteBuffer.wrap(lines.mkString.getBytes("UTF-8"))
+    val bytes = ByteBuffer.wrap(s"$line\n".getBytes("UTF-8"))
     val file = FileChannel.open(list, StandardOpenOption.CREATE, StandardOpenOption.APPEND)
     try while (bytes.hasRemaining) file.write(bytes)
     finally file.close()
@@ -77,8 +74,43 @@ class Pejla(limits: Limits) extends SyntacticRule("Pejla") {
   }
 }
 
+/** What pejla reads: one line for each file, also for one without functions. By hand, as a rule that is given as source can't have dependencies. */
+object Json {
+  def file(name: String, functions: List[Function]): String =
+    fields("file" -> string(name), "functions" -> list(functions.map(function)))
+
+  private def function(f: Function): String = {
+    val (nesting, deepest) = f.nesting
+    val (conditional, longest) = f.conditional
+    val values = List("complexity" -> f.complexity, "nesting" -> nesting, "length" -> f.length, "conditional" -> conditional) ++
+      f.arguments.map("arguments" -> _)
+    val lines = List("nesting" -> deepest, "conditional" -> longest).filter(_._2 > 0)
+    fields(
+      "name" -> string(f.name),
+      "parameters" -> list(f.parameters.map(string)),
+      "first_line" -> s"${f.position.startLine + 1}",
+      "column" -> s"${f.position.startColumn + 1}",
+      "last_line" -> s"${f.position.endLine + 1}",
+      "values" -> numbers(values),
+      "lines" -> numbers(lines) // where to look
+    )
+  }
+
+  private def numbers(all: List[(String, Int)]): String = fields(all.map { case (key, n) => key -> n.toString }: _*)
+
+  private def fields(all: (String, String)*): String = all.map { case (key, value) => s"${string(key)}:$value" }.mkString("{", ",", "}")
+
+  private def list(all: List[String]): String = all.mkString("[", ",", "]")
+
+  private def string(s: String): String = s.map {
+    case c @ ('"' | '\\') => s"\\$c"
+    case c if c < ' '      => f"\\u${c.toInt}%04x"
+    case c                 => c.toString
+  }.mkString("\"", "", "\"")
+}
+
 /** Every `def`, also those without a body and those inside another. */
-class Function(val tree: Tree, name: String, mods: List[Mod], clauses: List[Term.ParamClause], body: Option[Tree]) {
+class Function(val tree: Tree, ownName: String, mods: List[Mod], clauses: List[Term.ParamClause], body: Option[Tree]) {
 
   /** Without the annotations before it. All problems are here, so that one comment covers everything about the function. */
   val position: Position = {
@@ -91,12 +123,17 @@ class Function(val tree: Tree, name: String, mods: List[Mod], clauses: List[Term
 
   private def withoutComments(t: Tree): Iterator[Token] = t.tokens.iterator.filterNot(t => t.is[Token.Comment] || t.text.isEmpty)
 
-  /** With the types around it, such as `Server.start(String, Int)`. What an extension is for comes first, as in `isBig(Int)`. */
-  def signature: String = {
+  /** Such as `Server.start(String, Int)`. */
+  def signature: String = name + parameters.mkString("(", ", ", ")")
+
+  /** With the types around it, such as `Server.start`. */
+  def name: String = {
     def around(t: Tree): List[String] = t.parent.toList.flatMap(p => around(p) ++ nameOf(p))
-    val types = (extended ++ clauses).flatMap(_.values).map(_.decltpe.fold("")(text))
-    (around(tree) :+ name).mkString(".") + types.mkString("(", ", ", ")")
+    (around(tree) :+ ownName).mkString(".")
   }
+
+  /** The type of each. What an extension is for comes first, as in `isBig(Int)`. */
+  def parameters: List[String] = (extended ++ clauses).flatMap(_.values).map(_.decltpe.fold("")(text))
 
   private def text(t: Tree): String = withoutComments(t).map(_.text).mkString.replaceAll("\\s+", " ")
 
@@ -122,7 +159,7 @@ class Function(val tree: Tree, name: String, mods: List[Mod], clauses: List[Term
   private def isImplicit(clause: Term.ParamClause): Boolean =
     clause.mod.nonEmpty || clause.values.exists(_.mods.exists(m => m.is[Mod.Implicit] || m.is[Mod.Using]))
 
-  def complexity: Int = {
+  lazy val complexity: Int = {
     def count(t: Tree): Int = own(t).map(count).sum + (t match {
       case p: Pat.ExtractInfix                           => -(if (isLogicName(p.op)) 1 else 0) // not an operator
       case _: Term.If | _: Term.While | _: Term.Do | _: Term.For | _: Enumerator.Guard => 1
@@ -142,7 +179,7 @@ class Function(val tree: Tree, name: String, mods: List[Mod], clauses: List[Term
   }
 
   /** The depth, and the first line that is that deep. */
-  def nesting: (Int, Int) = {
+  lazy val nesting: (Int, Int) = {
     def blocks(t: Tree, depth: Int): List[(Int, Int)] = {
       val inside = t match {
         case _: Term.If | _: Term.While | _: Term.Do | _: Term.For => depth + 1
@@ -162,7 +199,7 @@ class Function(val tree: Tree, name: String, mods: List[Mod], clauses: List[Term
   }
 
   /** Most `&&` and `||` in one expression, also in the arguments of a call, and the first line that has that many. */
-  def conditional: (Int, Int) = {
+  lazy val conditional: (Int, Int) = {
     def inside(t: Tree): List[Tree] = own(t).flatMap(c => c :: inside(c))
     def count(t: Tree): Int = (if (isLogic(t)) 1 else 0) + own(t).filterNot(isCode).map(count).sum
     inside(tree).filter(isLogic).map(t => (count(t), t.pos.startLine + 1)).maxByOption(_._1).getOrElse((0, 0))
@@ -198,7 +235,7 @@ class Function(val tree: Tree, name: String, mods: List[Mod], clauses: List[Term
   private def own(t: Tree): List[Tree] = t.children.filter(c => Function.of(c).isEmpty && !c.is[Mod.Annot])
 
   /** Lines with code in the body, so neither blank ones nor comments. Its own braces don't count either. */
-  def length: Int = body.iterator
+  lazy val length: Int = body.iterator
     .flatMap { b =>
       val all = code(b).toList
       val isBlock = b.is[Term.Block] || b.is[Ctor.Block] || b.is[Term.PartialFunction]

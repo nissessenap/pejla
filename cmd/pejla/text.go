@@ -20,7 +20,7 @@ func show(r *format.Report, accepted bool) []format.Problem {
 }
 
 // text writes the problems, together for each function, and then what was left out.
-func text(r *format.Report, shown []format.Problem) string {
+func text(r *format.Report, shown []format.Problem, all bool) string {
 	var b strings.Builder
 	last := ""
 	for _, p := range shown {
@@ -33,7 +33,11 @@ func text(r *format.Report, shown []format.Problem) string {
 	if len(shown) > 0 {
 		b.WriteString("\n")
 	}
-	fmt.Fprintf(&b, "Problems: %d. Go functions touched: %d.\n", len(shown), len(r.Functions))
+	functions := "Go functions touched"
+	if all {
+		functions = "Go functions"
+	}
+	fmt.Fprintf(&b, "Problems: %d. %s: %d.\n", len(shown), functions, len(r.Functions))
 	b.WriteString(leftOut(r, len(shown)))
 	return b.String()
 }

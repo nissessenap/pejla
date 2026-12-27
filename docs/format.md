@@ -88,7 +88,7 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 
 ## Rules
 
-- **A report lists all functions,** also healthy ones. Hotspots, the score and a later comparison with main need their values. [A review](#what-a-review-shows) only lists those that
+- **A report lists all functions,** also healthy ones. Hotspots, the score and a later comparison with main need their values. [A review](#what-a-review-shows) of a change only lists those that
   were touched, so it must not be sent to the server.
 - **0 means measured, and none.** Linters say nothing about a 0, so pejla fills it in when the linter covers the function. A value that nothing measured is left out.
 - **Accepted problems are always included.** The CLI and the UI choose if they are shown.
@@ -115,9 +115,11 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 
 ## What a review shows
 
-For `pejla review`, `functions` has only those that the change touched. A changed doc comment counts. So does a change that makes a problem no longer accepted, such as removing a
+`pejla review --all` has everything in the repo, as it is on disk.
+
+For `pejla review --base`, `functions` has only those that the change touched. A changed doc comment counts. So does a change that makes a problem no longer accepted, such as removing a
 `//nolint` above `package`. To see that, pejla also measures the old version of files where it can happen.
-If that one doesn't parse, all problems in the file are shown that aren't accepted.
+If that one was generated or doesn't parse, all problems in the file are shown that aren't accepted.
 
 If git doesn't have the old version of a changed file, as in a partial clone, the review is an error, as pejla never lets git download anything.
 
@@ -130,7 +132,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 | | Values | First and last line | Accepted |
 |---|---|---|---|
 | Go | revive, built in, with limit 0, but 1 for `length` and `file-length`, as 0 turns those off. For nesting, one rule for each level | Go's parser | Go's parser finds the comments |
-| Scala | Our own rule. Not `cognitive` or `file-length` yet | Our own rule | Our own rule lists all problems when `PEJLA_LIST` is set, and Scalafix prints only those that aren't accepted. pejla reads the reason from the code |
+| Scala | Our own rule. Not `cognitive` or `file-length` yet | Our own rule | Our own rule [lists all values](../scalafix/README.md#the-list-for-pejla) when `PEJLA_LIST` is set, and Scalafix prints only problems that aren't accepted. pejla reads the reason from the code |
 | Python | ruff with low limits, complexipy | complexipy | ruff `--ignore-noqa` and complexipy `--no-ignore`, compared with a normal run. pejla reads the reason from the line |
 | TypeScript | eslint with limit 0 | `max-lines-per-function` counts every line, so the last line can be worked out | In the output, with the reason |
 
@@ -144,11 +146,12 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 - **A linter's own ignore comments** hide a problem completely, such as `//revive:disable`. pejla gives the linter a copy of those files where the
   comment does nothing. For Go it then runs revive once more with the comments on, and what disappears is accepted.
   That works only for what revive counts: `conditional`, and `arguments` without names, need a `//nolint`. Scala does it another way, see the table. There `PEJLA_LIST` is the absolute path of a new file for each run, and
-  [can't be used with `--diff` or `--diff-base`](../scalafix/README.md#accept-a-problem).
+  [can't be used with `--diff` or `--diff-base`](../scalafix/README.md#the-list-for-pejla).
 
 **Known gaps:**
 
-- **Files that a review misses in Go:** those marked `assume-unchanged` or `skip-worktree` in git. Removing a `Code generated` header doesn't touch the functions in the file.
+- **Files that `--base` misses in Go:** those marked `assume-unchanged` or `skip-worktree` in git.
+- **Files that `--all` gets wrong in Go:** a folder with files marked like that, and then replaced by a link to another folder, is listed twice. Code in a folder that git still has as a submodule is left out.
 - **Go functions kept in a variable** (`var run = func() {...}`) only get `nesting` and `conditional`, as revive doesn't measure the rest. Functions inside another
   value, such as `&cobra.Command{Run: func() {...}}`, are not listed. Their `nesting` and `conditional` problems are, without `function` and with the lines of the inner one, so
   a review shows them when anything in the file changed.

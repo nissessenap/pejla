@@ -60,21 +60,23 @@ func linters() ([]format.Linter, error) {
 
 // measure adds the hits to the sources. revive reads copies of the files, in which its own comments and
 // //line do nothing, and then those with such comments once more with them on, to see what they hide.
-func measure(sources []*source) error {
+// If a hit doesn't fit in its file, that file is in broken, with the reason.
+func measure(sources []*source) (broken map[string]error, err error) {
 	hits, err := runRevive(sources, false)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	broken = map[string]error{}
 	for i, s := range sources {
 		if err := s.assign(hits[i]); err != nil {
-			return err
+			broken[s.file] = err
 		}
 	}
 
 	commented := slices.DeleteFunc(slices.Clone(sources), func(s *source) bool { return len(s.directives) == 0 })
 	live, err := runRevive(commented, true)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for i, s := range commented {
 		s.live = map[hit]bool{}
@@ -82,7 +84,7 @@ func measure(sources []*source) error {
 			s.live[h] = true
 		}
 	}
-	return nil
+	return broken, nil
 }
 
 // assign ties each hit to the function it is in.

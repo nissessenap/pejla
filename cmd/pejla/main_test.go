@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/NissesSenap/pejla/internal/format"
+	"github.com/NissesSenap/pejla/internal/gittest"
 )
 
 const before = `package a
@@ -54,7 +55,15 @@ func TestReview(t *testing.T) {
 		{"count accepted", before, accepted, "--base main --fail --accepted", exitProblems, "Problems: 1."},
 		{"broken file", before, "package a\nfunc {\n", "--base main", exitError, "b.go:2"},
 		{"unknown base", before, "package a\n", "--base nope", exitError, `base "nope"`},
-		{"no base", before, "package a\n", "", exitError, "needs --base"},
+		{"no base", before, "package a\n", "", exitError, "needs either --base <ref> or --all"},
+		{"empty base", before, "package a\n", "--base=", exitError, "--base is empty"},
+		{"both", before, "package a\n", "--base main --all", exitError, "needs either --base <ref> or --all"},
+		{"all, empty base", before, "package a\n", "--base= --all", exitError, "needs either --base <ref> or --all"},
+		{"all, nothing changed", before, "package a\n", "--all", exitOK, "a.go:7 other\n  arguments 5, should be below 5\n\nProblems: 2. Go functions: 3.\n"},
+		{"all, fail", before, "package a\n", "--all --fail", exitProblems, "Problems: 2."},
+		{"all, new file", "package a\n", accepted, "--all --fail --accepted", exitProblems, "Problems: 1. Go functions: 1."},
+		{"all, healthy", "package a\n", accepted, "--all --fail", exitOK, "Accepted problems not shown: 1."},
+		{"all, broken file", before, "package a\nfunc {\n", "--all", exitError, "b.go:2"},
 		{"extra argument", before, "package a\n", "--base main x", exitError, "no other arguments"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -100,12 +109,17 @@ func TestJSON(t *testing.T) {
 func inRepo(t *testing.T) {
 	t.Helper()
 	t.Chdir(t.TempDir())
-	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	gittest.Isolate(t)
 	write(t, "a.go", before)
-	for _, args := range []string{"init -q -b main", "add .", "-c user.name=t -c user.email=t@example.com commit -qm base"} {
-		if out, err := exec.Command("git", strings.Fields(args)...).CombinedOutput(); err != nil {
-			t.Fatalf("git %s: %v\n%s", args, err, out)
-		}
+	git(t, "init", "-q", "-b", "main")
+	git(t, "add", ".")
+	git(t, "commit", "-qm", "base")
+}
+
+func git(t *testing.T, args ...string) {
+	t.Helper()
+	if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}
 }
 

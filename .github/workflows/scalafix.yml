@@ -22,7 +22,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: sbt/setup-sbt@v1.6.1
-      - run: sbt test
+      - run: sbt testFull # test skips what it thinks has not changed, also when the rule has
 
   # The rule on a small Gradle project, with Scalafix's own command line.
   sample:
