@@ -1,8 +1,7 @@
 name: Scalafix rule
 
 on:
-  pull_request:
-    paths: [scalafix/**, .github/workflows/scalafix.yml]
+  pull_request: # no paths, as main requires these checks and would wait for them forever
 
 permissions:
   contents: read

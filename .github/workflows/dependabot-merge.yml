@@ -1,0 +1,21 @@
+name: Merge Dependabot updates
+
+on:
+  pull_request:
+
+permissions: {}
+
+jobs:
+  # GitHub merges when the checks that main requires are green. Without that rule it would merge at once.
+  auto-merge:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - run: gh pr merge --auto --squash "$PR"
+        env:
+          PR: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ github.token }}
