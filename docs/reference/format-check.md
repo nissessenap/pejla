@@ -2,8 +2,8 @@
 
 **Question:** does what the linters print for Python, Scala and TypeScript fit [the format](../format.md)? Go was [checked before](../format.md#how-well-its-tested).
 
-**Answer:** yes, the JSON itself holds. No field has to be added. Some rules in the text must be clearer, and for Python and TypeScript **the linters alone are not enough**:
-something must read the code to say where a function starts and ends. ast-grep did that well in this test.
+**Answer:** yes for functions, their values and the problems in them: no field has to be added for those. [Some parts](#not-tested) were not tried in the format. Some rules in the text must be clearer, and for Python and TypeScript **the linters alone are not enough**:
+something must read the code to say where a function starts and ends. ast-grep did that well in this test. It was our test tool: which parser to use is open, and pejla should need as little as possible to install.
 
 Tested on 2026-12-27, with throwaway scripts. These are results and suggestions, **not decisions**.
 
@@ -12,17 +12,20 @@ Tested on 2026-12-27, with throwaway scripts. These are results and suggestions,
 | # | Change | Why | Languages |
 |---|---|---|---|
 | 1 | Say that `first_line` and `column` are where the function itself starts, after decorators | complexipy starts at the decorator, ruff at the name after `def`, eslint often at the `=>` | Python, TypeScript |
-| 2 | Say that `name` has the classes and functions around it: `Session.send`, `outer.inner` | Without it, 5,932 of otoroshi's 18,537 functions share name and parameters with another in the same file. With it, 36 | Python, Scala, TypeScript |
+| 2 | Say that `name` has the classes and functions around it: `Session.send`, `outer.inner` | Without it, 7,860 of otoroshi's 18,537 functions share name and parameters with another in the same file. With it, 63 | Python, Scala, TypeScript |
 | 3 | A TypeScript function gets the name of the variable or property it is stored in | eslint calls it only "Arrow function" | TypeScript |
 | 4 | A parameter without a type is `""` in `parameters` | Python and JavaScript don't need types | Python, TypeScript |
 | 5 | Nesting counts from the start of the function, not from an `if` around it | ruff counts from the outermost block, also outside the function | Python |
 | 6 | One problem for each rule and function, with the highest value. It is accepted only when every place over the limit is | Linters report each deep block or long condition. Django has 124 functions with several deep nesting reports | All |
 | 7 | For copied code with places of different length, `value` is the longest | Common: 377 of Django's 2,243 pairs, 435 of otoroshi's 1,949 CPD entries | All |
-| 8 | Say what happens to a problem outside every function: `places` without `function` | Python, TypeScript and Scala have code directly in files and classes | All |
+| 8 | Say what happens to a problem outside every function, also for nesting and arguments: `places` without `function` | Python, TypeScript and Scala have code directly in files and classes | All |
 
 6 to 8 only write down what the format already allows.
 
-**Also change "Where it comes from" in the format:** see [Python](#python) and [TypeScript](#typescript).
+**Also change "Where it comes from" in the format:** see "What to use instead" for [Python](#python) and [TypeScript](#typescript).
+
+**Open:** a function inside another counts once in TypeScript and Scala, but in Python its complexity is also part of the outer function, as it is in Go for functions without a name. So complexity
+can't be compared straight between languages.
 
 ## How we did it
 
@@ -43,7 +46,7 @@ Limits: complexity 9, nesting 4, arguments 5, length 70, conditional 2. Cognitiv
 | excalidraw/excalidraw | `65d0ecd9010e` | 15,776 | 3,186 | 313 KB |
 | microsoft/vscode: `base`, `editor`, `platform`, `code` and `server` in `src/vs`, 4,582 files | `cf7f2fc413db` | 157,099 | 22,551 | 2.9 MB |
 
-These reports have only problems in functions. Scala has no `cognitive` or `conditional`, as our rule doesn't measure them. File length and copies were looked at
+These reports have only problems in functions, and [some fields are left out](#not-tested). VS Code's problems are slightly too few, [because of decorators](#typescript). Scala has no `cognitive` or `conditional`, as our rule doesn't measure them. File length and copies were looked at
 in the linters' output, but not put in the reports. The part of VS Code is 43 MB before it is compressed, as all functions are listed.
 
 ## Python
@@ -59,8 +62,8 @@ Each tool but pylint took less than 10 s for each project.
   ruff found would land on the outer function. It also drops comments at the end of a function, and counts decorators as part of it: pydantic has 130 functions of
   70 lines or more that way, but 84 when only the body counts.
 - **ruff's nesting starts at the outermost block,** also when that is an `if` around the whole function. Then the problem points outside the function, and the value is too high.
-  In the four projects together, that gave 11 functions a nesting problem they don't have. Otherwise its values were the same as when we counted the blocks ast-grep found.
-- **ruff's `conditional` only looks at `if`,** and doesn't count inside parentheses. It found 1,301 where ast-grep found 1,911, in the four projects together.
+  In the four projects together, that gave 11 functions a nesting problem they don't have. Otherwise it had the same problems in functions as when we counted the blocks ast-grep found. It missed one deep block outside functions in Django, and one in pandas.
+- **ruff's `conditional` only looks at `if`,** and not inside `not (...)` or a comparison. In the four projects together it found 1,301, where ast-grep found 1,779 whole conditions.
 - **A function inside another counts twice:** ruff and complexipy add its complexity to the outer one as well. revive does the same in Go, but only with
   functions without a name, and doesn't list those by themselves. eslint and our Scala rule count each function on its own.
 - **`cognitive` is missing** for functions inside others. The format allows that.
@@ -84,16 +87,16 @@ The rule from our earlier test with Scalafix 0.14.10, ast-grep, jscpd, CPD 7.30.
 **To know:**
 
 - **1,942 methods have no body.** They get complexity 1, and can have a problem with arguments.
-- **Code outside a `def`,** such as `val route = ...`, is not measured. 55 of 1,034 long conditions were there. They fit as problems without a function.
-- **Same name and parameters:** 123 functions, even with the names around them. Their order decides, as the format says.
+- **Code outside a `def`,** such as `val route = ...`, is not measured. About 55 of 1,000 long conditions were there. They fit as problems without a function.
+- **Same name and parameters:** 192 functions share them with another in the same file, even with the names around them. Their order decides, as the format says.
 - **Accepting works through Scalafix,** tested with a small rule on a small file. `scalafix:ok`, `scalafix:off` and `@SuppressWarnings` all hide the problem, with no trace in the output. So the rule
   must also write a complete list, and what is missing in Scalafix's output is accepted. The reason comes after `;`. `@SuppressWarnings` has no place for one. **None of the five
   projects uses any of these,** so this is not tested on real code.
 - **Where the rule points decides which comments work.** Pointing at the whole `def`, a comment on its first or last line accepts it, but one inside it doesn't.
 - **Scala 3 must be named:** Scalafix read a small Scala 3 file only with `--scala-version 3`.
-- **Scalastyle can't be used:** it failed on 1,563 of lila's 1,573 files, and gives no value for file length. pejla should count the lines itself.
+- **Scalastyle can't be used:** it failed on 1,568 of lila's 1,573 files, and gives no value for file length. pejla should count the lines itself.
 
-[PR 7](https://github.com/NissesSenap/pejla/pull/7) proposes that pejla checks copied code and counts long conditions itself. So we didn't look further at jscpd, CPD and ast-grep for Scala.
+pejla will check copied code and count long conditions [itself](../architecture.md#decided). So we didn't look further at jscpd, CPD and ast-grep for Scala.
 
 ## TypeScript
 
@@ -103,8 +106,8 @@ eslint 10.17.0, typescript-eslint 8.77.0, sonarjs 4.2.3, TypeScript 6.0.3, ast-g
 
 **Doesn't fit:**
 
-- **The last line can't be worked out from the length.** It was wrong for 1,543 of Excalidraw's 15,776 functions, 89 in Vue and 13 in VS Code. Nearly all are arrow functions with
-  arguments on several lines, as known before. With ast-grep's lines, every problem landed on one function.
+- **The last line can't be worked out from the length.** It was wrong for 1,547 of Excalidraw's 15,776 functions, 89 in Vue and 13 in VS Code. In the first two nearly all are arrow functions with
+  arguments on several lines, as known before. With ast-grep's lines, every problem in the reports landed on one function.
 - **Most functions have no name.** eslint gives none for 85% in Excalidraw. With the name of the variable it is 63%. The rest are mostly callbacks. Matching those with an older version by order is
   weak: one new callback moves all after it. This matters for the later new, worse or existing.
 - **sonarjs counts `? :` too** in `conditional`. It found 1,548 in Excalidraw where only `&&` and `||` gave 1,113.
@@ -123,9 +126,11 @@ out `.js`, which eslint includes by default.
 
 **Time:** 39 s for Vue, 51 s for Excalidraw and 222 s for `platform` in VS Code, while the laptop was busy with other work.
 
+**What to use instead:** ast-grep, or another parser, for where functions are, their names, length and conditions. eslint for the other values and for accepted problems.
+
 ## Python and TypeScript: copied code and long conditions
 
-[PR 7](https://github.com/NissesSenap/pejla/pull/7) proposes our own check for copied code in all languages, and that pejla counts long conditions itself in Go and Scala. This is what
+pejla will have [its own check](../architecture.md#decided) for copied code in all languages, and count long conditions itself in Go and Scala. This is what
 the other two languages would need:
 
 | | Needs | Works today |
@@ -141,17 +146,20 @@ What jscpd's output taught us. The first only matters if we use it, the other tw
 
 ## For all languages
 
-- **Give the linters a list of files,** from `git ls-files --cached --others --exclude-standard`, without files that are deleted. Then new files are included before `git add`. Each tool skips different ones: folders starting with a dot, files in `.gitignore`, `.pyi`. That way pejla knows what was skipped.
+- **Give the linters a list of files,** from `git ls-files -z --cached --others --exclude-standard` with the git settings in [CLAUDE.md](../../CLAUDE.md), without files that are deleted. Then new files are included before `git add`. Each tool skips different ones: folders starting with a dot, files in `.gitignore`, `.pyi`. That way pejla knows what was skipped.
 - **Check for parse errors in each tool's output.** The exit code doesn't tell them apart from problems, except in Scalafix.
 - **ast-grep can't read some valid code:** it reported errors in 1 file in pydantic, 3 in lila, 2 in Vue, 6 in Excalidraw and 5 in the part of VS Code. It still found the same functions as the linters.
-  By the rule in the format such a file is an error, which would be too strict here. **Suggestion:** a file the linter can't read is always an error. An error from ast-grep alone is accepted only
-  when both list the same functions in that file.
+  By the rule in the format such a file is an error, which would be too strict here. **Suggestion:** a file the linter can't read is always an error. When only ast-grep reports one, leave out its values for
+  the functions the error is in, and say so. The same list of functions is not enough, as nesting and length can still be wrong. This bends the rule in CLAUDE.md that a parse error is never a pass, so
+  a person must decide.
 
 ## Not tested
 
+- **Parts of the format.** The reports had no `linters`, `linter`, `accepted` or `skipped`, and no `parameters` for Python and TypeScript. Accepted problems were only looked at in the linters' output.
+  Matching by parameters was only tried for Scala.
 - **Most of VS Code.** A run on all 16,222 files was stopped after 3 minutes, so we ran 4,582 of them in parts.
 - **pylint on pandas,** stopped after 100 s. Only its file length was run on real projects.
 - **lizard, and the bumpy road rules,** as the format doesn't use them.
 - **Accepted problems in real Scala code,** as nobody had any. Also accepted copies.
-- **`skipped`.** We looked at which files the tools leave out, but wrote no list, and didn't look for generated files.
+- **Skipped files.** We looked at which files the tools leave out, but wrote no list, and didn't look for generated files.
 - **If the numbers are right.** We compared tools with each other for functions and nesting. Complexity, arguments and cognitive were taken as they are.
