@@ -55,7 +55,8 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | What leaves the repo | Metrics, never code |
 | Skill for agents | Ships with pejla. Asks what a refactoring should achieve, and if public functions may change |
 | Fail or warn | Warn, with a setting in the CLI to fail. Turning pejla on must not break everyone's CI. An error always fails |
-| Limits | Start from [CodeScene's](reference/counting-rules.md#limits), and adjust as we learn |
+| Limits | Stay close to [CodeScene's](reference/counting-rules.md#limits), for each language. A different limit needs a reason, written down there |
+| A value at the limit | Is a problem, so complexity 9 is |
 | Installing linters | As little as possible. Go needs nothing but pejla, and Scala needs Java and Scalafix. pejla uses what is on the machine, and gives an error if something it needs is missing |
 | Accepting a problem | With the linter's own way, such as `//nolint`. pejla has no way of its own. Agents and people may both do it, with a reason |
 | Showing accepted problems | Two modes: with them, or without. The UI gets a filter for it |
@@ -174,7 +175,6 @@ Step 3 can start while step 2 is in use, as trends need time to build up.
 ## Open
 
 - **Does the score count accepted problems?** Suggestion: yes, so that 10 means no exceptions. The UI can also show it without them.
-- **Problems right at the limit:** is complexity 9 a problem, or only 10? CodeScene and our tests say 9. **Planned:** 9, as in [the format](format.md#rules), and easy to change.
 - **How does someone accept a copy in Scala?** Our check for copies runs outside Scalafix. Suggestion: pejla reads `scalafix:off` itself for copies.
 - **Should revive get a setting for `else if`?** A long flat chain looks deep. Suggestion: propose it to them if it's in the way.
 - **Limits we have not tested with agents:** all but complexity, nesting, arguments, function length and copies. Cognitive complexity has no limit

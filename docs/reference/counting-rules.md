@@ -20,6 +20,14 @@ from its rule files downloaded in December 2026. The file for JavaScript stands 
 | Bumpy road: blocks, with nesting of | 2, 2 | 2, 2 | 2, 2 | 2, 2 | not tested |
 | Copied code: from lines, similar | 10, 75% | 10, 75% | 10, 75% | 10, 75% | By number of tokens instead: `dupl` 150, CPD 75 |
 
+**Where pejla's plan differs from CodeScene's limits:**
+
+- **Copied code:** exact copies only, of at least 10 lines and about 75 tokens. CodeScene also counts functions that are 75% similar.
+- **Arguments of a constructor:** no limit of its own, so an extra constructor in Scala (`def this`) is a problem from 5 and not 6.
+- **No rule yet:** average complexity in a file, bumpy road, and the second, higher limits.
+
+CodeScene's rule files don't say if a value exactly at the limit counts. Counting it is our choice, except for arguments, where the name says that 4 is the most allowed.
+
 Copied code "75%" means that two functions can differ a little and still count. A token is a word or sign in the code.
 
 CodeScene has 23 rules, and no cognitive complexity among them. It gives a second, higher limit for some of them, such as 500 lines in a function.
