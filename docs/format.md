@@ -23,7 +23,7 @@ together with repo and commit.
 
 ## Problems
 
-**In a function.** `line` is where to look, when the linter says so:
+**In a function.** `line` is where to look, for `nesting` and `conditional`:
 
 ```json
 {
@@ -105,6 +105,8 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 
 ## What a review shows
 
+`functions` has only those that the change touched. A changed doc comment counts, as it can hold a `//nolint`.
+
 - Problems in the functions that a change touched.
 - Problems for a whole file, or outside any function, in the files it touched.
 - Copied code, when a changed line is in one of the places.
@@ -113,16 +115,18 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 
 | | Values | First and last line | Accepted |
 |---|---|---|---|
-| Go | revive, built in, with limit 0, but 1 for `length` and `file-length`, as 0 turns those off. For nesting, one run for each level | Go's parser | Go's parser finds the comments |
+| Go | revive, built in, with limit 0, but 1 for `length` and `file-length`, as 0 turns those off. For nesting, one rule for each level | Go's parser | Go's parser finds the comments |
 | Scala | Our own rule | Our own rule | Our own rule |
 | Python | ruff with low limits, complexipy | complexipy | ruff `--ignore-noqa` and complexipy `--no-ignore`, compared with a normal run. pejla reads the reason from the line |
 | TypeScript | eslint with limit 0 | `max-lines-per-function` counts every line, so the last line can be worked out | In the output, with the reason |
 
 - **`copy`** comes from pejla's own check, for all languages.
-- **`conditional`** is the `&&` and `||` in one expression. pejla counts them with Go's parser, and our own rule does it in Scala. sonarjs does the same for TypeScript. ruff counts
+- **`length` 1, and `arguments` without names,** come from Go's parser. revive can't give a length of 1, and counts `func f(int, string)` as 0 arguments.
+- **`conditional`** is every `&&` and `||` in a whole condition, also in parentheses and in the arguments of a call. A function inside the condition is counted on its own. Outside any
+  function, the place is the whole file, with `line`. pejla counts with Go's parser, and our own rule will do it in Scala. sonarjs does the same for TypeScript. ruff counts
   the parts and not the signs, so one more, and only looks at `if`.
 - **A linter's own ignore comments** hide a problem completely, such as `//revive:disable`. pejla gives the linter a copy of those files where the
-  comment is changed so that it does nothing, and marks the problem as accepted.
+  comment does nothing. For Go it then runs revive once more with the comments on, and what disappears is accepted.
 
 **Known gaps:**
 
@@ -167,7 +171,7 @@ On 2026-12-27, with throwaway scripts:
   golangci-lint's nestif points at the outer `if`, and revive at the deep one, so a comment at the end of the outer line doesn't count here.
 - **`general` is needed.** All seven accepted problems in prometheus came from comments about something else, such as `//nolint:revive // unexported-return`.
 - **`conditional`** from 2 gave 1,031 problems, 3.5% of the functions. From 3 it would be 312.
-- **Built in instead of installed:** revive as a library, our own check for copies and our own count for `conditional` have only been
+- **`conditional` with Go's parser** has unit tests, but the numbers above come from ast-grep and can differ. Our own check for copies has only been
   [tried in a small test](reference/wrapping-linters.md#less-to-install-2026-12-27).
-- **Ignore comments:** we changed `//revive:disable` and `jscpd:ignore-start` in a copy, and the problems came back. Marking those as accepted is not tested.
+- **Ignore comments:** we changed `//revive:disable` and `jscpd:ignore-start` in a copy, and the problems came back. Marking those as accepted is tested on small cases for `//revive:disable`. We no longer plan to use jscpd.
 - **TypeScript:** one small file. **Python, Scala and CPD:** only compared with [saved output](reference/linter-output.md). CPD is no longer planned. The Scala rule in our test had no accepted problems.
