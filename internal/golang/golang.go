@@ -30,22 +30,19 @@ func Measure(all []files.File) (report *format.Report, broken map[string]error, 
 	if report.Linters, err = linters(); err != nil {
 		return nil, nil, err
 	}
-	misfits, err := measure(sources)
+	measured, misfits, err := addRevive(sources)
 	if err != nil {
 		return nil, nil, err
 	}
 	maps.Copy(broken, misfits)
-	for _, s := range sources {
-		if broken[s.file] != nil {
-			continue
-		}
-		functions, err := s.functions()
+	for _, m := range measured {
+		functions, err := m.functions()
 		if err != nil {
-			broken[s.file] = err
+			broken[m.file] = err
 			continue
 		}
 		report.Functions = append(report.Functions, functions...)
-		report.Problems = append(report.Problems, s.problems()...)
+		report.Problems = append(report.Problems, m.problems()...)
 	}
 	return report, broken, nil
 }
@@ -76,24 +73,24 @@ func Excluded(file string) bool {
 var errNoValue = errors.New("revive gave no value")
 
 // functions gives every function with its values. revive says nothing about a 0, so that is filled in here.
-func (s *source) functions() ([]format.Function, error) {
+func (m *measured) functions() ([]format.Function, error) {
 	var functions []format.Function
-	for _, sp := range s.spans {
+	for _, sp := range m.spans {
 		if sp.name == "" {
 			continue
 		}
-		values := map[string]int{format.Nesting: sp.value(format.Nesting), format.Conditional: sp.value(format.Conditional)}
+		values := map[string]int{format.Nesting: m.value(sp, format.Nesting), format.Conditional: m.value(sp, format.Conditional)}
 		if sp.declared {
 			for _, rule := range []string{format.Complexity, format.Cognitive, format.Arguments, format.Length} {
-				values[rule] = sp.value(rule)
+				values[rule] = m.value(sp, rule)
 			}
 			// These two are never 0, or known from the parser, so silence there means that something is wrong.
 			if values[format.Complexity] == 0 || values[format.Length] != sp.length {
-				return nil, fmt.Errorf("%s:%d %s: %w", s.file, sp.firstLine, sp.name, errNoValue)
+				return nil, fmt.Errorf("%s:%d %s: %w", m.file, sp.firstLine, sp.name, errNoValue)
 			}
 		}
 		functions = append(functions, format.Function{
-			File: s.file, Name: sp.name, Parameters: sp.parameters,
+			File: m.file, Name: sp.name, Parameters: sp.parameters,
 			FirstLine: sp.firstLine, Column: sp.column, LastLine: sp.lastLine,
 			Values: values, DocLine: sp.docLine,
 		})
@@ -101,21 +98,21 @@ func (s *source) functions() ([]format.Function, error) {
 	return functions, nil
 }
 
-func (s *source) problems() []format.Problem {
+func (m *measured) problems() []format.Problem {
 	var problems []format.Problem
-	for _, sp := range append([]*span{s.whole}, s.spans...) {
+	for _, sp := range append([]*span{m.whole}, m.spans...) {
 		for _, l := range limits.Go {
-			value := sp.value(l.Rule)
+			value := m.value(sp, l.Rule)
 			if value < l.Value {
 				continue
 			}
 			place := format.Place{
-				File: s.file, Function: sp.name,
+				File: m.file, Function: sp.name,
 				FirstLine: sp.firstLine, Column: sp.column, LastLine: sp.lastLine,
-				Accepted: s.accepted(sp.at(l.Rule, l.Value)),
+				Accepted: m.accepted(m.at(sp, l.Rule, l.Value)),
 			}
 			if l.Rule == format.Nesting || l.Rule == format.Conditional {
-				place.Line = s.worst(sp, l.Rule, l.Value).line
+				place.Line = m.worst(sp, l.Rule, l.Value).line
 			}
 			problems = append(problems, format.Problem{
 				Rule: l.Rule, Value: value, Limit: l.Value, Linter: linter(l.Rule), Places: []format.Place{place},
@@ -126,15 +123,15 @@ func (s *source) problems() []format.Problem {
 }
 
 // worst finds where to look for a nesting or conditional: the highest value that isn't accepted, or else of all.
-func (s *source) worst(sp *span, rule string, limit int) hit {
-	from := sp.at(rule, limit)
-	open := slices.DeleteFunc(slices.Clone(from), func(h hit) bool { return s.accepted([]hit{h}) != nil })
+func (m *measured) worst(sp *span, rule string, limit int) hit {
+	from := m.at(sp, rule, limit)
+	open := slices.DeleteFunc(slices.Clone(from), func(h hit) bool { return m.accepted([]hit{h}) != nil })
 	if len(open) > 0 {
 		from = open
 	}
 	var worst hit
 	for _, outer := range from {
-		for _, h := range sp.all(rule) { // for nesting, the deepest is inside a block at the limit
+		for _, h := range m.all(sp, rule) { // for nesting, the deepest is inside a block at the limit
 			if h.value > worst.value && h.inside(outer) {
 				worst = h
 			}

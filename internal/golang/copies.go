@@ -45,7 +45,7 @@ func (f *CopyFile) Accepted(first, last int) *format.Accepted {
 	if len(parts) == 0 {
 		parts = copyIn(f.source.imports, first, last)
 	}
-	return f.source.accepted(parts)
+	return allAccepted(parts, f.source.acceptedByNolint) // revive says nothing about copies
 }
 
 // lines are the first and last line of something.
