@@ -168,6 +168,7 @@ func TestAccepted(t *testing.T) {
 			"f nesting 4 line 7\ng arguments 5"},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			if got := summary(mustMeasure(t, "package a\n"+c.code)); got != c.want {
 				t.Errorf("got\n%s\nwant\n%s", got, c.want)
 			}

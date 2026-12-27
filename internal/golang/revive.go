@@ -34,7 +34,8 @@ var reviveRules = map[string]reviveRule{
 	format.FileLength: {"file-length-limit", "{max = 1}", regexp.MustCompile(`file length is (\d+) lines`)}, // 0 is off
 }
 
-// nesting has no value, only the limit that was passed. So revive runs once for each level.
+// Nesting has no value, only the limit that was passed. So revive runs once for each level.
+// GUESS, still open: we take revive's count as it is, where each else if is one level deeper.
 var nestingRule = reviveRule{name: "max-control-nesting", value: regexp.MustCompile(`nesting exceeds (\d+)$`)}
 
 func init() { reviveRules[format.Nesting] = nestingRule }

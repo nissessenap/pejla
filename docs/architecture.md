@@ -8,7 +8,7 @@ something to decided.
 
 ## Start here
 
-- **State:** nothing is built. `cmd/pejla/main.go` only prints "not implemented yet". The
+- **State:** `pejla review` works for Go, without copied code and long conditions (`conditional`). Nothing else is built. The
   [skill for agents](../skills/healthy-code/SKILL.md) exists and works with any linter.
 - **Next:** [the format](format.md), then step 2 in [the way forward](#the-way-forward). Read
   [linter output](reference/linter-output.md), [linter setup](reference/linter-setup/README.md) and

@@ -50,7 +50,7 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 	flags.StringVar(&o.base, "base", "", "branch, tag or commit to compare with, such as origin/main (required)")
 	flags.BoolVar(&o.json, "json", false, "write the format in docs/format.md. Accepted problems are always in it")
 	flags.BoolVar(&o.accepted, "accepted", false, "also show accepted problems, such as those with //nolint, and count them for --fail")
-	// Warning is the default, as docs/architecture.md suggests. It is not decided.
+	// Problems are a warning by default, so that turning pejla on breaks no CI. Errors always fail.
 	flags.BoolVar(&o.fail, "fail", false, "exit with 1 when there are problems")
 
 	if len(args) > 0 && args[0] == "review" {

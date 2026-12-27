@@ -35,7 +35,20 @@ own server. Auto-update checks for new releases and can be turned off.
 
 ## Status
 
-Pre-alpha: design and proofs of concept. See
+Pre-alpha. `pejla review` works for Go, and needs [revive](https://github.com/mgechev/revive):
+
+```sh
+go install github.com/mgechev/revive@v1.18.0
+go install github.com/NissesSenap/pejla/cmd/pejla@main
+
+pejla review --base origin/main             # problems in the functions you touched
+pejla review --base origin/main --accepted  # also those with //nolint
+pejla review --base origin/main --fail      # exit with 1 if there are any, for CI
+pejla review --base origin/main --json      # the format in docs/format.md
+```
+
+A linter that is missing or fails, or a file that doesn't parse, always gives exit code 2.
+Copied code and long conditions are not checked yet. See
 [docs/architecture.md](docs/architecture.md) for the plan and where to start, and
 [docs/reference](docs/reference/README.md) for what we have tested and how. Planning to let
 agents clean up a lot of old code? Read [this](docs/large-refactorings.md) first.
