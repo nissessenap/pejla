@@ -1,6 +1,6 @@
 # Scalafix rule for Scala
 
-Finds functions with a high complexity, deep nesting, many arguments or many lines. How it counts is in
+Finds functions with a high complexity, deep nesting, many arguments, many lines or long conditions. How it counts is in
 [counting rules](../docs/reference/counting-rules.md#scala). It only reads the code, so the project is not compiled.
 
 ```
@@ -15,7 +15,7 @@ In `.scalafix.conf`. These are the defaults, and a value at the limit is a probl
 
 ```
 rules = [Pejla]
-Pejla { complexity = 9, nesting = 4, arguments = 5, length = 70 }
+Pejla { complexity = 9, nesting = 4, arguments = 5, length = 70, conditional = 2 }
 ```
 
 ## Accept a problem
@@ -30,8 +30,9 @@ Scalafix then says nothing about the problem, so pejla has to find accepted ones
 
 ## Test and try it
 
-`sbt test`. The rule is not published. To try it, run `sbt package` and give the jar to the Scalafix command line, for Scala 3 with `--scala-version 3`:
+`sbt test`. The rule is one file, so that pejla can carry it and give it to Scalafix, which compiles it. Nothing is published. To try it on a folder, for Scala 3 with
+`--scala-version 3`:
 
 ```
-scalafix --tool-classpath target/scala-2.13/pejla-scalafix_2.13-0.1.0-SNAPSHOT.jar --rules Pejla --syntactic --scala-version 2.13 src
+scalafix --rules file:src/main/scala/Pejla.scala --syntactic --scala-version 2.13 <folder>
 ```

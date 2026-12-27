@@ -88,12 +88,13 @@ ast-grep can also check nesting in Scala, without Java. We found that later, and
 ## The new Scala rule, 2026-12-27
 
 The rule in [scalafix](../../scalafix/README.md) was written from scratch, without reading the old one. It reports through Scalafix, so `scalafix:off` works. We ran
-both on the five Scala repos, on the same files, with all limits at 0:
+both on the five Scala repos, on the same files, with all limits at 0. Scalafix compiled the new one from its source file:
 
 - **Same functions:** all 42,722, with the same first and last line.
 - **Complexity and nesting:** equal for all of them.
 - **Arguments:** equal for all 30,275 that are not an `override`. The new rule gives no value for those.
 - **Length:** 22 differ, all in lila. The old rule skipped blank lines in strings such as `s"""..."""`, but not in plain ones. The new one counts both.
+- **Long conditions** are only in the new rule. 716 functions have 2 or more `&&` and `||` in one expression, and 264 have 3. Tested on small cases, and not compared with another tool.
 - **Line of the deepest nesting:** can differ. For a `match`, the new rule points at the word, and not at the start of what it looks at.
 
 The first try differed more. It counted the guard of a `case`, and missed `x.match` in Scala 3, `case x @ _`, a function called `&&`, and an `if` inside the condition of

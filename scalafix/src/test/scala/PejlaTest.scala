@@ -1,6 +1,6 @@
 package pejla
 
-import java.nio.file.{Files, Path}
+import java.nio.file.{Files, Path, Paths}
 import java.util.Optional
 import scala.collection.mutable.ListBuffer
 import scala.jdk.CollectionConverters._
@@ -15,7 +15,7 @@ class PejlaTest extends munit.FunSuite {
     def messages: List[String] = found.map(_.message).sorted
   }
 
-  private def run(code: String, config: String = "", scalaVersion: String = "2.13.18"): Result = {
+  private def run(code: String, config: String = "", scalaVersion: String = "2.13.18", rule: String = "Pejla"): Result = {
     val dir: Path = Files.createTempDirectory(Path.of("target").toAbsolutePath, "pejla")
     val source = Files.writeString(dir.resolve("A.scala"), code)
     val conf = Files.writeString(dir.resolve("scalafix.conf"), config)
@@ -23,7 +23,7 @@ class PejlaTest extends munit.FunSuite {
     val callback: ScalafixMainCallback = (d: ScalafixDiagnostic) => { found += d; () }
     val errors = scalafix
       .newArguments()
-      .withRules(List("Pejla").asJava)
+      .withRules(List(rule).asJava)
       .withConfig(Optional.of(conf))
       .withWorkingDirectory(dir)
       .withPaths(List(source).asJava)
@@ -33,11 +33,11 @@ class PejlaTest extends munit.FunSuite {
     Result(errors.toSet, found.toList)
   }
 
-  private val everything = "Pejla { complexity = 0, nesting = 0, arguments = 0, length = 0 }"
+  private val everything = "Pejla { complexity = 0, nesting = 0, arguments = 0, length = 0, conditional = 0 }"
 
   /** The values of each function, by its name. */
   private def values(code: String, scalaVersion: String = "2.13.18"): Map[String, Map[String, Int]] = {
-    val Message = raw"(\w+) (\d+), limit 0, lines \d+-\d+(?:, deepest at line \d+)?: (.*)\(.*".r
+    val Message = raw"(\w+) (\d+), limit 0, lines \d+-\d+(?:, \w+ at line \d+)?: (.*)\(.*".r
     run(code, everything, scalaVersion).messages
       .collect { case Message(metric, value, name) => (name, metric -> value.toInt) }
       .groupMap(_._1)(_._2)
@@ -84,6 +84,23 @@ class PejlaTest extends munit.FunSuite {
     assertEquals(values("class A(a: Int) { def this(a: Int, b: Int) = this(a) }")("A.this")("arguments"), 2)
   }
 
+  test("conditional") {
+    check("conditional", 0, "def f = if (a) 1 else 2")
+    check("conditional", 1, "def f = { val x = a && b; c || d }")
+    check("conditional", 3, "def f = if (a && !(b || c) && d) 1 else 2")
+    check("conditional", 2, "def f = a.&&(b).||(c)")
+    check("conditional", 1, "def f = a && xs.exists(x => x || b)")
+    check("conditional", 1, "def f = a && xs.exists(_ || b)")
+    check("conditional", 2, "def f = a && xs.exists { x => x || b || c }")
+    check("conditional", 1, "def f = g(a && b, a || b)")
+    check("conditional", 2, "def f = a && g(b || c)")
+    check("conditional", 1, "def f = a && (if (b || c) d else e)")
+    check("conditional", 2, "def f = x match { case y if a && b && c => 1 }")
+    check("conditional", 0, "def f = { def g = a && b; g }")
+    val found = run("object A {\n  def f =\n    if (a && b || c) 1 else 2\n}")
+    assertEquals(found.messages, List("conditional 2, limit 2, lines 2-3, longest at line 3: A.f()"))
+  }
+
   test("length has only lines with code") {
     check("length", 4, "def f = {\n  // no\n\n  a /* yes */\n  /* no\n   no */\n  b\n}")
     check("length", 3, "def f = \"\"\"a\n\nb\"\"\"")
@@ -98,7 +115,7 @@ class PejlaTest extends munit.FunSuite {
 
   test("Scala 3") {
     val code = "object A:\n  def f(a: Int)(using b: Int): Int =\n    if a > 1 then\n      1\n    else 2\n"
-    assertEquals(values(code, "3.3.6")("A.f"), Map("complexity" -> 2, "nesting" -> 1, "arguments" -> 1, "length" -> 4))
+    assertEquals(values(code, "3.3.6")("A.f"), Map("complexity" -> 2, "nesting" -> 1, "arguments" -> 1, "length" -> 4, "conditional" -> 0))
     assertEquals(values("object A:\n  def f = a.match\n    case 1 => 2\n", "3.3.6")("A.f")("nesting"), 1)
   }
 
@@ -153,6 +170,14 @@ class PejlaTest extends munit.FunSuite {
   test("scalafix:off for one thing leaves the others") {
     val code = s"object A {\n// scalafix:off Pejla.arguments\n$tooMany\n}"
     assertEquals(run(code, "Pejla.length = 1").ids, List("length"))
+  }
+
+  test("Scalafix can load the rule from its source, as pejla will") {
+    val source = Paths.get("src/main/scala/Pejla.scala").toUri.toString
+    val code = s"object A {\n$tooMany // scalafix:ok Pejla.arguments\n$other\n}"
+    val found = run(code, rule = source)
+    assertEquals(found.errors, Set(ScalafixError.LinterError))
+    assertEquals(found.messages, run(code).messages)
   }
 
   test("a file that can't be parsed, and a misspelled limit, are errors") {

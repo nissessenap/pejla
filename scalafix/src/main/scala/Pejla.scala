@@ -7,7 +7,7 @@ import scala.meta.tokens.Token
 import scalafix.v1._
 
 /** The first bad value of each, so 5 arguments is a problem. 0 reports every function. */
-case class Limits(complexity: Int = 9, nesting: Int = 4, arguments: Int = 5, length: Int = 70)
+case class Limits(complexity: Int = 9, nesting: Int = 4, arguments: Int = 5, length: Int = 70, conditional: Int = 2)
 
 object Limits {
   implicit val surface: Surface[Limits] = deriveSurface
@@ -22,11 +22,11 @@ case class Problem(metric: String, value: Int, limit: Int, function: Tree, where
   override def categoryID: String = metric
 }
 
-/** How to count is described in docs/reference/counting-rules.md. */
+/** One file, as pejla gives it to Scalafix as source. How to count is described in docs/reference/counting-rules.md. */
 class Pejla(limits: Limits) extends SyntacticRule("Pejla") {
   def this() = this(Limits())
 
-  override def description: String = "Finds functions that are complex, deeply nested or long, or take many arguments"
+  override def description: String = "Finds functions that are complex, deeply nested or long, or have many arguments or long conditions"
   override def isLinter: Boolean = true
   override def withConfiguration(config: Configuration): Configured[Rule] =
     config.conf.getOrElse("Pejla")(limits).map(new Pejla(_))
@@ -37,14 +37,16 @@ class Pejla(limits: Limits) extends SyntacticRule("Pejla") {
   private def problems(f: Function): List[Problem] = {
     val lines = s"lines ${f.tree.pos.startLine + 1}-${f.tree.pos.endLine + 1}"
     val (nesting, deepest) = f.nesting
-    val at = if (nesting > 0) s", deepest at line $deepest" else ""
+    val (conditional, longest) = f.conditional
+    def at(word: String, line: Int) = if (line > 0) s"$lines, $word at line $line" else lines
     def problem(metric: String, value: Int, limit: Int, where: String = lines) =
       Option.when(value >= limit)(Problem(metric, value, limit, f.tree, s"$where: ${f.signature}"))
     List(
       problem("complexity", f.complexity, limits.complexity),
-      problem("nesting", nesting, limits.nesting, lines + at),
+      problem("nesting", nesting, limits.nesting, at("deepest", deepest)),
       f.arguments.flatMap(problem("arguments", _, limits.arguments)),
-      problem("length", f.length, limits.length)
+      problem("length", f.length, limits.length),
+      problem("conditional", conditional, limits.conditional, at("longest", longest))
     ).flatten
   }
 }
@@ -77,7 +79,8 @@ class Function(val tree: Tree, name: String, mods: List[Mod], clauses: List[Term
     def count(t: Tree): Int = own(t).map(count).sum + (t match {
       case _: Term.If | _: Term.While | _: Term.Do | _: Term.For | _: Enumerator.Guard => 1
       case Case(pattern, None, _) if matchesAll(pattern) => 0
-      case _: Case | Term.Name("&&" | "||")              => 1
+      case n: Term.Name if isLogicName(n)                => 1
+      case _: Case                                       => 1
       case _                                             => 0
     })
     // Without the name, as a function can be called `&&`.
@@ -108,6 +111,29 @@ class Function(val tree: Tree, name: String, mods: List[Mod], clauses: List[Term
       here ++ own(t).flatMap(c => blocks(c, if (isBeside(t, c)) depth else inside))
     }
     own(tree).flatMap(blocks(_, 0)).maxByOption(_._1).getOrElse((0, 0))
+  }
+
+  /** Most `&&` and `||` in one expression, also in the arguments of a call, and the first line that has that many. */
+  def conditional: (Int, Int) = {
+    def inside(t: Tree): List[Tree] = own(t).flatMap(c => c :: inside(c))
+    def count(t: Tree): Int = (if (isLogic(t)) 1 else 0) + own(t).filterNot(isCode).map(count).sum
+    inside(tree).filter(isLogic).map(t => (count(t), t.pos.startLine + 1)).maxByOption(_._1).getOrElse((0, 0))
+  }
+
+  private def isLogic(t: Tree): Boolean = t match {
+    case i: Term.ApplyInfix                          => isLogicName(i.op)
+    case Term.Apply.After_4_6_0(s: Term.Select, _) => isLogicName(s.name)
+    case _                                           => false
+  }
+
+  private def isLogicName(name: Term.Name): Boolean = name.value == "&&" || name.value == "||"
+
+  /** What Go would have in a function or a statement of its own, so it is not a part of the expression around it. */
+  private def isCode(t: Tree): Boolean = t match {
+    case _: Term.FunctionTerm | _: Term.PartialFunction | _: Term.AnonymousFunction | _: Term.Block => true
+    case _: Term.If | _: Term.MatchLike | _: Term.TryClause | _: Term.For | _: Term.ForYield       => true
+    case _: Template                                                                                => true
+    case _                                                                                          => false
   }
 
   /** What an `if`, loop or `match` looks at is not inside it, and an `else if` is as deep as its `if`. */

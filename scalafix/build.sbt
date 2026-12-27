@@ -10,3 +10,6 @@ libraryDependencies ++= Seq(
   "ch.epfl.scala" % "scalafix-cli" % scalafixVersion % Test cross CrossVersion.full,
   "org.scalameta" %% "munit" % "1.3.7" % Test
 )
+
+// Scalafix compiles a rule that is given as source, and needs the real class path for it.
+Test / fork := true
