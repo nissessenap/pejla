@@ -126,7 +126,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 - Problems in the functions that a change touched.
 - Problems for a whole file, or outside any function, in the files it touched.
 - Copied code, when a changed line is in one of the places, or when a change means that one of them is no longer accepted. The places that the change touched come first.
-  A shorter copy that is mostly inside a longer one isn't listed by itself, so then the changed line can be just outside the lines of the place. pejla reads all files in the repo for this, so
+  A shorter copy that is mostly inside a longer one isn't listed by itself, so then the changed line can be just outside the lines of the place. In Scala it can also be in equal code right before or after it. pejla reads all files in the repo for this, so
   one that is missing or can't be read is an error, also if the change didn't touch it.
 
 ## Where it comes from
@@ -154,7 +154,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 
 - **Scala:** a file with a carriage return that has no newline after it is an error, as Scalafix and git count its lines differently. Scalafix must be able to parse every file, and it can't parse some valid Scala. Such a file is an error, also with `--all`.
   Generated files are measured, as Scala has no fixed text that says so. Code directly in a class or object is not measured.
-- **XML in Scala:** when pejla looks for copied code, `//` and `/*` in the text of an XML literal are read as comments. The rest of the line, or all up to the next `*/`, is then not seen, and a `/*` that never ends is an error.
+- **XML in Scala:** when pejla looks for copied code, `//` and `/*` in the text of an XML literal are read as comments. The rest of the line, or all up to the next `*/`, is then not seen, and a `/*` that never ends is an error. So are strings inside the code of other strings, more than 8 deep.
 - **The reason in Scala** is a guess when several comments accept the same problem, as Scalafix doesn't say which one it used.
 - **Files that `--base` misses in Go:** those marked `assume-unchanged` or `skip-worktree` in git.
 - **Files moved out of `vendor` or `testdata`** with `git mv`: `--base` only sees the lines that changed, though none of the file was checked before.

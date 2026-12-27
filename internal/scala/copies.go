@@ -47,7 +47,7 @@ func copyAccepted(marks []mark, first, last int) *format.Accepted {
 			continue
 		}
 		if accepted == nil {
-			accepted = a
+			accepted = &format.Accepted{Reason: a.Reason}
 		}
 		accepted.General = accepted.General || a.General
 	}

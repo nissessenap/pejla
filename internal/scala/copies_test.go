@@ -41,6 +41,17 @@ func TestAcceptsCopies(t *testing.T) {
 	}
 }
 
+// A general comment in one copy says nothing about another in the same file.
+func TestAcceptsTwoCopies(t *testing.T) {
+	accepted, err := AcceptsCopies(files.File{Code: []byte("// scalafix:off Pejla.copy; twin\n1\n2\n3\n4\n// scalafix:off\n5\n")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(accepted(2, 7), accepted(2, 4)); got != "&{twin true} &{twin false}" {
+		t.Errorf("got %s", got)
+	}
+}
+
 // What is left after the on must be too short to be a copy.
 func TestAcceptsLongCopies(t *testing.T) {
 	accepted, err := AcceptsCopies(files.File{Code: []byte("// scalafix:off Pejla.copy; twin\n" + strings.Repeat("\n", 50) + "// scalafix:on\n")})

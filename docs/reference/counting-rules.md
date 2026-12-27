@@ -74,7 +74,7 @@ The same for every language, apart from what a comment and a string look like, a
 - **The next function is left out** when only its start is the same, as with the word `func`, unless that part is big enough to be a copy itself, or the rest is too small without it. The same goes for the end of the one before. This also
   counts for `type`, `var`, `const` and `import` in Go, and is the only grammar that the check knows. It needs code formatted with gofmt.
   In Scala it is `def`, `class`, `object` and `trait`, with words such as `private` before them.
-  The check can't tell a local `def` from the next function, so a copy can be listed from there, without what is above it. A change above it still lists the copy.
+  The check can't tell a local `def` from the next function, so a copy can be listed from there, without what is above it. A change above it still lists the copy, unless that is only a few words.
 - **One problem for all places with the same code.** If a third place has only a part of a long copy, it's listed with the long copy, with its own lines. If two long copies share a part, they are still
   two problems, and other places with that part go with one of them.
 - **In code that repeats itself,** such as a table with many equal lines, one part is a copy of another. The places can overlap, but none has more than half of its code in another one.
