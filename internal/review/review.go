@@ -30,7 +30,7 @@ func All(ctx context.Context, dir string) (*format.Report, error) {
 	if len(report.Skipped) == len(names) {
 		return nil, errors.New("all files are generated or excluded, so nothing was checked")
 	}
-	found, err := findCopies(root, onlyGo(names))
+	found, err := findCopies(root, names)
 	if err != nil {
 		return nil, err
 	}
@@ -67,10 +67,11 @@ func Run(ctx context.Context, dir, base string) (*format.Report, error) {
 	}
 	was.touchNoLongerAccepted(open, signatures(report), touched)
 	keep(report, touched)
-	if !goChecked(changes, report.Skipped) { // nothing that can be a copy was touched
+	checked := checkedLanguages(changes, report.Skipped)
+	if len(checked) == 0 { // nothing that can be a copy was touched
 		return report, nil
 	}
-	problems, err := touchedCopies(ctx, dir, root, changes)
+	problems, err := touchedCopies(ctx, dir, changes, checked)
 	if err != nil {
 		return nil, err
 	}

@@ -43,15 +43,12 @@ type hit struct {
 	ours          bool // not from revive, so its own comments say nothing about it
 }
 
-// linters gives the version of revive from go.mod, and our own for what we count.
+// linters gives the version of revive from go.mod.
 func linters() ([]format.Linter, error) {
 	if info, ok := debug.ReadBuildInfo(); ok {
 		for _, dep := range info.Deps {
 			if dep.Path == "github.com/mgechev/revive" {
-				return []format.Linter{
-					{Name: "revive", Version: strings.TrimPrefix(dep.Version, "v")},
-					{Name: "pejla", Version: strings.TrimPrefix(info.Main.Version, "v")},
-				}, nil
+				return []format.Linter{{Name: "revive", Version: strings.TrimPrefix(dep.Version, "v")}}, nil
 			}
 		}
 	}

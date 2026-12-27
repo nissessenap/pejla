@@ -104,7 +104,7 @@ func leftOut(r *format.Report, shown int) string {
 		fmt.Fprintf(&b, "Measured with %s.\n", strings.Join(linters, " and "))
 	}
 	if slices.ContainsFunc(r.Linters, func(l format.Linter) bool { return l.Name == "scalafix" }) {
-		b.WriteString("Not checked yet: copied code in Scala, and the length of Scala files.\n")
+		b.WriteString("Not checked yet: the length of Scala files.\n")
 	}
 	return b.String()
 }

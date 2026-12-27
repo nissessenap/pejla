@@ -8,9 +8,9 @@ something to decided.
 
 ## Start here
 
-- **State:** `pejla review` works for Go, and for Scala without copied code. The
+- **State:** `pejla review` works for Go and Scala. The
   [skill for agents](../skills/healthy-code/SKILL.md) exists and works with any linter.
-- **Next:** the rest of step 2 in [the way forward](#the-way-forward): copied code in Scala. Read [the format](format.md),
+- **Next:** the rest of step 2 in [the way forward](#the-way-forward). Read [the format](format.md),
   [linter output](reference/linter-output.md), [linter setup](reference/linter-setup/README.md) and
   [wrapping linters](reference/wrapping-linters.md) first.
 - **What we know from tests:** the [reference pages](reference/README.md). They are results, not decisions.
@@ -82,7 +82,7 @@ What follows from this:
 
 ## In one repo: from linters to one list
 
-**Planned,** and built for Go and Scala, except `report` and copied code in Scala. The CLI runs the linters for the languages it finds, and turns their output into one format.
+**Planned,** and built for Go and Scala, except `report`. The CLI runs the linters for the languages it finds, and turns their output into one format.
 
 ```mermaid
 flowchart LR
@@ -179,7 +179,7 @@ Step 3 can start while step 2 is in use, as trends need time to build up.
 
 - **Does the score count accepted problems?** Suggestion: yes, so that 10 means no exceptions. The UI can also show it without them.
 - **How does someone accept a copy in Scala, Python and TypeScript?** Our check for copies runs outside their linters. In Go it's `//nolint:dupl`. Suggestion: pejla reads each
-  linter's own comment itself for copies, such as `scalafix:off`.
+  linter's own comment itself for copies, such as `scalafix:off`. Built that way for Scala, to try it. It is easy to change.
 - **How does pejla support several versions of a linter?** Which versions, and for how long? What happens with one that isn't supported: an error, or a warning and an answer that can be wrong?
   How do we test them all? A new version can change its texts, and [pejla reads the values from those](reference/linter-output.md#what-this-means-for-the-format). In Scala our own rule writes them, but each version of
   Scalafix must be able to compile it. [0.14 can, and 0.13 can't](reference/wrapping-linters.md#scalafix-from-pejla-2026-12-27). Today pejla shows the version, and any that can't run the rule is an error. Suggestion: test a short list of versions in CI. For any other, show the version and say that it isn't tested, and give an error for output that pejla can't read.

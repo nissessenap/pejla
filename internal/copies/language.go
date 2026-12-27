@@ -9,9 +9,9 @@ import (
 // many bytes long the comment or string that starts there is. It is 0 if none does, and unclosed if it never ends.
 type Language struct {
 	Comment, String func(code string) int
-	// Declares says if a word starts a new declaration, such as a function. It is the only grammar here, and can be left
-	// out. Without it, a copied function can have the first word of the next one in it.
-	Declares func(word string, column int) bool
+	// Declares gives how long the first words of a declaration are, such as private def, or 0 if none starts there. It is
+	// the only grammar here, and can be left out. Without it, a copied function can have the first word of the next one.
+	Declares func(code string, column int) int
 }
 
 const unclosed = -1
@@ -20,17 +20,17 @@ const unclosed = -1
 var Go = Language{Comment: goComment, String: goString, Declares: goDeclares}
 
 // goDeclares is for declarations at the top level, which gofmt puts in the first column.
-func goDeclares(word string, column int) bool {
-	return column == 1 && slices.Contains([]string{"func", "type", "var", "const", "import"}, word)
+func goDeclares(code string, column int) int {
+	if n := word(code); column == 1 && slices.Contains([]string{"func", "type", "var", "const", "import"}, code[:n]) {
+		return n
+	}
+	return 0
 }
 
 func goComment(code string) int {
 	switch {
 	case strings.HasPrefix(code, "//"):
-		if end := strings.IndexByte(code, '\n'); end >= 0 {
-			return end
-		}
-		return len(code)
+		return leading(code, func(r rune) bool { return r != '\n' })
 	case strings.HasPrefix(code, "/*"):
 		return through(code, len("/*"), "*/")
 	}

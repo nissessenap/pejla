@@ -68,11 +68,12 @@ The same for every language, apart from what a comment and a string look like, a
 
 - **A copy** is the same tokens in the same order: at least 75, and 10 lines in at least one of the places. Comments, line breaks and spaces make no difference, except that signs without a space between them are
   one token: `*-` and `* -` differ.
-- **A token** is a word, a sign such as `:=` or `{`, or a whole string, however many lines it has. So a long text copied by itself is not copied code. jscpd looks inside strings.
+- **A token** is a word, a sign such as `:=` or `{`, or a whole string, however many lines it has. So a long text copied by itself is not copied code. In Scala that goes for all of `s"..."`, with the code in it. jscpd looks inside strings.
 - **Lines** are counted from the first to the last, also blank ones and comments. The first and last one can be only partly the same, so a copy often starts in the
   middle of a line. `column` says where.
 - **The next function is left out** when only its start is the same, as with the word `func`, unless that part is big enough to be a copy itself, or the rest is too small without it. The same goes for the end of the one before. This also
   counts for `type`, `var`, `const` and `import` in Go, and is the only grammar that the check knows. It needs code formatted with gofmt.
+  In Scala it is `def`, `class`, `object` and `trait`, with words such as `private` before them.
 - **One problem for all places with the same code.** If a third place has only a part of a long copy, it's listed with the long copy, with its own lines. If two long copies share a part, they are still
   two problems, and other places with that part go with one of them.
 - **In code that repeats itself,** such as a table with many equal lines, one part is a copy of another. The places can overlap, but none has more than half of its code in another one.

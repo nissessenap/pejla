@@ -1,6 +1,6 @@
 # The format
 
-**Built for Go and Scala,** except `copy` for Scala. The rest is planned. Every linter's output is turned into this. The CLI, the server and the UI know only this format, and not the linters.
+**Built for Go and Scala.** The rest is planned. Every linter's output is turned into this. The CLI, the server and the UI know only this format, and not the linters.
 
 It has the linters that ran, the functions with their values, the problems, and the files that were skipped. This is what `pejla report` sends,
 together with repo and commit.
@@ -197,6 +197,9 @@ revive is general as it has many rules, and most have nothing to do with size. N
 ## Accepted problems in Scala
 
 [Scalafix's own way](../scalafix/README.md#accept-a-problem). `Pejla.nesting` names what it accepts. `Pejla` and `all` are general, as is a comment without names.
+
+For `copy` it's pejla that reads the comments, as Scalafix doesn't know about copies. Only `// scalafix:off Pejla.copy; reason` above the first line works, without a `scalafix:on` before the last one.
+`scalafix:ok` and `@SuppressWarnings` do nothing for copies. How to accept copies in Scala is [not decided](architecture.md#open).
 
 ## How well it's tested
 

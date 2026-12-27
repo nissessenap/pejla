@@ -4,8 +4,11 @@ import (
 	"context"
 	"maps"
 	"path"
+	"runtime/debug"
 	"slices"
+	"strings"
 
+	"github.com/NissesSenap/pejla/internal/copies"
 	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/golang"
@@ -19,13 +22,26 @@ type language struct {
 	canHide  func(code []byte) bool
 	// measure gives the report, and why each broken file is not in it.
 	measure func(ctx context.Context, all []files.File) (*format.Report, map[string]error, error)
+
+	copies    copies.Language
+	generated func(code []byte) bool
+	// acceptsCopies gives what says why lines in the file are accepted as a copy, or an error if that can't be known.
+	acceptsCopies func(file files.File) (func(first, last int) *format.Accepted, error)
 }
 
 var languages = []language{
-	{".go", golang.Excluded, golang.CanHide, func(_ context.Context, all []files.File) (*format.Report, map[string]error, error) {
-		return golang.Measure(all)
-	}},
-	{".scala", func(string) bool { return false }, scala.CanHide, scala.Measure},
+	{
+		suffix: ".go", excluded: golang.Excluded, canHide: golang.CanHide,
+		measure: func(_ context.Context, all []files.File) (*format.Report, map[string]error, error) {
+			return golang.Measure(all)
+		},
+		copies: copies.Go, generated: golang.Generated, acceptsCopies: golang.AcceptsCopies,
+	},
+	{
+		suffix: ".scala", excluded: func(string) bool { return false }, canHide: scala.CanHide,
+		measure: scala.Measure,
+		copies:  copies.Scala, generated: func([]byte) bool { return false }, acceptsCopies: scala.AcceptsCopies,
+	},
 }
 
 func suffixes() []string {
@@ -58,6 +74,9 @@ func measureFiles(ctx context.Context, all []files.File) (*format.Report, map[st
 		report.Problems = append(report.Problems, part.Problems...)
 		report.Skipped = append(report.Skipped, part.Skipped...)
 		maps.Copy(broken, bad)
+	}
+	if info, ok := debug.ReadBuildInfo(); ok && len(report.Linters) > 0 { // some of the values are our own
+		report.Linters = append(report.Linters, format.Linter{Name: "pejla", Version: strings.TrimPrefix(info.Main.Version, "v")})
 	}
 	return report, broken, nil
 }
