@@ -1,6 +1,6 @@
 # Using pejla
 
-`pejla review` lists the problems in the Go functions that your change touched: too complex, too deeply nested, too long, and so on.
+`pejla review` lists the problems in the Go functions that your change touched, or in the whole repo: too complex, too deeply nested, too long, and so on.
 What each rule measures, and its limit, is in [the table of rules](format.md#rule-names).
 
 **What doesn't work yet:**
@@ -65,14 +65,16 @@ func Shipping(orders []Order, home string, free, member bool, limit int) int {
 
 `--json` gives [JSON](format.md) for scripts. It always has the [accepted problems](#accept-a-problem) too, so don't just count the problems in it.
 
-To see problems in code you haven't changed yet, compare with the first commit in the repo:
+## Review the whole repo
+
+To see the problems in all Go code, also what you haven't changed:
 
 ```sh
-pejla review --base "$(git rev-list --max-parents=0 HEAD | tail -1)"
+pejla review --all
 ```
 
-This leaves out functions that are the same as in the first commit. So it misses a lot if the code was imported in one commit, and shows nothing in a clone with only the last commit.
-pejla can't list everything in a repo yet.
+It works like `--base`, with the same output and options, and also reads the files on disk. It doesn't need any git history. Files that git ignores are left out.
+A repo without Go files is an error, as nothing was checked.
 
 ## Fail instead of warn
 
@@ -170,6 +172,6 @@ an edit it says nothing about them. Run it after each change, and before you say
 Install: `go install github.com/NissesSenap/pejla/cmd/pejla@main`.
 ```
 
-To let the agent see the problems before it edits, also give it the command that [compares with the first commit](#review-a-change).
+Before an edit, `pejla review --all` shows the problems that are already there.
 
 For cleaning up a lot of old code, read [large refactorings](large-refactorings.md) first.

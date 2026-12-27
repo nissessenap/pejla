@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/review"
 )
 
@@ -20,8 +21,9 @@ const (
 )
 
 const usage = `pejla review --base <ref> lists the problems in the Go functions that a change touched.
+pejla review --all lists the problems in the whole repo.
 
-It compares the files on disk, also those not yet added to git, with the commit where HEAD left <ref>.
+Both read the files on disk, also those not yet added to git. --base compares them with the commit where HEAD left <ref>.
 Copied code is not checked yet.
 
 Exit code: 0, or 1 for problems with --fail, or 2 when something could not be checked.
@@ -33,8 +35,8 @@ func main() {
 }
 
 type options struct {
-	base                 string
-	json, accepted, fail bool
+	base                      string
+	all, json, accepted, fail bool
 }
 
 func parseArgs(args []string, stderr io.Writer) (options, error) {
@@ -44,7 +46,8 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 	flags.SetOutput(stderr)
 	flags.Usage = func() { fmt.Fprint(stderr, usage); flags.PrintDefaults() }
 	// ponytail: no default base, as a wrong guess would hide problems.
-	flags.StringVar(&o.base, "base", "", "branch, tag or commit to compare with, such as origin/main (required)")
+	flags.StringVar(&o.base, "base", "", "branch, tag or commit to compare with, such as origin/main")
+	flags.BoolVar(&o.all, "all", false, "check every Go function in the repo, and not only what a change touched")
 	flags.BoolVar(&o.json, "json", false, "write the format in docs/format.md. Accepted problems are always in it")
 	flags.BoolVar(&o.accepted, "accepted", false, "also show accepted problems, such as those with //nolint, and count them for --fail")
 	// Problems are a warning by default, so that turning pejla on breaks no CI. Errors always fail.
@@ -58,8 +61,8 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 	if err := flags.Parse(args); err != nil {
 		return o, err
 	}
-	if o.base == "" || flags.NArg() > 0 {
-		return o, errors.New("review needs --base <ref>, and no other arguments. See pejla --help")
+	if (o.base == "") != o.all || flags.NArg() > 0 {
+		return o, errors.New("review needs either --base <ref> or --all, and no other arguments. See pejla --help")
 	}
 	return o, nil
 }
@@ -85,17 +88,24 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 
 // reviewTo writes the review, and gives the number of problems that count.
 func reviewTo(ctx context.Context, w io.Writer, o options) (int, error) {
-	report, err := review.Run(ctx, ".", o.base)
+	report, err := measure(ctx, o)
 	if err != nil {
 		return 0, err
 	}
 	shown := show(report, o.accepted)
 	if !o.json {
-		_, err = io.WriteString(w, text(report, shown))
+		_, err = io.WriteString(w, text(report, shown, o.all))
 		return len(shown), err
 	}
 	out := json.NewEncoder(w)
 	out.SetEscapeHTML(false)
 	out.SetIndent("", "  ")
 	return len(shown), out.Encode(report)
+}
+
+func measure(ctx context.Context, o options) (*format.Report, error) {
+	if o.all {
+		return review.All(ctx, ".")
+	}
+	return review.Run(ctx, ".", o.base)
 }

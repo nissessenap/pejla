@@ -1,8 +1,9 @@
-// Package review lists the problems in what a change touched.
+// Package review lists the problems in what a change touched, or in a whole repo.
 package review
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"os"
 	"slices"
@@ -11,6 +12,23 @@ import (
 	"github.com/NissesSenap/pejla/internal/git"
 	"github.com/NissesSenap/pejla/internal/golang"
 )
+
+// All measures every Go file on disk in the repo that dir is in.
+func All(ctx context.Context, dir string) (*format.Report, error) {
+	rootDir, files, err := git.Files(ctx, dir, ".go")
+	if err != nil {
+		return nil, err
+	}
+	if len(files) == 0 {
+		return nil, errors.New("found no Go files, and pejla checks nothing else yet")
+	}
+	root, err := os.OpenRoot(rootDir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	return golang.Measure(root, files)
+}
 
 // Run compares the repo that dir is in with the commit where HEAD left base. The report has the functions
 // that the change touched and their problems, and problems outside functions in the files it touched.

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"regexp"
@@ -41,12 +42,10 @@ func (c Change) Touches(first, last int) bool {
 // and every file with the suffix that was changed or is new, also those not yet added to git. Deleted files are
 // left out.
 func Changes(ctx context.Context, dir, base, suffix string) (string, map[string]Change, error) {
-	top, err := run(ctx, dir, "rev-parse", "--show-toplevel")
+	root, err := rootOf(ctx, dir)
 	if err != nil {
 		return "", nil, err
 	}
-	root := strings.TrimSuffix(string(top), "\n")
-
 	commit, err := mergeBase(ctx, root, base)
 	if err != nil {
 		return "", nil, err
@@ -55,16 +54,55 @@ func Changes(ctx context.Context, dir, base, suffix string) (string, map[string]
 	if err != nil {
 		return "", nil, err
 	}
-	untracked, err := run(ctx, root, "ls-files", "-z", "--others", "--exclude-standard", "--", "*"+suffix)
+	untracked, err := list(ctx, root, suffix, "--others", "--exclude-standard")
 	if err != nil {
 		return "", nil, err
 	}
-	for name := range strings.SplitSeq(string(untracked), "\x00") {
-		if name != "" {
-			changes[name] = Change{all: true}
-		}
+	for name := range untracked {
+		changes[name] = Change{all: true}
 	}
 	return root, changes, nil
+}
+
+// Files gives the root of the repo that dir is in, and every file on disk with the suffix that git doesn't ignore,
+// also those not yet added to git.
+func Files(ctx context.Context, dir, suffix string) (string, []string, error) {
+	root, err := rootOf(ctx, dir)
+	if err != nil {
+		return "", nil, err
+	}
+	files, err := list(ctx, root, suffix, "--cached", "--others", "--exclude-standard")
+	if err != nil {
+		return "", nil, err
+	}
+	deleted, err := list(ctx, root, suffix, "--deleted")
+	if err != nil {
+		return "", nil, err
+	}
+	for name := range deleted {
+		delete(files, name)
+	}
+	return root, slices.Sorted(maps.Keys(files)), nil
+}
+
+func rootOf(ctx context.Context, dir string) (string, error) {
+	top, err := run(ctx, dir, "rev-parse", "--show-toplevel")
+	return strings.TrimSuffix(string(top), "\n"), err
+}
+
+// list gives the names from git ls-files. A file with a merge conflict is there several times, but once in the set.
+func list(ctx context.Context, root, suffix string, which ...string) (map[string]bool, error) {
+	out, err := run(ctx, root, slices.Concat([]string{"ls-files", "-z"}, which, []string{"--", "*" + suffix})...)
+	if err != nil {
+		return nil, err
+	}
+	names := map[string]bool{}
+	for name := range strings.SplitSeq(string(out), "\x00") {
+		if name != "" {
+			names[name] = true
+		}
+	}
+	return names, nil
 }
 
 // tracked gives the files that git knows and that differ from commit.

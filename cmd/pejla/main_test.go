@@ -54,7 +54,13 @@ func TestReview(t *testing.T) {
 		{"count accepted", before, accepted, "--base main --fail --accepted", exitProblems, "Problems: 1."},
 		{"broken file", before, "package a\nfunc {\n", "--base main", exitError, "b.go:2"},
 		{"unknown base", before, "package a\n", "--base nope", exitError, `base "nope"`},
-		{"no base", before, "package a\n", "", exitError, "needs --base"},
+		{"no base", before, "package a\n", "", exitError, "needs either --base <ref> or --all"},
+		{"both", before, "package a\n", "--base main --all", exitError, "needs either --base <ref> or --all"},
+		{"all, nothing changed", before, "package a\n", "--all", exitOK, "a.go:7 other\n  arguments 5, should be below 5\n\nProblems: 2. Go functions: 3.\n"},
+		{"all, fail", before, "package a\n", "--all --fail", exitProblems, "Problems: 2."},
+		{"all, new file", "package a\n", accepted, "--all --fail --accepted", exitProblems, "Problems: 1. Go functions: 1."},
+		{"all, healthy", "package a\n", accepted, "--all --fail", exitOK, "Accepted problems not shown: 1."},
+		{"all, broken file", before, "package a\nfunc {\n", "--all", exitError, "b.go:2"},
 		{"extra argument", before, "package a\n", "--base main x", exitError, "no other arguments"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
