@@ -89,8 +89,8 @@ flowchart LR
   hot --> report
 ```
 
-- `pejla review` runs the linters on the current code, and lists every problem in the functions a change touches.
-  `git diff` tells which those are.
+- `pejla review` runs the linters on the current code, and lists every problem in the functions a change touches, and
+  [a few more](format.md#what-a-review-shows). `git diff` tells which those are.
 - **Later it also says new, worse or existing.** Main stores the numbers for every function on each merge, starting when a repo
   joins. Review then compares with the commit the branch started from, so no old code is linted. Without stored
   numbers for that commit, it only lists the problems. A renamed or moved function will look new.
@@ -121,11 +121,13 @@ sequenceDiagram
 
 - **What is sent:** repo, commit and time; the entries above, for every function; for each new commit, which files changed and
   how many lines. No code and no author names.
-- **First run:** the server knows no commit, so CI sends the whole git history. Hotspots work from day one. Trends for
+- **First run:** the server knows no commit, so CI sends the whole git history. GitHub's checkout only gets the last commit unless
+  told otherwise, so `pejla report` gives an error when history is missing. Hotspots work from day one. Trends for
   linter problems start that day.
 - **Sent twice:** the same commit gives the same rows. A repo that rewrites main is imported again.
 - **Access:** each repo can only write its own data. Unknown fields are rejected, so code can't slip in. The one free text is the
-  reason for accepting a problem, so people shouldn't write anything secret there.
+  reason for accepting a problem, so people shouldn't write anything secret there. A newer format than the
+  server knows gets a clear error.
 - **How repos start:** a GitHub Action for the organisation, which each repo adds to its workflow. Rules for a whole
   organisation can't do it, as GitHub's required workflows don't run on push to main.
 
