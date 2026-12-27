@@ -80,16 +80,32 @@ func Files(ctx context.Context, dir, suffix string) (string, []string, error) {
 		return "", nil, err
 	}
 	maps.Copy(files, untracked)
-	// Unlike ls-files --deleted, this also has files in a folder that is now a link to another one.
-	deleted, err := run(ctx, root, "diff-files", "-z", "--name-only", "--diff-filter=D", "--no-ext-diff", "--no-textconv",
-		"--no-relative", "--ignore-submodules=all", "--", "*"+suffix)
+	gone, err := deleted(ctx, root, suffix)
 	if err != nil {
 		return "", nil, err
 	}
-	for name := range strings.SplitSeq(string(deleted), "\x00") {
+	for name := range gone {
 		delete(files, name)
 	}
 	return root, slices.Sorted(maps.Keys(files)), nil
+}
+
+// deleted gives the files that git knows but that are not on disk. Neither command finds all of them: ls-files misses
+// those in a folder that is now a link to another one, and diff-files those with a merge conflict.
+func deleted(ctx context.Context, root, suffix string) (map[string]bool, error) {
+	files, err := list(ctx, root, suffix, "--deleted")
+	if err != nil {
+		return nil, err
+	}
+	out, err := run(ctx, root, "diff-files", "-z", "--name-only", "--diff-filter=D", "--no-ext-diff", "--no-textconv",
+		"--no-relative", "--ignore-submodules=all", "--", "*"+suffix)
+	if err != nil {
+		return nil, err
+	}
+	for name := range strings.SplitSeq(string(out), "\x00") {
+		files[name] = true
+	}
+	return files, nil
 }
 
 // submodule is the mode that git gives one.

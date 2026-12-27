@@ -93,6 +93,27 @@ func TestAllReplaced(t *testing.T) {
 	}
 }
 
+// Both sides renamed a.go, so git still knows it, but it is not on disk.
+func TestAllRenameConflict(t *testing.T) {
+	const commit = "-c user.name=t -c user.email=t@example.com commit -qm x"
+	emptyRepo(t)
+	write(t, "package a\n\nfunc f(a, b, c, d, e int) {}\n")
+	runGit(t, "add .")
+	runGit(t, commit)
+	runGit(t, "switch -q -c other")
+	runGit(t, "mv a.go other.go")
+	runGit(t, commit)
+	runGit(t, "switch -q main")
+	runGit(t, "mv a.go main.go")
+	runGit(t, commit)
+	if err := exec.Command("git", "merge", "other").Run(); err == nil {
+		t.Fatal("no conflict")
+	}
+	if got := all(t, "."); got != "main.go, other.go" {
+		t.Error(got)
+	}
+}
+
 func TestAllErrors(t *testing.T) {
 	t.Chdir(t.TempDir())
 	if got := all(t, "."); !strings.Contains(got, "not a git repository") {
