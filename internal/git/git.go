@@ -392,7 +392,7 @@ func runWith(ctx context.Context, dir string, stdin io.Reader, args ...string) (
 	// settings, which allows no protocol at all. The rest keep * working for files in any folder.
 	cmd.Env = append(os.Environ(), "LC_ALL=C", "GIT_DIFF_OPTS=", "GIT_OPTIONAL_LOCKS=0",
 		"GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=none", "GIT_LITERAL_PATHSPECS=0", "GIT_NOGLOB_PATHSPECS=0",
-		"GIT_GLOB_PATHSPECS=0")
+		"GIT_GLOB_PATHSPECS=0", "GIT_ICASE_PATHSPECS=0")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

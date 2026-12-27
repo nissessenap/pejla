@@ -175,3 +175,11 @@ func onlyGit(t *testing.T) {
 	}
 	t.Setenv("PATH", dir)
 }
+
+// A name in backticks can have any character, and must not change what a terminal shows.
+func TestScalaNames(t *testing.T) {
+	sampleApp(t)
+	write(t, "Odd.scala", "object A {\n  // scalafix:off Pejla.arguments; why\n  def g(a: Int, b: Int, c: Int, d: Int, e: Int) = 1 // scalafix:on Pejla.arguments\n"+
+		"  def `f\x1b[31m`(a: Int, b: Int, c: Int, d: Int, e: Int) = 1\n}\n")
+	reviewed(t, exitProblems, "Odd.scala:4 A.f\\x1b[31m\n  arguments 5, should be below 5\n\nProblems: 1.")
+}

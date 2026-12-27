@@ -10,8 +10,9 @@ import (
 
 // comment is one that starts with scalafix:, as the rule lists it.
 type comment struct {
-	Line int    `json:"line"`
-	Text string `json:"text"`
+	Line   int    `json:"line"`
+	Column int    `json:"column"`
+	Text   string `json:"text"`
 }
 
 // isComment is what Scalafix reads: ok, on or off, then names with commas between, and a reason after a semicolon.
@@ -35,11 +36,15 @@ func acceptedBy(comments []comment, f function, rule string) *format.Accepted {
 				return a
 			}
 			around = a // it can be for something that the function is in
-		} else if word != "" && c.Line <= f.FirstLine {
+		} else if word != "" && c.isBefore(f) {
 			off = a // nil for on
 		}
 	}
 	return cmp.Or(off, around)
+}
+
+func (c comment) isBefore(f function) bool {
+	return cmp.Or(cmp.Compare(c.Line, f.FirstLine), cmp.Compare(c.Column, f.Column)) < 0
 }
 
 // read gives the word after scalafix:, or nothing if the comment isn't about the rule. For ok and off it also gives

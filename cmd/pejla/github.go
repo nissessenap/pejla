@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"crypto/rand"
 	"fmt"
 	"io"
@@ -82,10 +83,7 @@ func warning(p format.Problem) string {
 	if line == 0 {
 		line = at.FirstLine
 	}
-	in := at.Function
-	if in == "" {
-		in = escape(at.File)
-	}
+	in := cmp.Or(at.Function, at.File)
 	return fmt.Sprintf("::warning file=%s,line=%d,title=pejla::%s\n",
-		propertyEscaper.Replace(at.File), line, messageEscaper.Replace(measured(p)+": "+in))
+		propertyEscaper.Replace(at.File), line, messageEscaper.Replace(measured(p)+": "+escape(in)))
 }

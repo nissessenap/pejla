@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 
 	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/review"
@@ -31,7 +33,11 @@ Exit code: 0, or 1 for problems with --fail, or 2 when something could not be ch
 `
 
 func main() {
-	os.Exit(run(context.Background(), os.Args[1:], os.Stdout, os.Stderr))
+	// So that an interrupted run stops Scalafix, and removes its copies of the code.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	stop()
+	os.Exit(code)
 }
 
 type options struct {

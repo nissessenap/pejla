@@ -5,7 +5,7 @@ What each rule measures, and its limit, is in [the table of rules](format.md#rul
 
 **What doesn't work yet:**
 
-- **Only Go and Scala.** For Scala, the length of a file is not checked.
+- **Only Go and Scala.** For Scala, the length of a file is not checked, and only files that end with `.scala` are, so not `build.sbt`.
 - **Copied code is not checked.** The output says so each time.
 - **There is no server or UI,** and no `pejla report`.
 - **There are no releases.** You build pejla from source, and it doesn't update itself.
@@ -32,9 +32,13 @@ If the shell can't find `pejla` afterwards, add `$(go env GOPATH)/bin` to your `
 pejla checks Scala with Scalafix, which you install yourself. You need Java 11 or later, and the `scalafix` command, version 0.14. With [coursier](https://get-coursier.io/docs/cli-installation):
 
 ```sh
-cs install scalafix
-scalafix --version # also downloads the rest of it
+cs install scalafix:0.14.10
+echo 'object A' > /tmp/A.scala
+scalafix --syntactic --rules https://raw.githubusercontent.com/NissesSenap/pejla/main/scalafix/src/main/scala/Pejla.scala /tmp/A.scala
 ```
+
+The last two lines are because Scalafix downloads parts of itself the first time it runs a rule. pejla makes no network calls, so it doesn't let Scalafix download anything. Run them again after
+an update of Scalafix. If something is missing, pejla gives an error.
 
 If the shell can't find it, `cs install` says what to add to your `PATH`.
 
@@ -85,7 +89,7 @@ func Shipping(orders []Order, home string, free, member bool, limit int) int {
 - **You see all problems in a function you touched,** also those that were there before you. Functions you didn't touch are left out, with
   [a few exceptions](format.md#what-a-review-shows).
 - **0 functions touched** means that no function was checked, not that the code is healthy. Are you on the right branch, with the right `--base`?
-- **In Go, generated files, `vendor` and `testdata` are skipped.** The output says how many files. In Scala nothing is skipped.
+- **In Go, generated files, `vendor` and `testdata` are skipped.** The output says how many files. In Scala only links are skipped.
 
 `--json` gives [JSON](format.md) for scripts. It always has the [accepted problems](#accept-a-problem) too, so don't just count the problems in it.
 
@@ -193,7 +197,10 @@ For Scala, add this before the last step, with the commit of an action if you wa
           java-version: 21
       - uses: coursier/setup-action@v3
         with:
-          apps: scalafix
+          apps: scalafix:0.14.10
+      - run: | # download what Scalafix needs, as pejla makes no network calls
+          echo 'object A' > "$RUNNER_TEMP/A.scala"
+          scalafix --syntactic --rules https://raw.githubusercontent.com/NissesSenap/pejla/main/scalafix/src/main/scala/Pejla.scala "$RUNNER_TEMP/A.scala"
 ```
 
 - **`--github`** shows each problem that nobody accepted as a warning on its line in the pull request, and the whole report in the job summary. GitHub shows only 10 warnings from a step, so with more problems the last one says how many are left.
@@ -220,7 +227,7 @@ Code health check for Go and Scala. Before the first edit, `pejla review --all` 
 After each change, and before you say that you are done, run `pejla review --base origin/main`. It only lists functions that
 this branch has touched.
 Install: `GONOPROXY=github.com/NissesSenap/pejla go install github.com/NissesSenap/pejla/cmd/pejla@main`.
-For Scala also: `cs install scalafix`.
+For Scala, also install Scalafix as in https://github.com/NissesSenap/pejla/blob/main/docs/guide.md#for-scala.
 ```
 
 For cleaning up a lot of old code, read [large refactorings](large-refactorings.md) first.

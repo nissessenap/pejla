@@ -87,7 +87,7 @@ object Json {
     fields(
       "file" -> string(doc.input.syntax),
       "functions" -> list(functions.map(f => function(f, docLine(f.tree.pos.startLine)))),
-      "comments" -> list(forScalafix.map(c => fields("line" -> s"${c.pos.startLine + 1}", "text" -> string(c.value))))
+      "comments" -> list(forScalafix.map(c => fields("line" -> s"${c.pos.startLine + 1}", "column" -> s"${c.pos.startColumn + 1}", "text" -> string(c.value))))
     )
   }
 

@@ -23,6 +23,9 @@ const (
 	exitProblems   = 64
 )
 
+// offline keeps Scalafix from downloading what it lacks, as pejla makes no network calls.
+const offline = "COURSIER_MODE=offline"
+
 // result is what came out for one file: the line that the rule wrote about it, and what Scalafix printed.
 type result struct {
 	File      string     `json:"file"`
@@ -67,11 +70,12 @@ func find(ctx context.Context) (*scalafix, error) {
 	var stderr bytes.Buffer
 	cmd := exec.CommandContext(ctx, path, "--version")
 	cmd.Dir = os.TempDir()
+	cmd.Env = append(os.Environ(), offline)
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	version := strings.TrimSpace(string(out))
 	if err != nil || !isVersion.MatchString(version) {
-		return nil, fmt.Errorf("scalafix --version gave %q (%v): %s", version, err, strings.TrimSpace(stderr.String()))
+		return nil, fmt.Errorf("scalafix --version gave %q (%v). If it has something left to download, see docs/guide.md. It said: %s", version, err, strings.TrimSpace(stderr.String()))
 	}
 	return &scalafix{path: path, version: version}, nil
 }
@@ -84,7 +88,7 @@ func (s *scalafix) run(ctx context.Context, dialect string, all []files.File) (m
 		return nil, err
 	}
 	defer os.RemoveAll(dir) //nolint:errcheck // only a temporary folder
-	if dir, err = filepath.EvalSymlinks(dir); err != nil {
+	if dir, err = realPath(dir); err != nil {
 		return nil, err
 	}
 	if err := prepare(dir, all); err != nil {
@@ -94,17 +98,30 @@ func (s *scalafix) run(ctx context.Context, dialect string, all []files.File) (m
 	cmd := exec.CommandContext(ctx, s.path, "--syntactic", "--scala-version", dialect, "--charset", "UTF-8",
 		"--config", filepath.Join(dir, "scalafix.conf"), "--rules", "file:"+filepath.Join(dir, "Pejla.scala"), filepath.Join(dir, "code"))
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "PEJLA_LIST="+filepath.Join(dir, "list"))
+	cmd.Env = append(os.Environ(), offline, "PEJLA_LIST="+filepath.Join(dir, "list"))
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); !hasRun(err) {
-		return nil, fmt.Errorf("scalafix: %w: %s", err, strings.TrimSpace(stdout.String()+stderr.String()))
+	err = cmd.Run()
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if !hasRun(err) {
+		return nil, fmt.Errorf("scalafix: %w. If it has something left to download, see docs/guide.md. It said: %s", err, strings.TrimSpace(stdout.String()+stderr.String()))
 	}
 	list, err := os.ReadFile(filepath.Join(dir, "list"))
 	if err != nil && !errors.Is(err, os.ErrNotExist) { // it's missing if no file could be parsed
 		return nil, err
 	}
 	return output{filepath.Join(dir, "code"), list, stdout.String(), cmd.ProcessState.ExitCode()}.read(all)
+}
+
+// realPath is for TMPDIR, which can be a link or relative. Scalafix runs in another folder, and prints full paths.
+func realPath(dir string) (string, error) {
+	dir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Abs(dir)
 }
 
 // hasRun says if Scalafix looked at the files, whatever it found. Any other exit code is an error in Scalafix itself.

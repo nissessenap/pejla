@@ -150,7 +150,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 
 **Known gaps:**
 
-- **Scala:** Scalafix must be able to parse every file, and it can't parse some valid Scala. Such a file is an error, also with `--all`.
+- **Scala:** a file with a carriage return that has no newline after it is an error, as Scalafix and git count its lines differently. Scalafix must be able to parse every file, and it can't parse some valid Scala. Such a file is an error, also with `--all`.
   Generated files are measured, as Scala has no fixed text that says so. Code directly in a class or object is not measured.
 - **The reason in Scala** is a guess when several comments accept the same problem, as Scalafix doesn't say which one it used.
 - **Files that `--base` misses in Go:** those marked `assume-unchanged` or `skip-worktree` in git.

@@ -136,7 +136,7 @@ func TestWarning(t *testing.T) {
 		{"line in the function", []format.Place{{File: "å b.go", Function: "(*T).f", FirstLine: 3, Line: 9}}, "file=å b.go,line=9,title=pejla::length 80, should be below 80: (*T).f"},
 		{"no function", []format.Place{{File: "a.go", FirstLine: 1}}, "file=a.go,line=1,title=pejla::length 80, should be below 80: a.go"},
 		{"no function, special characters", []format.Place{{File: "50%\n:,.go", FirstLine: 1}}, `file=50%25%0A%3A%2C.go,line=1,title=pejla::length 80, should be below 80: 50%25\n:,.go`},
-		{"function with special characters", []format.Place{{File: "a.scala", Function: "a\r\n::error::%", FirstLine: 1}}, "file=a.scala,line=1,title=pejla::length 80, should be below 80: a%0D%0A::error::%25"},
+		{"function with special characters", []format.Place{{File: "a.scala", Function: "a\r\n::error::%", FirstLine: 1}}, `file=a.scala,line=1,title=pejla::length 80, should be below 80: a\r\n::error::%25`},
 		{"first place accepted", []format.Place{{File: "a.go", Accepted: accepted}, {File: "b.go", FirstLine: 2}}, "file=b.go,line=2,title=pejla::length 80, should be below 80: b.go"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

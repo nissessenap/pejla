@@ -240,7 +240,7 @@ class PejlaTest extends munit.FunSuite {
       """"values":{"complexity":1,"nesting":0,"length":1,"conditional":0,"arguments":5},"lines":{},"suppressed":[]}"""
     val g = """{"name":"A.g","parameters":["Int"],"doc_line":3,"first_line":3,"column":13,"last_line":5,""" +
       """"values":{"complexity":3,"nesting":1,"length":2,"conditional":1},"lines":{"nesting":4,"conditional":5},"suppressed":[]}"""
-    val comment = """{"line":2,"text":" scalafix:ok Pejla.arguments; why"}"""
+    val comment = s"""{"line":2,"column":${tooMany.length + 2},"text":" scalafix:ok Pejla.arguments; why"}"""
     assertEquals(listed(code), List(s"""{"file":"A.scala","functions":[$f,$g],"comments":[$comment]}"""))
   }
 

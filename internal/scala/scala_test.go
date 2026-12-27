@@ -64,6 +64,7 @@ func TestScalafixErrors(t *testing.T) {
 		"fails":                       {`echo "out of memory" >&2; exit 1`, "out of memory"},
 		"broken":                      {`echo "$code/0.scala:3:4: error: what?"; exit 2`, "a.scala: can't be read as Scala 3: 3:4: what?, and as Scala 2.13: 3:4: what?"},
 		"fails after a problem":       {many + "\n" + report + "\nexit 65", "exit status 65"},
+		"would download":              {`echo "mode $COURSIER_MODE"; exit 1`, "mode offline"},
 		"says nothing":                {"", "said nothing about a.scala"},
 		"problem in another format":   {many + "\necho \"0.scala: too many arguments\"; exit 64", "exit code 64"},
 		"problem without a trace":     {many, "didn't report arguments 5, and no comment accepts it"},
@@ -81,6 +82,16 @@ func TestScalafixErrors(t *testing.T) {
 				t.Errorf("got %s, %v", got, err)
 			}
 		})
+	}
+}
+
+func TestOldNewline(t *testing.T) {
+	fake(t, healthy)
+	for code, bad := range map[string]bool{"a\r\nb\n": false, "a\rb": true, "a\r": true, "a\r\r\n": true} {
+		_, broken, err := Measure(t.Context(), []files.File{{Name: "a.scala", Code: []byte(code)}})
+		if err != nil || (broken["a.scala"] != nil) != bad {
+			t.Errorf("%q: %v, %v", code, broken, err)
+		}
 	}
 }
 
@@ -116,25 +127,27 @@ func TestAccepted(t *testing.T) {
 		want       string
 	}{
 		{nil, nil, none},
-		{[]comment{{5, " scalafix:ok Pejla.nesting; why"}}, nil, "&{why false}"},
-		{[]comment{{9, " scalafix:ok Pejla.length, Pejla.nesting ; why "}}, nil, "&{why false}"},
-		{[]comment{{5, "scalafix:ok"}}, nil, "&{ true}"},
-		{[]comment{{5, " scalafix:ok; why"}}, nil, "&{why true}"},
-		{[]comment{{5, " scalafix:ok Pejla; why"}}, nil, "&{why true}"},
-		{[]comment{{5, " scalafix:ok Pejla.length; why"}, {5, " scalafix:okay"}}, nil, none},
-		{[]comment{{20, " scalafix:ok Pejla.nesting; the class"}}, nil, "&{the class false}"},
-		{[]comment{{1, " scalafix:off Pejla.nesting; why"}}, nil, "&{why false}"},
-		{[]comment{{1, " scalafix:off Pejla.nesting; first"}, {2, " scalafix:on Pejla.nesting"}, {3, " scalafix:off; second"}}, nil, "&{second true}"},
-		{[]comment{{1, " scalafix:off Pejla.nesting"}, {2, " scalafix:on"}}, nil, none},
-		{[]comment{{1, " scalafix:off Pejla.nesting; why"}, {2, " scalafix:on Pejla.length"}, {7, " scalafix:on"}}, nil, "&{why false}"},
-		{[]comment{{6, " scalafix:off Pejla.nesting; below"}}, nil, none},
+		{[]comment{{5, 1, " scalafix:ok Pejla.nesting; why"}}, nil, "&{why false}"},
+		{[]comment{{9, 1, " scalafix:ok Pejla.length, Pejla.nesting ; why "}}, nil, "&{why false}"},
+		{[]comment{{5, 1, "scalafix:ok"}}, nil, "&{ true}"},
+		{[]comment{{5, 1, " scalafix:ok; why"}}, nil, "&{why true}"},
+		{[]comment{{5, 1, " scalafix:ok Pejla; why"}}, nil, "&{why true}"},
+		{[]comment{{5, 1, " scalafix:ok Pejla.length; why"}, {5, 1, " scalafix:okay"}}, nil, none},
+		{[]comment{{20, 1, " scalafix:ok Pejla.nesting; the class"}}, nil, "&{the class false}"},
+		{[]comment{{1, 1, " scalafix:off Pejla.nesting; why"}}, nil, "&{why false}"},
+		{[]comment{{1, 1, " scalafix:off Pejla.nesting; first"}, {2, 1, " scalafix:on Pejla.nesting"}, {3, 1, " scalafix:off; second"}}, nil, "&{second true}"},
+		{[]comment{{1, 1, " scalafix:off Pejla.nesting"}, {2, 1, " scalafix:on"}}, nil, none},
+		{[]comment{{1, 1, " scalafix:off Pejla.nesting; why"}, {2, 1, " scalafix:on Pejla.length"}, {7, 1, " scalafix:on"}}, nil, "&{why false}"},
+		{[]comment{{6, 1, " scalafix:off Pejla.nesting; below"}}, nil, none},
+		{[]comment{{1, 1, " scalafix:off Pejla.nesting; why"}, {5, 30, " scalafix:on Pejla.nesting"}}, nil, "&{why false}"},
+		{[]comment{{1, 1, " scalafix:off Pejla.nesting; why"}, {5, 30, " scalafix:off Pejla.nesting; other"}}, nil, "&{why false}"},
 		{nil, []string{"unused", "scalafix:Pejla.nesting"}, "&{ false}"},
 		{nil, []string{"all"}, "&{ true}"},
 		{nil, []string{"Pejla"}, "&{ true}"},
 		{nil, []string{"unused", "(", "Pejla.length"}, none},
 	} {
 		r := &result{Comments: c.comments}
-		got := fmt.Sprint(r.accepted(function{FirstLine: 5, LastLine: 9, Suppressed: c.suppressed}, "nesting"))
+		got := fmt.Sprint(r.accepted(function{FirstLine: 5, Column: 3, LastLine: 9, Suppressed: c.suppressed}, "nesting"))
 		if got != c.want {
 			t.Errorf("%v %v: got %s, want %s", c.comments, c.suppressed, got, c.want)
 		}

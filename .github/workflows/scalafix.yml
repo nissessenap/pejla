@@ -45,6 +45,8 @@ jobs:
       - run: | # the version that the rule is built for
           cs install --install-dir "$RUNNER_TEMP/apps" "scalafix:$(sed -n 's/^val scalafixVersion = "\(.*\)"$/\1/p' scalafix/build.sbt)"
           echo "$RUNNER_TEMP/apps" >> "$GITHUB_PATH"
+          echo 'object A' > "$RUNNER_TEMP/A.scala" # to download all that Scalafix needs, as pejla doesn't let it
+          "$RUNNER_TEMP/apps/scalafix" --syntactic --rules file:scalafix/src/main/scala/Pejla.scala "$RUNNER_TEMP/A.scala"
       - run: gradle compileScala # that the project is real code. The runner has Gradle
         working-directory: scalafix/sample
       - run: go test -v -run Scala ./cmd/pejla

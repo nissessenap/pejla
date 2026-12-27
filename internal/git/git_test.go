@@ -157,7 +157,7 @@ func TestPartialClone(t *testing.T) {
 }
 
 func TestSuffix(t *testing.T) {
-	for _, setting := range []string{"GIT_LITERAL_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_GLOB_PATHSPECS"} {
+	for _, setting := range []string{"GIT_LITERAL_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_ICASE_PATHSPECS"} {
 		t.Run(setting, func(t *testing.T) {
 			dir, git, write := repo(t)
 			if err := os.Mkdir(filepath.Join(dir, "d"), 0o700); err != nil {

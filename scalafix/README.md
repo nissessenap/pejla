@@ -39,7 +39,7 @@ With the environment variable `PEJLA_LIST` set to the absolute path of a file, t
   {"name": "Server.start", "parameters": ["String", "Int"], "doc_line": 10, "first_line": 12, "column": 3, "last_line": 40,
    "values": {"complexity": 7, "nesting": 4, "length": 25, "conditional": 0, "arguments": 2}, "lines": {"nesting": 31},
    "suppressed": ["scalafix:Pejla.length"]}
-], "comments": [{"line": 5, "text": " scalafix:off Pejla.nesting; the parser needs it"}]}
+], "comments": [{"line": 5, "column": 1, "text": " scalafix:off Pejla.nesting; the parser needs it"}]}
 ```
 
 - `doc_line` is where the comments and annotations right above the function start.

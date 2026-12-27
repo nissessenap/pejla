@@ -173,7 +173,7 @@ func oldVersions(ctx context.Context, root string, changes map[string]git.Change
 }
 
 // measureOld takes all the old versions at once, as a linter can take seconds to start. A file that can't be
-// measured only makes the review show too much.
+// read only makes the review show too much. If the linter itself fails, that is an error.
 func measureOld(ctx context.Context, old []files.File) (earlier, error) {
 	was := earlier{accepted: map[problem]bool{}, unknown: map[string]bool{}}
 	report, broken, err := measureFiles(ctx, old)

@@ -6,6 +6,8 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"regexp"
+	"slices"
 
 	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
@@ -16,6 +18,9 @@ import (
 // The other way around, code without braces can be read as something else without an error. So Scala 3 is first, and
 // Scala 2 is for the files that it can't read. See docs/reference/wrapping-linters.md.
 var dialects = []string{"3", "2.13"}
+
+// hasOldNewline finds what is a new line to Scalafix but not to git, so that a change would be in another function.
+var hasOldNewline = regexp.MustCompile(`\r(?:[^\n]|$)`)
 
 // Measure gives all functions and problems in the files. A file that can't be parsed or measured
 // is not in the report, but in broken, with the reason.
@@ -33,11 +38,15 @@ func Measure(ctx context.Context, all []files.File) (report *format.Report, brok
 	}
 	report.Linters = []format.Linter{{Name: "scalafix", Version: scalafix.version}}
 
-	results, broken, err := scalafix.runAll(ctx, all)
+	readable := slices.DeleteFunc(slices.Clone(all), func(f files.File) bool { return hasOldNewline.Match(f.Code) })
+	results, broken, err := scalafix.runAll(ctx, readable)
 	if err != nil {
 		return nil, nil, err
 	}
 	for _, f := range all {
+		if hasOldNewline.Match(f.Code) {
+			broken[f.Name] = fmt.Errorf("%s: a carriage return without a newline after it, so its lines can't be compared with those in git", f.Name)
+		}
 		if broken[f.Name] != nil {
 			continue
 		}

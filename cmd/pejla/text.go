@@ -50,7 +50,7 @@ func measured(p format.Problem) string {
 func where(p format.Place) string {
 	s := fmt.Sprintf("%s:%d", escape(p.File), p.FirstLine)
 	if p.Function != "" {
-		s += " " + p.Function
+		s += " " + escape(p.Function)
 	}
 	return s
 }
@@ -87,7 +87,7 @@ func leftOut(r *format.Report, shown int) string {
 		fmt.Fprintf(&b, "Measured with %s.\n", strings.Join(linters, " and "))
 	}
 	b.WriteString("Not checked yet: copied code")
-	if slices.ContainsFunc(r.Functions, func(f format.Function) bool { return strings.HasSuffix(f.File, ".scala") }) {
+	if slices.ContainsFunc(r.Linters, func(l format.Linter) bool { return l.Name == "scalafix" }) {
 		b.WriteString(", and the length of Scala files")
 	}
 	b.WriteString(".\n")
@@ -104,7 +104,7 @@ func count[T any](list []T, is func(T) bool) int {
 	return n
 }
 
-// escape makes characters visible that could change what a terminal or a CI log shows. File names can have them.
+// escape makes characters visible that could change what a terminal or a CI log shows. File names can have them, and in Scala names of functions too.
 func escape(s string) string {
 	var b strings.Builder
 	for _, r := range s {
