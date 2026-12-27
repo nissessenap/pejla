@@ -1,0 +1,146 @@
+package pejla
+
+import metaconfig.{ConfDecoder, Configured}
+import metaconfig.generic.{deriveDecoder, deriveSurface, Surface}
+import scala.meta._
+import scala.meta.tokens.Token
+import scalafix.v1._
+
+/** The first bad value of each, so 5 arguments is a problem. 0 reports every function. */
+case class Limits(complexity: Int = 9, nesting: Int = 4, arguments: Int = 5, length: Int = 70)
+
+object Limits {
+  implicit val surface: Surface[Limits] = deriveSurface
+  implicit val decoder: ConfDecoder[Limits] = deriveDecoder(Limits()).noTypos
+}
+
+/** pejla reads `message`, so a change to it is a change for pejla too. */
+case class Problem(metric: String, value: Int, limit: Int, function: Tree, where: String) extends Diagnostic {
+  // Always the start of the function, so that one comment there covers everything about it.
+  def position: Position = function.pos
+  def message: String = s"$metric $value, limit $limit, $where"
+  override def categoryID: String = metric
+}
+
+/** How to count is described in docs/reference/counting-rules.md. */
+class Pejla(limits: Limits) extends SyntacticRule("Pejla") {
+  def this() = this(Limits())
+
+  override def description: String = "Finds functions that are complex, deeply nested or long, or take many arguments"
+  override def isLinter: Boolean = true
+  override def withConfiguration(config: Configuration): Configured[Rule] =
+    config.conf.getOrElse("Pejla")(limits).map(new Pejla(_))
+
+  override def fix(implicit doc: SyntacticDocument): Patch =
+    Function.allIn(doc.tree).flatMap(problems).map(Patch.lint).asPatch
+
+  private def problems(f: Function): List[Problem] = {
+    val lines = s"lines ${f.tree.pos.startLine + 1}-${f.tree.pos.endLine + 1}"
+    val (nesting, deepest) = f.nesting
+    val at = if (nesting > 0) s", deepest at line $deepest" else ""
+    def problem(metric: String, value: Int, limit: Int, where: String = lines) =
+      Option.when(value >= limit)(Problem(metric, value, limit, f.tree, s"$where: ${f.signature}"))
+    List(
+      problem("complexity", f.complexity, limits.complexity),
+      problem("nesting", nesting, limits.nesting, lines + at),
+      f.arguments.flatMap(problem("arguments", _, limits.arguments)),
+      problem("length", f.length, limits.length)
+    ).flatten
+  }
+}
+
+/** Every `def`, also those without a body and those inside another. */
+class Function(val tree: Tree, name: String, mods: List[Mod], clauses: List[Term.ParamClause]) {
+
+  /** With the types around it, such as `Server.start(String, Int)`. */
+  def signature: String = {
+    def around(t: Tree): List[String] = t.parent.toList.flatMap(p => around(p) ++ nameOf(p))
+    val types = clauses.flatMap(_.values).map(_.decltpe.fold("")(_.syntax.replaceAll("\\s+", " ")))
+    (around(tree) :+ name).mkString(".") + types.mkString("(", ", ", ")")
+  }
+
+  private def nameOf(t: Tree): Option[String] = t match {
+    case _: Ctor.Secondary                                     => Some("this")
+    case d: Stat.WithMods with Member if d.name.value.nonEmpty => Some(d.name.value)
+    case _                                                     => None
+  }
+
+  /** None for an override, as its author can't change them. */
+  def arguments: Option[Int] =
+    if (mods.exists(_.is[Mod.Override])) None
+    else Some(clauses.filterNot(isImplicit).map(_.values.size).sum)
+
+  private def isImplicit(clause: Term.ParamClause): Boolean =
+    clause.mod.nonEmpty || clause.values.exists(_.mods.exists(m => m.is[Mod.Implicit] || m.is[Mod.Using]))
+
+  def complexity: Int = {
+    def count(t: Tree): Int = own(t).map(count).sum + (t match {
+      case _: Term.If | _: Term.While | _: Term.Do | _: Term.For | _: Enumerator.Guard => 1
+      case Case(pattern, None, _) if matchesAll(pattern) => 0
+      case _: Case | Term.Name("&&" | "||")              => 1
+      case _                                             => 0
+    })
+    // Without the name, as a function can be called `&&`.
+    1 + own(tree).filterNot(_.is[Term.Name]).map(count).sum
+  }
+
+  private def matchesAll(pattern: Pat): Boolean = pattern match {
+    case _: Pat.Wildcard | _: Pat.Var => true
+    case Pat.Bind(_, inner)           => matchesAll(inner)
+    case _                            => false
+  }
+
+  /** The depth, and the first line that is that deep. */
+  def nesting: (Int, Int) = {
+    def blocks(t: Tree, depth: Int): List[(Int, Int)] = {
+      val inside = t match {
+        case _: Term.If | _: Term.While | _: Term.Do | _: Term.For => depth + 1
+        case _: Term.MatchLike | _: Term.TryClause                 => depth + 1
+        case f: Term.PartialFunction if f.cases.size > 1           => depth + 1
+        case _                                                     => depth
+      }
+      // A match starts with what it looks at, which can be a long chain of calls.
+      val line = t match {
+        case m: Term.MatchLike => m.expr.pos.endLine
+        case _                 => t.pos.startLine
+      }
+      val here = if (inside > depth) List((inside, line + 1)) else Nil
+      here ++ own(t).flatMap(c => blocks(c, if (isBeside(t, c)) depth else inside))
+    }
+    own(tree).flatMap(blocks(_, 0)).maxByOption(_._1).getOrElse((0, 0))
+  }
+
+  /** What an `if`, loop or `match` looks at is not inside it, and an `else if` is as deep as its `if`. */
+  private def isBeside(block: Tree, child: Tree): Boolean = block match {
+    case b: Term.If        => (b.cond eq child) || ((b.elsep eq child) && child.is[Term.If])
+    case b: Term.While     => b.expr eq child
+    case b: Term.Do        => b.expr eq child
+    case b: Term.MatchLike => b.expr eq child
+    case b: Term.For       => !(b.body eq child)
+    case _                 => false
+  }
+
+  /** The parts of `t` that don't belong to another function. */
+  private def own(t: Tree): List[Tree] = t.children.filter(Function.of(_).isEmpty)
+
+  /** Lines with code, so neither blank ones nor comments. */
+  def length: Int = tree.tokens.iterator
+    .filterNot(t => t.is[Token.Comment] || t.is[Token.Trivia] || t.text.isEmpty)
+    .flatMap(t => t.pos.startLine to t.pos.endLine)
+    .toSet
+    .size
+}
+
+object Function {
+  def allIn(tree: Tree): List[Function] = of(tree).toList ++ tree.children.flatMap(allIn)
+
+  def of(tree: Tree): Option[Function] = tree match {
+    case d: Defn.Def       => Some(new Function(d, d.name.value, d.mods, clauses(d.paramClauseGroups)))
+    case d: Decl.Def       => Some(new Function(d, d.name.value, d.mods, clauses(d.paramClauseGroups)))
+    case d: Defn.Macro     => Some(new Function(d, d.name.value, d.mods, clauses(d.paramClauseGroups)))
+    case d: Ctor.Secondary => Some(new Function(d, "this", d.mods, d.paramClauses.toList))
+    case _                 => None
+  }
+
+  private def clauses(groups: List[Member.ParamClauseGroup]) = groups.flatMap(_.paramClauses)
+}

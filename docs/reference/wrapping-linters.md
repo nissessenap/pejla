@@ -85,6 +85,20 @@ for each `case`, before we changed the rules.
 
 ast-grep can also check nesting in Scala, without Java. We found that later, and have not compared the two.
 
+## The new Scala rule, 2026-12-27
+
+The rule in [scalafix](../../scalafix/README.md) was written from scratch, without reading the old one. It reports through Scalafix, so `scalafix:off` works. We ran
+both on the five Scala repos, on the same files, with all limits at 0:
+
+- **Same functions:** all 42,722, with the same first and last line.
+- **Complexity and nesting:** equal for all of them.
+- **Arguments:** equal for all 30,275 that are not an `override`. The new rule gives no value for those.
+- **Length:** 22 differ, all in lila. The old rule skipped blank lines in strings such as `s"""..."""`, but not in plain ones. The new one counts both.
+- **Line of the deepest nesting:** can differ. For a `match`, the new rule points at the word, and not at the start of what it looks at.
+
+The first try differed more. It counted the guard of a `case`, and missed `x.match` in Scala 3, `case x @ _`, a function called `&&`, and an `if` inside the condition of
+an `else if`. The rules were then changed to match the old one, so this shows that they agree, not that both are right.
+
 ## Also tried: parsing Go with tree-sitter
 
 (PoC 1) We compared tree-sitter with gocyclo v0.6.0 and gocognit v1.3.0 on the five Go repos, 31,343 functions.
