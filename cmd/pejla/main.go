@@ -35,8 +35,8 @@ func main() {
 }
 
 type options struct {
-	base                      string
-	all, json, accepted, fail bool
+	base                              string
+	all, json, github, accepted, fail bool
 }
 
 func parseArgs(args []string, stderr io.Writer) (options, error) {
@@ -49,6 +49,7 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 	flags.StringVar(&o.base, "base", "", "branch, tag or commit to compare with, such as origin/main")
 	flags.BoolVar(&o.all, "all", false, "check every Go function in the repo, and not only what a change touched")
 	flags.BoolVar(&o.json, "json", false, "write the format in docs/format.md. Accepted problems are always in it")
+	flags.BoolVar(&o.github, "github", false, "for GitHub Actions: also write a warning for each problem that nobody accepted, and add the report to the job summary")
 	flags.BoolVar(&o.accepted, "accepted", false, "also show accepted problems, such as those with //nolint, and count them for --fail")
 	// Problems are a warning by default, so that turning pejla on breaks no CI. Errors always fail.
 	flags.BoolVar(&o.fail, "fail", false, "exit with 1 when there are problems")
@@ -61,10 +62,17 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 	if err := flags.Parse(args); err != nil {
 		return o, err
 	}
+	return o, validate(o, flags)
+}
+
+func validate(o options, flags *flag.FlagSet) error {
 	if given(flags, "base") == o.all || flags.NArg() > 0 {
-		return o, errors.New("review needs either --base <ref> or --all, and no other arguments. See pejla --help")
+		return errors.New("review needs either --base <ref> or --all, and no other arguments. See pejla --help")
 	}
-	return o, nil
+	if o.json && o.github {
+		return errors.New("--json and --github can't be used together")
+	}
+	return nil
 }
 
 // given says if the user wrote the flag, also with an empty value.
@@ -84,13 +92,20 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		problems, err = reviewTo(ctx, stdout, o)
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, "pejla:", escape(err.Error()))
+		fmt.Fprintln(stderr, errorLine(err, o.github))
 		return exitError
 	}
 	if o.fail && problems > 0 {
 		return exitProblems
 	}
 	return exitOK
+}
+
+func errorLine(err error, github bool) string {
+	if github {
+		return githubError(err)
+	}
+	return "pejla: " + escape(err.Error())
 }
 
 // reviewTo writes the review, and gives the number of problems that count.
@@ -100,14 +115,21 @@ func reviewTo(ctx context.Context, w io.Writer, o options) (int, error) {
 		return 0, err
 	}
 	shown := show(report, o.accepted)
-	if !o.json {
-		_, err = io.WriteString(w, text(report, shown, o.all))
-		return len(shown), err
+	if o.json {
+		return len(shown), writeJSON(w, report)
 	}
+	if o.github {
+		return len(shown), writeGitHub(w, text(report, shown, o.all), show(report, false))
+	}
+	_, err = io.WriteString(w, text(report, shown, o.all))
+	return len(shown), err
+}
+
+func writeJSON(w io.Writer, report *format.Report) error {
 	out := json.NewEncoder(w)
 	out.SetEscapeHTML(false)
 	out.SetIndent("", "  ")
-	return len(shown), out.Encode(report)
+	return out.Encode(report)
 }
 
 func measure(ctx context.Context, o options) (*format.Report, error) {

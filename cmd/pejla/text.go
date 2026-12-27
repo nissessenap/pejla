@@ -28,7 +28,7 @@ func text(r *format.Report, shown []format.Problem, all bool) string {
 			fmt.Fprintln(&b, w)
 			last = w
 		}
-		fmt.Fprintf(&b, "  %s %d, should be below %d%s\n", p.Rule, p.Value, p.Limit, details(p.Places[0]))
+		fmt.Fprintf(&b, "  %s%s\n", measured(p), details(p.Places[0]))
 	}
 	if len(shown) > 0 {
 		b.WriteString("\n")
@@ -40,6 +40,10 @@ func text(r *format.Report, shown []format.Problem, all bool) string {
 	fmt.Fprintf(&b, "Problems: %d. %s: %d.\n", len(shown), functions, len(r.Functions))
 	b.WriteString(leftOut(r, len(shown)))
 	return b.String()
+}
+
+func measured(p format.Problem) string {
+	return fmt.Sprintf("%s %d, should be below %d", p.Rule, p.Value, p.Limit)
 }
 
 func where(p format.Place) string {
