@@ -52,12 +52,30 @@ func TestGitHub(t *testing.T) {
 	}
 }
 
+func TestGitHubAll(t *testing.T) {
+	inRepo(t)
+	t.Setenv(summaryEnv, "")
+	exit, stdout, stderr := pejla(t, "--all --github --fail")
+	if exit != exitProblems || stderr != "" {
+		t.Errorf("exit %d: %s", exit, stderr)
+	}
+	log, warnings := splitLog(t, stdout)
+	if !strings.Contains(log, "Problems: 2. Go functions: 3.\n") {
+		t.Errorf("the log has\n%s", log)
+	}
+	const rest = ",title=pejla::arguments 5, should be below 5: "
+	if want := "::warning file=a.go,line=3" + rest + "touched\n::warning file=a.go,line=7" + rest + "other\n"; warnings != want {
+		t.Errorf("warnings\n%s\nwant\n%s", warnings, want)
+	}
+}
+
 func TestGitHubErrors(t *testing.T) {
 	inRepo(t)
 	summary := filepath.Join(t.TempDir(), "summary")
 	for _, c := range []struct{ name, code, args, summary, want string }{
 		{"broken file", "package a\nfunc {\n", "--base main --github", summary, "a.go:2"},
 		{"with json", changed, "--base main --github --json", summary, "--json and --github"},
+		{"all, broken file", "package a\nfunc {\n", "--all --github", summary, "a.go:2"},
 		{"no summary file", changed, "--base main --github", filepath.Join(summary, "missing"), "job summary: "},
 	} {
 		t.Run(c.name, func(t *testing.T) {

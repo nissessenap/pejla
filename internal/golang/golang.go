@@ -103,7 +103,7 @@ func read(root *os.Root, file string) (*source, string, error) {
 	}
 	info, err := root.Lstat(file)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, "", fmt.Errorf("%s was changed but is not on disk. Is this a sparse checkout?", file)
+		return nil, "", fmt.Errorf("%s is in git but not on disk. Is this a sparse checkout?", file)
 	}
 	if err != nil {
 		return nil, "", err

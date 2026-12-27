@@ -248,7 +248,7 @@ func TestCannotCheck(t *testing.T) {
 			if err := os.Remove("a.go"); err != nil {
 				t.Fatal(err)
 			}
-		}, "a.go was changed but is not on disk"},
+		}, "a.go is in git but not on disk"},
 		"not enough history": {func(t *testing.T) {
 			git(t, "checkout", "-qb", "work")
 			git(t, "commit", "-q", "--allow-empty", "-m", "work")
@@ -281,7 +281,7 @@ func TestCommandLine(t *testing.T) {
 		exit int
 		want string
 	}{
-		{"", exitError, "needs --base"},
+		{"", exitError, "needs either --base <ref> or --all"},
 		{"report", exitError, `unknown command "report"`},
 		{"review --what", exitError, "not defined: -what"},
 		{"--help", exitOK, "Exit code:"},
