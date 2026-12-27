@@ -55,13 +55,14 @@ Each tool but pylint took less than 10 s for each project.
 
 **Doesn't fit:**
 
-- **complexipy can't say where functions are.** It lists no function inside another, has no column, and skips `.pyi` files and folders starting with a dot. 177 of the problems
+- **complexipy can't say where functions are.** It lists no function inside another, has no column, and skips `.pyi` files and folders starting with a dot. In the four projects together, 177 of the problems
   ruff found would land on the outer function. It also drops comments at the end of a function, and counts decorators as part of it: pydantic has 130 functions of
   70 lines or more that way, but 84 when only the body counts.
 - **ruff's nesting starts at the outermost block,** also when that is an `if` around the whole function. Then the problem points outside the function, and the value is too high.
-  That gave 11 functions a nesting problem they don't have. Otherwise its values were the same as when we counted the blocks ast-grep found.
-- **ruff's `conditional` only looks at `if`,** and doesn't count inside parentheses. It found 1,301 where ast-grep found 1,911.
-- **A function inside another counts twice:** ruff and complexipy add its complexity to the outer one as well. In Go, Scala and eslint it doesn't. So the outer function looks worse.
+  In the four projects together, that gave 11 functions a nesting problem they don't have. Otherwise its values were the same as when we counted the blocks ast-grep found.
+- **ruff's `conditional` only looks at `if`,** and doesn't count inside parentheses. It found 1,301 where ast-grep found 1,911, in the four projects together.
+- **A function inside another counts twice:** ruff and complexipy add its complexity to the outer one as well. revive does the same in Go, but only with
+  functions without a name, and doesn't list those by themselves. eslint and our Scala rule count each function on its own.
 - **`cognitive` is missing** for functions inside others. The format allows that.
 - **File length:** ruff has no rule for it. pylint does, but took 95 s for Django and was stopped after 100 s in pandas. pejla should count the lines itself.
 
@@ -92,13 +93,13 @@ The rule from our earlier test with Scalafix 0.14.10, ast-grep, jscpd, CPD 7.30.
 - **Scala 3 must be named:** Scalafix read a small Scala 3 file only with `--scala-version 3`.
 - **Scalastyle can't be used:** it failed on 1,563 of lila's 1,573 files, and gives no value for file length. pejla should count the lines itself.
 
-pejla will have its own check for copied code, and count long conditions itself, for Go and Scala. So we didn't look further at jscpd, CPD and ast-grep here.
+[PR 7](https://github.com/NissesSenap/pejla/pull/7) proposes that pejla checks copied code and counts long conditions itself. So we didn't look further at jscpd, CPD and ast-grep for Scala.
 
 ## TypeScript
 
 eslint 10.17.0, typescript-eslint 8.77.0, sonarjs 4.2.3, TypeScript 6.0.3, ast-grep 0.51.4, jscpd 5.4.4. typescript-eslint doesn't support TypeScript 7 yet.
 
-**Fits:** every value. With limit 0, `complexity` lists every function: the same numbers as ast-grep in all three projects.
+**Fits:** the values, except for some functions with decorators, see below. With limit 0, `complexity` lists every function: the same numbers as ast-grep in all three projects.
 
 **Doesn't fit:**
 
@@ -108,7 +109,8 @@ eslint 10.17.0, typescript-eslint 8.77.0, sonarjs 4.2.3, TypeScript 6.0.3, ast-g
   weak: one new callback moves all after it. This matters for the later new, worse or existing.
 - **sonarjs counts `? :` too** in `conditional`. It found 1,548 in Excalidraw where only `&&` and `||` gave 1,113.
 - **`length` counts the whole function,** with its first line and arguments, and not only the body.
-- **Decorators:** eslint starts at them, ast-grep after them. 149 functions in VS Code got no complexity or length in our report. The ones we looked at had a decorator.
+- **Decorators:** eslint starts at them, ast-grep after them. So 149 functions in VS Code, 148 of them with a decorator, got no complexity or length in our report, and
+  at least one problem is missing in the table above. pejla has to look for eslint's position also at the decorator.
 - **Not functions:** `complexity` also reports the first value of a class field, and `max-params` reports types and `declare function`. The first should be left out, the second has no function.
 - **A comment can change our limit:** `/* eslint complexity: ["error", 50] */` hides the problem, and it isn't in the list of accepted ones. A second run with `noInlineConfig` shows it.
   Seen on a small file. None of the three projects does it in code.
@@ -123,14 +125,15 @@ out `.js`, which eslint includes by default.
 
 ## Python and TypeScript: copied code and long conditions
 
-pejla will do these itself for Go and Scala. For the other two there is no decision yet.
+[PR 7](https://github.com/NissesSenap/pejla/pull/7) proposes our own check for copied code in all languages, and that pejla counts long conditions itself in Go and Scala. This is what
+the other two languages would need:
 
 | | Needs | Works today |
 |---|---|---|
 | Long conditions | Something that reads the code. The same parser that finds the functions can do it | ast-grep. ruff and sonarjs count other things |
-| Copied code | pejla's own check, taught to split Python and TypeScript into words and signs. Or a tool | jscpd: under 10 s for each project, and 53 s for all of VS Code |
+| Copied code | pejla's own check, taught to split Python and TypeScript into words and signs | jscpd: under 10 s for each project, and 53 s for all of VS Code |
 
-If jscpd is used, three things need care:
+What jscpd's output taught us. The first only matters if we use it, the other two also for our own check:
 
 - **Its columns start at 0,** and its lines at 1. The format has 1 for both.
 - **It gives pairs.** A block copied to many places becomes many entries: one in pydantic is in 94 pairs. They must be joined, or one problem is shown many times.
@@ -138,10 +141,11 @@ If jscpd is used, three things need care:
 
 ## For all languages
 
-- **Give the linters a list of files,** from `git ls-files`. Each tool skips different ones: folders starting with a dot, files in `.gitignore`, `.pyi`. That way pejla knows what was skipped.
+- **Give the linters a list of files,** from `git ls-files --cached --others --exclude-standard`, without files that are deleted. Then new files are included before `git add`. Each tool skips different ones: folders starting with a dot, files in `.gitignore`, `.pyi`. That way pejla knows what was skipped.
 - **Check for parse errors in each tool's output.** The exit code doesn't tell them apart from problems, except in Scalafix.
 - **ast-grep can't read some valid code:** it reported errors in 1 file in pydantic, 3 in lila, 2 in Vue, 6 in Excalidraw and 5 in the part of VS Code. It still found the same functions as the linters.
-  By the rule in the format such a file is an error, which would be too strict here.
+  By the rule in the format such a file is an error, which would be too strict here. **Suggestion:** a file the linter can't read is always an error. An error from ast-grep alone is accepted only
+  when both list the same functions in that file.
 
 ## Not tested
 
