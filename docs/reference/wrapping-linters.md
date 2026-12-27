@@ -169,5 +169,7 @@ latest on that day, so newer than in [test repos](README.md#test-repos), except 
   are three tokens here, and signs without a space between them, such as `...*`, which are one.
 - **Most copies are in tests.** 1,612 of the 1,954 problems have only test files.
 - **Copies directly after each other** are the hard part. The first version missed two pairs in prometheus, though its tests passed. Now a test compares with a slow and simple search on random code.
+- **Known gaps, only seen in made-up code:** in code that repeats itself, a copy can be left out when it's next to a longer one in the same problem. After tables with more than 100 equal lines in
+  several files, the same copy can be listed in more than one problem.
 - **Many files that are nearly the same are slow:** 800 made-up files with 5,000 tokens each, and one different word in each, took 25 s.
 - **Memory:** up to 0.4 GB, for prometheus. Kubernetes, with 10,082 files, took 12 s and 2.4 GB.
