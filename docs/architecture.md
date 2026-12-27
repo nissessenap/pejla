@@ -53,6 +53,8 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | Long conditions in Go and Scala | pejla counts them: with Go's parser, and in our Scala rule |
 | CLI, storage, UI | Our own |
 | What leaves the repo | Metrics, never code |
+| How a repo proves who it is to the server | [GitHub OIDC](server.md#how-a-repo-proves-who-it-is), so no secrets in the repos |
+| The server | A [design](server.md) is approved before anything is built |
 | Skill for agents | Ships with pejla. Asks what a refactoring should achieve, and if public functions may change |
 | Fail or warn | Warn, with a setting in the CLI to fail. Turning pejla on must not break everyone's CI. An error always fails |
 | Limits | Stay close to [CodeScene's](reference/counting-rules.md#limits), for each language. A different limit needs a reason, written down there |
@@ -115,31 +117,30 @@ flowchart LR
 
 ## From repos to the server
 
-**Planned, not tested.** Each repo's CI sends its own metrics. The server never reads GitHub.
+**Planned.** Each repo's CI sends its own metrics, and the server never reads the repo. The design, and what a person must decide, is in [the server](server.md).
 
 ```mermaid
 sequenceDiagram
+  participant GH as GitHub
   participant CI as CI on main
   participant API as Server API
   participant DB as Postgres
-  CI->>API: Which commit did you store last?
-  API-->>CI: abc123
-  CI->>CI: Run linters, read git log since abc123
-  CI->>API: Metrics for this commit, and which files changed
+  CI->>CI: Run linters, count commits in git log
+  CI->>GH: Who am I?
+  GH-->>CI: Signed token: repo and branch
+  CI->>API: Metrics for this commit, and the token
   API->>API: Check token and format
   API->>DB: Store under repo and commit
 ```
 
-- **What is sent:** repo, commit and time; the entries above, for every function; for each new commit, which files changed and
-  how many lines. No code and no author names.
-- **First run:** the server knows no commit, so CI sends the whole git history. GitHub's checkout only gets the last commit unless
-  told otherwise, so `pejla report` gives an error when history is missing. Hotspots work from day one. Trends for
-  linter problems start that day.
-- **Sent twice:** the same commit gives the same rows. A repo that rewrites main is imported again.
-- **Access:** each repo can only write its own data. Unknown fields are rejected, so code can't slip in. The one free text is the
+- **What is sent:** commit and time; the entries above, for every function; for each file with functions or problems, how many commits
+  touched it in each of the last 12 months. No code and no author names.
+- **First run:** the counts come from git's history, so hotspots work from day one. GitHub's checkout only gets the last commit unless
+  told otherwise, so `pejla report` gives an error when history is missing. Trends for linter problems start that day.
+- **Access:** each repo can only write its own data. Unknown fields are rejected, so that code isn't sent by mistake. The one free text is the
   reason for accepting a problem, so people shouldn't write anything secret there. A newer format than the
   server knows gets a clear error.
-- **How repos start:** a GitHub Action for the organisation, which each repo adds to its workflow. Rules for a whole
+- **How repos start:** they add a workflow. Later, a GitHub Action makes it shorter. Rules for a whole
   organisation can't do it, as GitHub's required workflows don't run on push to main.
 
 From this, the database can answer how a repo changes over time, and which files are both complex and often changed.
@@ -148,9 +149,10 @@ From this, the database can answer how a repo changes over time, and which files
 
 **Planned, and part of the work to find out.** The idea so far:
 
-- One score from 1 to 10 for each category, such as complexity, nesting and length. The total comes from those.
+- One score from 1 to 10 for each category, such as complexity, nesting and length. The total uses the same formula with all of them together.
 - It depends on how many functions there are. In our test, just adding up the problems gave every large repo about 1.
 - The aim: fixing any problem raises the score, and 10 means no problems. That works for one file, but is not solved for a repo.
+- There is a [formula to try for a repo](server.md#the-score).
 - It is for people. We tested if it finds files that later get bug fixes, and file size did that better.
 
 The formula for one file, examples, and numbers for five repos are in [hotspots and score](reference/hotspots-and-score.md).
@@ -177,7 +179,7 @@ Step 3 can start while step 2 is in use, as trends need time to build up.
 
 ## Open
 
-- **Does the score count accepted problems?** Suggestion: yes, so that 10 means no exceptions. The UI can also show it without them.
+- **Does the score count accepted problems?** Suggestion: yes, so that 10 means no exceptions. The UI can also show it without them. It is decision 5 in [the server](server.md#decisions).
 - **How does someone accept a copy in Scala, Python and TypeScript?** Our check for copies runs outside their linters. In Go it's `//nolint:dupl`. Suggestion: pejla reads each
   linter's own comment itself for copies, such as `scalafix:off`.
 - **How does pejla support several versions of a linter?** Which versions, and for how long? What happens with one that isn't supported: an error, or a warning and an answer that can be wrong?
