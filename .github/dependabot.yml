@@ -1,0 +1,26 @@
+version: 2
+
+# A new version waits 7 days. Security updates don't wait, as cooldown is only for version updates.
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: daily }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: gomod
+    directory: /
+    schedule: { interval: daily }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: sbt
+    directory: /scalafix
+    schedule: { interval: daily }
+    cooldown: { default-days: 7 }
+    ignore: # the rule is built for the Scala that Scalafix's command line uses, which is 2.13
+      - dependency-name: org.scala-lang:scala-library
+        update-types: [version-update:semver-major]
+  - package-ecosystem: gradle
+    directory: /scalafix/sample
+    schedule: { interval: daily }
+    cooldown: { default-days: 7 }
+    ignore: # as above
+      - dependency-name: org.scala-lang:scala-library
+        update-types: [version-update:semver-major]
