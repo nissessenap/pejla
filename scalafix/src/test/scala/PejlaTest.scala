@@ -119,6 +119,15 @@ class PejlaTest extends munit.FunSuite {
     assertEquals(values("object A:\n  def f = a.match\n    case 1 => 2\n", "3.3.6")("A.f")("nesting"), 1)
   }
 
+  test("names in Scala 3, and types with comments") {
+    def names(code: String) = values(s"object A {\n$code\n}", "3.3.6").keySet
+    assertEquals(names("given x: Ord[Int] with { def f(a: Int) = a }\ngiven Ord[Long] with { def f(a: Int) = a }"), Set("A.x.f", "A.Ord[Long].f"))
+    val found = run("object A {\nextension (a: Int) def z(b: String) = 1\nextension (a: Long) { def z = 1; def y = 2 }\n}", "Pejla.length = 1", "3.3.6").messages
+    assertEquals(found.map(_.split(": ").last).sorted, List("A.y(Long)", "A.z(Int, String)", "A.z(Long)"))
+    val commented = run("object A { def f(a: Map[Int, // why\n String]) = a }", "Pejla.length = 1").messages
+    assert(commented.head.endsWith("A.f(Map[Int, String])"), commented)
+  }
+
   test("what pejla reads: value, limit, lines, function and position") {
     val code = "object A {\n\n  def f(a: Int, b: => List[Int]) =\n    if (a > 1)\n      1\n}\n"
     val found = run(code, "Pejla.nesting = 1").found
@@ -131,6 +140,8 @@ class PejlaTest extends munit.FunSuite {
   test("the deepest line of a match is where the word is") {
     val found = run("object A {\n  def f = a\n    .b match { case 1 => 1 }\n}", "Pejla.nesting = 1").messages
     assert(found.head.contains("deepest at line 3"), found)
+    val below = run("object A {\n  def f = a\n    match { case 1 => 1 }\n}", "Pejla.nesting = 1", "3.3.6").messages
+    assert(below.head.contains("deepest at line 3"), below)
   }
 
   test("a value at the limit is a problem, and one below is not") {
@@ -167,6 +178,14 @@ class PejlaTest extends munit.FunSuite {
     assertEquals(problems(s"$f {\na $ok\n}"), 1)
   }
 
+  test("a function starts after its annotations") {
+    val code = s"object A {\n@deprecated(\n  \"a\")\n// c\nprivate $tooMany // scalafix:ok Pejla.arguments\n}"
+    assertEquals(run(code), Result(Set.empty, Nil))
+    val found = run(code.replace("ok", "no"), "Pejla.length = 1").messages
+    assert(found.exists(_.startsWith("length 1, limit 1, lines 5-5")), found)
+    assertEquals(run(s"object A {\n@SuppressWarnings(Array(\"scalafix:Pejla\"))\n$tooMany\n}"), Result(Set.empty, Nil))
+  }
+
   test("scalafix:off for one thing leaves the others") {
     val code = s"object A {\n// scalafix:off Pejla.arguments\n$tooMany\n}"
     assertEquals(run(code, "Pejla.length = 1").ids, List("length"))
@@ -179,13 +198,14 @@ class PejlaTest extends munit.FunSuite {
     val lines = Files.readAllLines(list).asScala.toList
     assertEquals(shown.size, 1)
     assertEquals(lines.size, 2)
-    assert(lines.exists(_.endsWith(s"A.scala:3:1: error: [Pejla.arguments] ${shown.head}")), lines)
-    assert(lines.exists(_.contains("A.scala:2:1: error: [Pejla.arguments] arguments 5, limit 5, lines 2-2: A.f(")), lines)
+    assert(lines.exists(_.endsWith(s"A.scala:3:1: [Pejla.arguments] ${shown.head}")), lines)
+    assert(lines.exists(_.contains("A.scala:2:1: [Pejla.arguments] arguments 5, limit 5, lines 2-2: A.f(")), lines)
   }
 
   test("a list that can't be written is an error") {
     val errors = run(s"object A { $tooMany }", "Pejla.list = \"/no/such/folder/list\"").errors
     assert(errors.exists(_ != ScalafixError.LinterError), errors)
+    assert(run("object A", "Pejla.list = \"list\"").errors.nonEmpty)
   }
 
   test("Scalafix can load the rule from its source, as pejla will") {

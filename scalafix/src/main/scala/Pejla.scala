@@ -1,7 +1,7 @@
 package pejla
 
 import java.nio.file.{Files, Paths, StandardOpenOption}
-import metaconfig.{ConfDecoder, Configured}
+import metaconfig.{ConfDecoder, ConfError, Configured}
 import metaconfig.generic.{deriveDecoder, deriveSurface, Surface}
 import scala.meta._
 import scala.meta.tokens.Token
@@ -9,7 +9,7 @@ import scalafix.v1._
 
 /** The limits are the first bad value of each, so 5 arguments is a problem. 0 reports every function.
   *
-  * `list` is a file to add every problem to, also those that `scalafix:off` hides.
+  * `list` is the absolute path of a file to add every problem to, also those that `scalafix:off` hides.
   */
 case class Settings(
     complexity: Int = 9,
@@ -26,9 +26,7 @@ object Settings {
 }
 
 /** pejla reads `message`, so a change to it is a change for pejla too. */
-case class Problem(metric: String, value: Int, limit: Int, function: Tree, where: String) extends Diagnostic {
-  // Always the start of the function, so that one comment there covers everything about it.
-  def position: Position = function.pos
+case class Problem(metric: String, value: Int, limit: Int, position: Position, where: String) extends Diagnostic {
   def message: String = s"$metric $value, limit $limit, $where"
   override def categoryID: String = metric
 }
@@ -40,7 +38,10 @@ class Pejla(settings: Settings) extends SyntacticRule("Pejla") {
   override def description: String = "Finds functions that are complex, deeply nested or long, or have many arguments or long conditions"
   override def isLinter: Boolean = true
   override def withConfiguration(config: Configuration): Configured[Rule] =
-    config.conf.getOrElse("Pejla")(settings).map(new Pejla(_))
+    config.conf.getOrElse("Pejla")(settings).andThen { s =>
+      if (s.list.forall(Paths.get(_).isAbsolute)) Configured.ok(new Pejla(s))
+      else ConfError.message("Pejla.list must be an absolute path").notOk
+    }
 
   override def fix(implicit doc: SyntacticDocument): Patch = {
     val found = Function.allIn(doc.tree).flatMap(problems)
@@ -48,23 +49,23 @@ class Pejla(settings: Settings) extends SyntacticRule("Pejla") {
     found.map(Patch.lint).asPatch
   }
 
-  /** The same lines as Scalafix prints, so what is only in the list is accepted. */
+  /** As Scalafix prints them, but without the severity, as a config can change that. */
   private def write(list: String, found: List[Problem]): Unit = synchronized {
     val lines = found.map { p =>
       val at = p.position
-      s"${at.input.syntax}:${at.startLine + 1}:${at.startColumn + 1}: error: [Pejla.${p.metric}] ${p.message}\n"
+      s"${at.input.syntax}:${at.startLine + 1}:${at.startColumn + 1}: [Pejla.${p.metric}] ${p.message}\n"
     }
     Files.writeString(Paths.get(list), lines.mkString, StandardOpenOption.CREATE, StandardOpenOption.APPEND)
     ()
   }
 
   private def problems(f: Function): List[Problem] = {
-    val lines = s"lines ${f.tree.pos.startLine + 1}-${f.tree.pos.endLine + 1}"
+    val lines = s"lines ${f.position.startLine + 1}-${f.position.endLine + 1}"
     val (nesting, deepest) = f.nesting
     val (conditional, longest) = f.conditional
     def at(word: String, line: Int) = if (line > 0) s"$lines, $word at line $line" else lines
     def problem(metric: String, value: Int, limit: Int, where: String = lines) =
-      Option.when(value >= limit)(Problem(metric, value, limit, f.tree, s"$where: ${f.signature}"))
+      Option.when(value >= limit)(Problem(metric, value, limit, f.position, s"$where: ${f.signature}"))
     List(
       problem("complexity", f.complexity, settings.complexity),
       problem("nesting", nesting, settings.nesting, at("deepest", deepest)),
@@ -78,15 +79,34 @@ class Pejla(settings: Settings) extends SyntacticRule("Pejla") {
 /** Every `def`, also those without a body and those inside another. */
 class Function(val tree: Tree, name: String, mods: List[Mod], clauses: List[Term.ParamClause]) {
 
-  /** With the types around it, such as `Server.start(String, Int)`. */
+  /** Without the annotations before it. All problems are here, so that one comment covers everything about the function. */
+  val position: Position = {
+    val after = mods.takeWhile(_.is[Mod.Annot]).lastOption.fold(tree.pos.start)(_.pos.end)
+    val start = code.map(_.start).find(_ >= after).getOrElse(tree.pos.start)
+    Position.Range(tree.pos.input, start, tree.pos.end)
+  }
+
+  private def code: Iterator[Token] = withoutComments(tree).filterNot(_.is[Token.Trivia])
+
+  private def withoutComments(t: Tree): Iterator[Token] = t.tokens.iterator.filterNot(t => t.is[Token.Comment] || t.text.isEmpty)
+
+  /** With the types around it, such as `Server.start(String, Int)`. What an extension is for comes first, as in `isBig(Int)`. */
   def signature: String = {
     def around(t: Tree): List[String] = t.parent.toList.flatMap(p => around(p) ++ nameOf(p))
-    val types = clauses.flatMap(_.values).map(_.decltpe.fold("")(_.syntax.replaceAll("\\s+", " ")))
+    val types = (extended ++ clauses).flatMap(_.values).map(_.decltpe.fold("")(text))
     (around(tree) :+ name).mkString(".") + types.mkString("(", ", ", ")")
   }
 
+  private def text(t: Tree): String = withoutComments(t).map(_.text).mkString.replaceAll("\\s+", " ")
+
+  private def extended: List[Term.ParamClause] =
+    Iterator.iterate(tree.parent)(_.flatMap(_.parent)).take(2).flatten.collectFirst { case e: Defn.ExtensionGroup => e }
+      .toList.flatMap(_.paramClauseGroup).flatMap(_.paramClauses)
+
   private def nameOf(t: Tree): Option[String] = t match {
     case _: Ctor.Secondary                                     => Some("this")
+    case g: Defn.Given if g.name.value.isEmpty                 => Some(g.templ.inits.map(i => text(i.tpe)).mkString(" with "))
+    case g: Defn.Given                                         => Some(g.name.value)
     case d: Stat.WithMods with Member if d.name.value.nonEmpty => Some(d.name.value)
     case _                                                     => None
   }
@@ -128,7 +148,7 @@ class Function(val tree: Tree, name: String, mods: List[Mod], clauses: List[Term
       }
       // A match starts with what it looks at, which can be a long chain of calls.
       val line = t match {
-        case m: Term.MatchLike => m.expr.pos.endLine
+        case m: Term.MatchLike => m.tokens.find(w => w.is[Token.KwMatch] && w.start >= m.expr.pos.end).getOrElse(m.tokens.head).pos.startLine
         case _                 => t.pos.startLine
       }
       val here = if (inside > depth) List((inside, line + 1)) else Nil
@@ -174,8 +194,8 @@ class Function(val tree: Tree, name: String, mods: List[Mod], clauses: List[Term
   private def own(t: Tree): List[Tree] = t.children.filter(Function.of(_).isEmpty)
 
   /** Lines with code, so neither blank ones nor comments. */
-  def length: Int = tree.tokens.iterator
-    .filterNot(t => t.is[Token.Comment] || t.is[Token.Trivia] || t.text.isEmpty)
+  def length: Int = code
+    .filter(_.start >= position.start)
     .flatMap(t => t.pos.startLine to t.pos.endLine)
     .toSet
     .size
