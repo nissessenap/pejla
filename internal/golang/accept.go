@@ -135,14 +135,20 @@ func (s *source) expand(tree *ast.File, pos position) {
 	})
 }
 
-// accepted says why the hits are accepted, or gives nil if any of them isn't.
-func (s *source) accepted(hits []hit) *format.Accepted {
+// accepted says why the hits are accepted, by either kind of comment, or gives nil if any of them isn't.
+func (m *measured) accepted(hits []hit) *format.Accepted {
+	return allAccepted(hits, func(h hit) *format.Accepted {
+		if a := m.acceptedByNolint(h); a != nil {
+			return a
+		}
+		return m.acceptedByRevive(h)
+	})
+}
+
+func allAccepted(hits []hit, by func(hit) *format.Accepted) *format.Accepted {
 	var all *format.Accepted
 	for _, h := range hits {
-		a := s.acceptedByNolint(h)
-		if a == nil {
-			a = s.acceptedByRevive(h)
-		}
+		a := by(h)
 		if a == nil {
 			return nil
 		}
@@ -188,15 +194,15 @@ func (n nolint) revive(rule string) bool {
 }
 
 // hides says if revive's own comments hide the hit.
-func (s *source) hides(h hit) bool { return s.live != nil && !s.live[h] }
+func (m *measured) hides(h hit) bool { return m.notHidden != nil && !m.notHidden[h] }
 
 // acceptedByRevive is for what revive hides when its own comments work.
-func (s *source) acceptedByRevive(h hit) *format.Accepted {
-	if h.ours || !s.hides(h) {
+func (m *measured) acceptedByRevive(h hit) *format.Accepted {
+	if h.ours || !m.hides(h) {
 		return nil
 	}
 	var closest directive
-	for _, d := range s.directives { // the last one before the end of the problem
+	for _, d := range m.directives { // the last one before the end of the problem
 		if d.covers(h) && !closest.saysMore(d) {
 			closest = d
 		}

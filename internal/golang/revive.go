@@ -58,50 +58,63 @@ func linters() ([]format.Linter, error) {
 	return nil, errors.New("pejla was built without the version of revive")
 }
 
-// measure adds the hits to the sources. revive reads copies of the files, in which its own comments and
-// //line do nothing, and then those with such comments once more with them on, to see what they hide.
-// If a hit doesn't fit in its file, that file is in broken, with the reason.
-func measure(sources []*source) (broken map[string]error, err error) {
+// addRevive runs revive, and gives the sources with all their values. revive reads copies of the files, in which its own
+// comments and //line do nothing, and then those with such comments once more with them on, to see what they hide.
+// If a hit doesn't fit in its file, that file is not in all, but in broken, with the reason.
+func addRevive(sources []*source) (all []*measured, broken map[string]error, err error) {
 	hits, err := runRevive(sources, false)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	notHidden, err := findNotHidden(sources)
+	if err != nil {
+		return nil, nil, err
 	}
 	broken = map[string]error{}
 	for i, s := range sources {
-		if err := s.assign(hits[i]); err != nil {
+		m := &measured{source: s, hits: map[*span][]hit{}, notHidden: notHidden[s]}
+		if err := m.assign(slices.Concat(s.own, hits[i])); err != nil {
 			broken[s.file] = err
+			continue
 		}
+		all = append(all, m)
 	}
+	return all, broken, nil
+}
 
+// findNotHidden gives what revive says when its own comments work, for the sources that have any.
+func findNotHidden(sources []*source) (map[*source]map[hit]bool, error) {
 	commented := slices.DeleteFunc(slices.Clone(sources), func(s *source) bool { return len(s.directives) == 0 })
-	live, err := runRevive(commented, true)
+	hits, err := runRevive(commented, true)
 	if err != nil {
 		return nil, err
 	}
+	notHidden := map[*source]map[hit]bool{}
 	for i, s := range commented {
-		s.live = map[hit]bool{}
-		for _, h := range live[i] {
-			s.live[h] = true
+		notHidden[s] = map[hit]bool{}
+		for _, h := range hits[i] {
+			notHidden[s][h] = true
 		}
 	}
-	return broken, nil
+	return notHidden, nil
 }
 
 // assign ties each hit to the function it is in.
-func (s *source) assign(hits []hit) error {
+func (m *measured) assign(hits []hit) error {
 	for _, h := range hits {
-		if h.rule == format.FileLength {
-			s.whole.hits = append(s.whole.hits, h)
-			continue
+		sp := m.spanAt(h.offset)
+		switch {
+		case h.rule == format.FileLength:
+			sp = m.whole
+		case sp == nil && h.ours: // a condition can be outside the functions
+			sp = m.whole
+		case sp == nil:
+			return fmt.Errorf("%s:%d: revive reported %s outside any function", m.file, h.line, h.rule)
 		}
-		sp := s.spanAt(h.offset)
-		if sp == nil {
-			return fmt.Errorf("%s:%d: revive reported %s outside any function", s.file, h.line, h.rule)
-		}
-		sp.hits = append(sp.hits, h)
+		m.hits[sp] = append(m.hits[sp], h)
 	}
-	if got := s.whole.value(format.FileLength); got != s.whole.lastLine && s.whole.lastLine > 1 {
-		return fmt.Errorf("%s: revive counted %d lines and not %d, did it read the file?", s.file, got, s.whole.lastLine)
+	if got := m.value(m.whole, format.FileLength); got != m.whole.lastLine && m.whole.lastLine > 1 {
+		return fmt.Errorf("%s: revive counted %d lines and not %d, did it read the file?", m.file, got, m.whole.lastLine)
 	}
 	return nil
 }
