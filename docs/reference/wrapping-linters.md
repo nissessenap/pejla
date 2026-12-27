@@ -85,6 +85,24 @@ for each `case`, before we changed the rules.
 
 ast-grep can also check nesting in Scala, without Java. We found that later, and have not compared the two.
 
+## Also tried: parsing Go with tree-sitter
+
+(PoC 1) We compared tree-sitter with gocyclo v0.6.0 and gocognit v1.3.0 on the five Go repos, 31,343 functions.
+
+| | tree-sitter-go v0.25.0 | A maintained fork, v0.25.2 | Go's own parser, `go/ast` |
+|---|---|---|---|
+| Valid files rejected | 16, all in cli | 0 | 0 |
+| Complexity equal | 100% on the other four | 100% | 100% |
+| Time, five repos | - | 3.8 s | 0.3 s |
+| Needs a C compiler | Yes | Yes | No |
+
+- The official grammar lacks `new(expr)` (Go 1.26) and generic methods (Go 1.27). Its last commit is from September 2025
+  ([#195](https://github.com/tree-sitter/tree-sitter-go/issues/195)).
+- The fork rejects some other valid Go, and accepts some code that Go rejects.
+- Tools built on tree-sitter can have the same gaps, such as repowise and qlty.
+- `go/ast` is a library that comes with Go, not a linter. It follows new syntax by itself. Our cognitive count left out recursion, so it was
+  1 lower for 163 functions.
+
 ## Less to install, 2026-12-27
 
 **Question:** what can pejla carry itself, so that developers have less to install? Throwaway code, on the [test repos](README.md#test-repos).
@@ -106,21 +124,3 @@ ast-grep can also check nesting in Scala, without Java. We found that later, and
 - **`else if` in revive:** of 764 functions with nesting 4 or more in the five Go repos, 87 are only that deep because of `else if`. `directive` in caddy gets 8, and would be 3.
 - **Without a rule for nesting,** 99 of the 764 would get no warning for complexity (9) or length (80) either. golangci-lint's `nestif` only looks at `if`, and scores
   complexity and not depth.
-
-## Also tried: parsing Go with tree-sitter
-
-(PoC 1) We compared tree-sitter with gocyclo v0.6.0 and gocognit v1.3.0 on the five Go repos, 31,343 functions.
-
-| | tree-sitter-go v0.25.0 | A maintained fork, v0.25.2 | Go's own parser, `go/ast` |
-|---|---|---|---|
-| Valid files rejected | 16, all in cli | 0 | 0 |
-| Complexity equal | 100% on the other four | 100% | 100% |
-| Time, five repos | - | 3.8 s | 0.3 s |
-| Needs a C compiler | Yes | Yes | No |
-
-- The official grammar lacks `new(expr)` (Go 1.26) and generic methods (Go 1.27). Its last commit is from September 2025
-  ([#195](https://github.com/tree-sitter/tree-sitter-go/issues/195)).
-- The fork rejects some other valid Go, and accepts some code that Go rejects.
-- Tools built on tree-sitter can have the same gaps, such as repowise and qlty.
-- `go/ast` is a library that comes with Go, not a linter. It follows new syntax by itself. Our cognitive count left out recursion, so it was
-  1 lower for 163 functions.
