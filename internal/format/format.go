@@ -1,0 +1,87 @@
+// Package format has the types for docs/format.md. Everything after the linters knows only these.
+package format
+
+// Version goes up with every change to the types here, also a new field or rule name.
+const Version = 1
+
+const (
+	Complexity  = "complexity"
+	Cognitive   = "cognitive"
+	Nesting     = "nesting"
+	Arguments   = "arguments"
+	Length      = "length"
+	Conditional = "conditional"
+	FileLength  = "file-length"
+)
+
+const (
+	Generated = "generated"
+	Excluded  = "excluded"
+)
+
+type Report struct {
+	Format    int        `json:"format"`
+	Linters   []Linter   `json:"linters"`
+	Functions []Function `json:"functions"`
+	Problems  []Problem  `json:"problems"`
+	Skipped   []Skipped  `json:"skipped"`
+}
+
+type Linter struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+}
+
+type Function struct {
+	File       string         `json:"file"`
+	Name       string         `json:"name"`
+	Parameters []string       `json:"parameters"`
+	FirstLine  int            `json:"first_line"`
+	Column     int            `json:"column"`
+	LastLine   int            `json:"last_line"`
+	Values     map[string]int `json:"values"`
+
+	// DocLine is where the doc comment starts, or FirstLine without one. It is not part of the format.
+	DocLine int `json:"-"`
+}
+
+type Problem struct {
+	Rule   string  `json:"rule"`
+	Value  int     `json:"value"`
+	Limit  int     `json:"limit"`
+	Linter string  `json:"linter"`
+	Places []Place `json:"places"`
+}
+
+type Place struct {
+	File string `json:"file"`
+	// Function is left out when the place is not in one.
+	// ponytail: a function without a name should be "", which this can't write. Go lists none.
+	Function  string    `json:"function,omitempty"`
+	FirstLine int       `json:"first_line"`
+	Column    int       `json:"column"`
+	LastLine  int       `json:"last_line"`
+	Line      int       `json:"line,omitempty"`
+	Accepted  *Accepted `json:"accepted,omitempty"`
+}
+
+type Accepted struct {
+	Reason  string `json:"reason"`
+	General bool   `json:"general"`
+}
+
+type Skipped struct {
+	File   string `json:"file"`
+	Reason string `json:"reason"`
+}
+
+// Accepted says if all places are, and if any of them has a comment that doesn't name what it accepts.
+func (p Problem) Accepted() (accepted, general bool) {
+	for _, place := range p.Places {
+		if place.Accepted == nil {
+			return false, false
+		}
+		general = general || place.Accepted.General
+	}
+	return true, general
+}
