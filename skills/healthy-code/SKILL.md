@@ -52,6 +52,7 @@ Take one file at a time, and start with a small one to get the first entries.
 The check is a signal, not the goal. These satisfy it and make the code worse:
 
 - cutting a function in pieces that have no clear name, or only make sense together
+- cutting it so that several functions parse or work out the same thing again, instead of passing the result on
 - grouping unrelated values only to make a list shorter
 - joining lines, or hiding branches in clever expressions
 - turning a check off, changing its limits, or accepting a problem that has a good fix

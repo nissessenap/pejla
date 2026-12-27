@@ -13,7 +13,7 @@ These are test results and notes, **not decisions**. What we are building is in
 | [Counting rules](counting-rules.md) | What counts as complexity, nesting and so on? | Our rules for Go and Scala, CodeScene's limits |
 | [Review](review.md) | Can we tell new, worse and existing problems apart? | Yes, with our own counter for Go. With linters, only as well as they count |
 | [Hotspots and score](hotspots-and-score.md) | Do they point at the right files? How do we score a repo? | No better than file size. A repo score must count per function |
-| [Agent trials](agent-trials.md) | What makes agents write better code? | Limits and a skill. The skill mattered most in Scala |
+| [Agent trials](agent-trials.md) | What makes agents write better code? | Limits and a skill. The skill mattered most in Scala. For small changes in Go, pejla and the skill gave mixed results |
 | [Ideas](ideas.md) | What should we remember for later? | Git, noise in hotspots, libraries. Nothing decided |
 
 ## Words we use
@@ -45,5 +45,5 @@ be deleted when the new Scala rule has been checked against it. There, `make poc
 reading or copying it. The original test plans, with what counted as a pass, are in the
 [git history](https://github.com/NissesSenap/pejla/tree/a944d6e/docs/poc).
 
-The agent that ran a test usually also wrote it. The trials are small: one run for each setup, one model
+The agent that ran a test usually also wrote it. The trials are small: one or two runs for each setup, one model
 (Claude Opus 5.6), which also did the grading.
