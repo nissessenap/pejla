@@ -8,7 +8,7 @@ something to decided.
 
 ## Start here
 
-- **State:** `pejla review` works for Go, without copied code. The
+- **State:** `pejla review` works for Go, without copied code. The [Scalafix rule](../scalafix/README.md) for Scala works by itself, but pejla doesn't run it yet. The
   [skill for agents](../skills/healthy-code/SKILL.md) exists and works with any linter.
 - **Next:** the rest of step 2 in [the way forward](#the-way-forward): copied code, and Scala in the CLI. Read [the format](format.md),
   [linter output](reference/linter-output.md), [linter setup](reference/linter-setup/README.md) and
@@ -75,7 +75,8 @@ What follows from this:
 - For Go, the version of pejla decides the answer. A new revive, or new syntax in Go, needs a new release of pejla.
 - For the other languages, two machines can have different linter versions and get different answers. pejla should show the versions, and
   say which ones it is tested with.
-- We need good instructions for installing Java and Scalafix.
+- pejla will run Scalafix's own command line. It only reads files, so it makes no difference if a project is built with sbt or Gradle.
+- We need good instructions for installing Java and that command line, also for projects that have Scalafix as a plugin in their build, as the plugin doesn't come with it.
 - Near copies are not found. Reviewers missed those most in [our trials](reference/agent-trials.md#scala-three-files-from-gitbucket), so the skill still tells agents to look for them.
 
 ## In one repo: from linters to one list

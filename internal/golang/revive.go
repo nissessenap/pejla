@@ -29,7 +29,7 @@ var reviveRules = map[string]reviveRule{
 	format.Arguments:  {"argument-limit", regexp.MustCompile(`but got (\d+)$`)},
 	format.Length:     {"function-length", regexp.MustCompile(`number of lines .* but got (\d+)$`)},
 	format.FileLength: {"file-length-limit", regexp.MustCompile(`file length is (\d+) lines`)},
-	// GUESS, still open: we take revive's count as it is, where each else if is one level deeper.
+	// We take revive's count as it is, where each else if is one level deeper.
 	format.Nesting: {"max-control-nesting", regexp.MustCompile(`nesting exceeds (\d+)$`)},
 }
 
