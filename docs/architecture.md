@@ -114,24 +114,27 @@ flowchart LR
 
 ## From repos to the server
 
-**Planned, not tested.** Each repo's CI sends its own metrics. The server never reads GitHub. The first version is described in [the server](server.md).
+**Planned, not tested.** Each repo's CI sends its own metrics. The server never reads GitHub.
 
 ```mermaid
 sequenceDiagram
   participant CI as CI on main
   participant API as Server API
   participant DB as Postgres
-  CI->>CI: Run linters, count commits in git log
-  CI->>API: Metrics for this commit, and how often each file changed
+  CI->>API: Which commit did you store last?
+  API-->>CI: abc123
+  CI->>CI: Run linters, read git log since abc123
+  CI->>API: Metrics for this commit, and which files changed
   API->>API: Check token and format
   API->>DB: Store under repo and commit
 ```
 
-- **What is sent:** commit and time; the entries above, for every function; for each file with functions or problems, how many commits
-  touched it in the last year. No code and no author names.
-- **First run:** `pejla report` counts from git's whole history, so hotspots work from day one. GitHub's checkout only gets the last commit unless
-  told otherwise, and then it gives an error. Trends for linter problems start that day.
-- **Sent twice:** the same commit gives the same rows.
+- **What is sent:** repo, commit and time; the entries above, for every function; for each new commit, which files changed and
+  how many lines. No code and no author names.
+- **First run:** the server knows no commit, so CI sends the whole git history. GitHub's checkout only gets the last commit unless
+  told otherwise, so `pejla report` gives an error when history is missing. Hotspots work from day one. Trends for
+  linter problems start that day.
+- **Sent twice:** the same commit gives the same rows. A repo that rewrites main is imported again.
 - **Access:** each repo can only write its own data. Unknown fields are rejected, so code can't slip in. The one free text is the
   reason for accepting a problem, so people shouldn't write anything secret there. A newer format than the
   server knows gets a clear error.
@@ -173,7 +176,6 @@ Step 3 can start while step 2 is in use, as trends need time to build up.
 
 ## Open
 
-- **How does a repo prove who it is to the server?** A token for each repo, or GitHub's own identity. See [tokens](server.md#tokens). Suggestion: tokens first.
 - **Does the score count accepted problems?** Suggestion: yes, so that 10 means no exceptions. The UI can also show it without them.
 - **How does someone accept a copy in Scala, Python and TypeScript?** Our check for copies runs outside their linters. In Go it's `//nolint:dupl`. Suggestion: pejla reads each
   linter's own comment itself for copies, such as `scalafix:off`.
