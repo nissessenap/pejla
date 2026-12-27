@@ -1,0 +1,15 @@
+version: "2"
+# The default linters. Complexity, length and nesting are left to pejla.
+linters:
+  settings:
+    errcheck:
+      exclude-functions: # nothing useful to do when these fail
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+        - (*os.Root).Close
+issues: # show all of them, not the first few
+  max-issues-per-linter: 0
+  max-same-issues: 0
+formatters:
+  enable: [gofmt]
