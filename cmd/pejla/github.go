@@ -20,16 +20,21 @@ var (
 	propertyEscaper = strings.NewReplacer("%", "%25", "\r", "%0D", "\n", "%0A", ":", "%3A", ",", "%2C")
 )
 
-// writeGitHub writes the report to the log and to the job summary, and a warning for each problem.
-func writeGitHub(w io.Writer, report string, shown []format.Problem) error {
+// writeGitHub writes the report to the log and to the job summary, and a warning for each of the problems.
+func writeGitHub(w io.Writer, report string, problems []format.Problem) error {
 	if err := addToSummary(os.Getenv("GITHUB_STEP_SUMMARY"), report); err != nil {
 		return err
 	}
 	// A line in the report starts with a file name, and that can look like a command. So GitHub must not read
 	// commands there. The token is random, as a file name could otherwise have it and turn them on again.
 	token := rand.Text()
-	_, err := fmt.Fprintf(w, "::stop-commands::%s\n%s::%s::\n%s", token, report, token, warnings(shown))
+	_, err := fmt.Fprintf(w, "::stop-commands::%s\n%s::%s::\n%s", token, report, token, warnings(problems))
 	return err
+}
+
+// githubError shows the error on the pull request. As a plain line, a file name with ##[error] in it would be a command.
+func githubError(err error) string {
+	return "::error title=pejla::" + messageEscaper.Replace(escape(err.Error()))
 }
 
 // addToSummary does nothing without a path, as when someone tries --github on their own machine.
@@ -52,16 +57,16 @@ func addToSummary(path, report string) error {
 	return nil
 }
 
-func warnings(shown []format.Problem) string {
-	listed := shown
-	if len(shown) > maxWarnings {
-		listed = shown[:maxWarnings-1] // the last one says how many more there are
+func warnings(problems []format.Problem) string {
+	listed := problems
+	if len(problems) > maxWarnings {
+		listed = problems[:maxWarnings-1] // the last one says how many more there are
 	}
 	var b strings.Builder
 	for _, p := range listed {
 		b.WriteString(warning(p))
 	}
-	if more := len(shown) - len(listed); more > 0 {
+	if more := len(problems) - len(listed); more > 0 {
 		fmt.Fprintf(&b, "::warning title=pejla::%d more problems, see the job summary\n", more)
 	}
 	return b.String()

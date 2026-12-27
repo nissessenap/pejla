@@ -144,9 +144,9 @@ jobs:
       - run: pejla review --base HEAD^1 --github
 ```
 
-- **`--github`** shows each problem as a warning on its line in the pull request, and the whole report in the job summary. GitHub shows only 10 warnings from a step, so with more problems the last one says how many are left.
-- **Problems don't fail the job,** only code that pejla can't check does. Add `--fail` if problems should too.
-- **Choose the commit of pejla yourself:** replace `main` after the `@` with one from [the list](https://github.com/NissesSenap/pejla/commits/main). With `@main`, a change in pejla can fail your build.
+- **`--github`** shows each problem that nobody accepted as a warning on its line in the pull request, and the whole report in the job summary. GitHub shows only 10 warnings from a step, so with more problems the last one says how many are left.
+- **Problems don't fail the job,** only code that pejla can't check does, and that error is shown on the pull request too. Add `--fail` if problems should too.
+- **Choose the commit of pejla yourself:** replace `main` after the `@` with the newest one in [the list](https://github.com/NissesSenap/pejla/commits/main). With `@main`, a change in pejla can fail your build.
 - **`git: exit status 128: fatal: Needed a single revision`** often means that the checkout has too little history, so check `fetch-depth`.
 
 ## With a coding agent

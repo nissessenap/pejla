@@ -47,7 +47,7 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 	// ponytail: no default base, as a wrong guess would hide problems.
 	flags.StringVar(&o.base, "base", "", "branch, tag or commit to compare with, such as origin/main (required)")
 	flags.BoolVar(&o.json, "json", false, "write the format in docs/format.md. Accepted problems are always in it")
-	flags.BoolVar(&o.github, "github", false, "for GitHub Actions: also write a warning for each problem, and add the report to the job summary")
+	flags.BoolVar(&o.github, "github", false, "for GitHub Actions: also write a warning for each problem that nobody accepted, and add the report to the job summary")
 	flags.BoolVar(&o.accepted, "accepted", false, "also show accepted problems, such as those with //nolint, and count them for --fail")
 	// Problems are a warning by default, so that turning pejla on breaks no CI. Errors always fail.
 	flags.BoolVar(&o.fail, "fail", false, "exit with 1 when there are problems")
@@ -83,13 +83,20 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		problems, err = reviewTo(ctx, stdout, o)
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, "pejla:", escape(err.Error()))
+		fmt.Fprintln(stderr, errorLine(err, o.github))
 		return exitError
 	}
 	if o.fail && problems > 0 {
 		return exitProblems
 	}
 	return exitOK
+}
+
+func errorLine(err error, github bool) string {
+	if github {
+		return githubError(err)
+	}
+	return "pejla: " + escape(err.Error())
 }
 
 // reviewTo writes the review, and gives the number of problems that count.
@@ -103,7 +110,7 @@ func reviewTo(ctx context.Context, w io.Writer, o options) (int, error) {
 		return len(shown), writeJSON(w, report)
 	}
 	if o.github {
-		return len(shown), writeGitHub(w, text(report, shown), shown)
+		return len(shown), writeGitHub(w, text(report, shown), show(report, false))
 	}
 	_, err = io.WriteString(w, text(report, shown))
 	return len(shown), err

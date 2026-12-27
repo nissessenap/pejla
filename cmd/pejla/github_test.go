@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -14,7 +15,6 @@ const summaryEnv = "GITHUB_STEP_SUMMARY"
 
 func TestGitHub(t *testing.T) {
 	const warning = "::warning file=a.go,line=3,title=pejla::arguments 5, should be below 5: touched\n"
-	const accepted = "::warning file=a.go,line=10,title=pejla::arguments 5, should be below 5: fine\n"
 	inRepo(t)
 	for _, c := range []struct {
 		name, code, args string
@@ -24,7 +24,7 @@ func TestGitHub(t *testing.T) {
 		{"no problems", before, "", exitOK, ""},
 		{"warn", changed, "", exitOK, warning},
 		{"fail", changed, "--fail", exitProblems, warning},
-		{"accepted", changed, "--accepted", exitOK, warning + accepted},
+		{"accepted only in the report", changed, "--accepted", exitOK, warning},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			summary := filepath.Join(t.TempDir(), "summary")
@@ -70,6 +70,9 @@ func TestGitHubErrors(t *testing.T) {
 			if !strings.Contains(stderr, c.want) {
 				t.Errorf("error %q, want %q", stderr, c.want)
 			}
+			if !strings.HasPrefix(stderr, "::error title=pejla::") || strings.Count(stderr, "\n") != 1 {
+				t.Errorf("not one error command: %q", stderr)
+			}
 			if _, err := os.Stat(summary); err == nil {
 				t.Error("an error, but also a job summary")
 			}
@@ -95,6 +98,13 @@ func TestGitHubFileNames(t *testing.T) {
 		"::warning file=b%2Cline=1%0D%0A%3A%3Aerror%3A%3A100%25.go,line=7" + rest + "other\n"
 	if warnings != want {
 		t.Errorf("got\n%s\nwant\n%s", warnings, want)
+	}
+}
+
+func TestGitHubError(t *testing.T) {
+	got := githubError(errors.New("##[error]100%\n::error::x.go:2"))
+	if want := `::error title=pejla::##[error]100%25\n::error::x.go:2`; got != want {
+		t.Errorf("got %s, want %s", got, want)
 	}
 }
 
