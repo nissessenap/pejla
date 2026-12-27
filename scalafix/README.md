@@ -41,7 +41,7 @@ problems, and they would look accepted. pejla still has to read the reason, and 
 scalafix --rules file:src/main/scala/Pejla.scala --syntactic --scala-version 2.13 <folder>
 ```
 
-`sample/test.sh` does that on a small Gradle project, and compares with `sample/expected.txt`. It needs [`cs`](https://get-coursier.io/docs/cli-installation).
+`sample/test.sh` does that on a small Gradle project, and compares with `sample/expected.txt`. It needs [`cs`](https://get-coursier.io/docs/cli-installation) and GNU diff.
 
 It doesn't matter if the project is built with sbt, Gradle or something else, as nothing is compiled. In a Gradle project with the
 [Scalafix plugin](https://github.com/cosmicsilence/gradle-scalafix) this also works, and runs the build:
