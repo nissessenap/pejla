@@ -1,0 +1,35 @@
+/** Small functions with known problems. test.sh checks that the rule finds them. */
+object Sample {
+  def healthy(a: Int, b: Int): Int = if (a > b) a else b
+
+  def manyArguments(a: Int, b: Int, c: Int, d: Int, e: Int): Int = a + b + c + d + e
+
+  def deep(a: Int): Int =
+    if (a > 1) {
+      if (a > 2) {
+        if (a > 3) {
+          if (a > 4) 4 else 3
+        } else 2
+      } else 1
+    } else 0
+
+  def complex(a: Int): String = a match {
+    case 1 => "one"
+    case 2 => "two"
+    case 3 => "three"
+    case 4 => "four"
+    case 5 => "five"
+    case 6 => "six"
+    case 7 => "seven"
+    case 8 => "eight"
+    case _ => "many"
+  }
+
+  def longCondition(a: Int, b: Int): Boolean = a > 1 && b > 1 && a != b
+
+  // scalafix:off Pejla.arguments; the callers need all of them
+  def accepted(a: Int, b: Int, c: Int, d: Int, e: Int): Boolean = a > b && c > d && d > e
+  // scalafix:on Pejla.arguments
+
+  def acceptedOnTheLine(a: Int, b: Int, c: Int, d: Int, e: Int): Int = a + b + c + d + e // scalafix:ok Pejla.arguments; so do these
+}

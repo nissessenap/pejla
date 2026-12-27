@@ -26,6 +26,8 @@ In [Scalafix's own way](https://scalacenter.github.io/scalafix/docs/users/suppre
 - `// scalafix:off Pejla.complexity` above it and `// scalafix:on Pejla.complexity` below. Without `on`, it covers the rest of the file.
 - `@SuppressWarnings(Array("scalafix:Pejla.complexity"))` on the function.
 
+A reason goes after a semicolon: `// scalafix:off Pejla.complexity; the parser needs it`. Without the semicolon, Scalafix reads the reason as names of rules, and the comment does nothing.
+
 Scalafix then says nothing about the problem. To see it anyway, set the environment variable `PEJLA_LIST` to the absolute path of a file. The rule adds every problem to it, one on each line,
 as Scalafix prints them but without `error:`. What is only in the list is accepted. Use a new file for each run, and not with `--diff` or `--diff-base`: those also hide
 problems, and they would look accepted. pejla still has to read the reason, and if the comment names what it accepts, from the code.
@@ -38,6 +40,8 @@ problems, and they would look accepted. pejla still has to read the reason, and 
 ```
 scalafix --rules file:src/main/scala/Pejla.scala --syntactic --scala-version 2.13 <folder>
 ```
+
+`sample/test.sh` does that on a small Gradle project, and compares with `sample/expected.txt`. It needs [`cs`](https://get-coursier.io/docs/cli-installation).
 
 It doesn't matter if the project is built with sbt, Gradle or something else, as nothing is compiled. In a Gradle project with the
 [Scalafix plugin](https://github.com/cosmicsilence/gradle-scalafix) this also works, and runs the build:
