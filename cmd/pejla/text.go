@@ -20,16 +20,20 @@ func show(r *format.Report, accepted bool) []format.Problem {
 	return shown
 }
 
-// text writes the problems, together for each function, and then what was left out.
+// text writes the problems, together for each function or group of copies, and then what was left out.
 func text(r *format.Report, shown []format.Problem, all bool) string {
 	var b strings.Builder
 	last := ""
 	for _, p := range shown {
-		if w := where(p.Places[0]); w != last {
+		w, d := where(p.Places[0]), details(p.Places[0])
+		if p.Rule == format.Copy {
+			w, d = places(p.Places), ""
+		}
+		if w != last {
 			fmt.Fprintln(&b, w)
 			last = w
 		}
-		fmt.Fprintf(&b, "  %s%s\n", measured(p), details(p.Places[0]))
+		fmt.Fprintf(&b, "  %s%s\n", measured(p), d)
 	}
 	if len(shown) > 0 {
 		b.WriteString("\n")
@@ -53,6 +57,19 @@ func where(p format.Place) string {
 		s += " " + escape(p.Function)
 	}
 	return s
+}
+
+// places gives a line for each place of a copy, as some of them can be accepted and others not.
+func places(all []format.Place) string {
+	var lines []string
+	for _, p := range all {
+		lines = append(lines, linesOf(p)+details(p))
+	}
+	return strings.Join(lines, "\n")
+}
+
+func linesOf(p format.Place) string {
+	return fmt.Sprintf("%s:%d-%d", escape(p.File), p.FirstLine, p.LastLine)
 }
 
 func details(p format.Place) string {
@@ -86,11 +103,9 @@ func leftOut(r *format.Report, shown int) string {
 	if len(linters) > 0 {
 		fmt.Fprintf(&b, "Measured with %s.\n", strings.Join(linters, " and "))
 	}
-	b.WriteString("Not checked yet: copied code")
 	if slices.ContainsFunc(r.Linters, func(l format.Linter) bool { return l.Name == "scalafix" }) {
-		b.WriteString(", and the length of Scala files")
+		b.WriteString("Not checked yet: copied code in Scala, and the length of Scala files.\n")
 	}
-	b.WriteString(".\n")
 	return b.String()
 }
 

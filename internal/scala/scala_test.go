@@ -64,6 +64,7 @@ func TestScalafixErrors(t *testing.T) {
 		"fails":                       {`echo "out of memory" >&2; exit 1`, "out of memory"},
 		"broken":                      {`echo "$code/0.scala:3:4: error: what?"; exit 2`, "a.scala: can't be read as Scala 3: 3:4: what?, and as Scala 2.13: 3:4: what?"},
 		"fails after a problem":       {many + "\n" + report + "\nexit 65", "exit status 65"},
+		"can't use the rule":          {"exit 4", "docs/guide.md"},
 		"would download":              {`echo "mode $COURSIER_MODE"; exit 1`, "mode offline"},
 		"says nothing":                {"", "said nothing about a.scala"},
 		"problem in another format":   {many + "\necho \"0.scala: too many arguments\"; exit 64", "exit code 64"},

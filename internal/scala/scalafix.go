@@ -19,11 +19,13 @@ import (
 
 // Exit codes of Scalafix. They are added together when there are several reasons.
 const (
-	exitParseError = 2
-	exitProblems   = 64
+	exitParseError  = 2
+	exitCommandLine = 4 // also for a rule that it can't compile
+	exitProblems    = 64
 )
 
-// offline keeps Scalafix from downloading what it lacks, as pejla makes no network calls.
+// offline keeps Scalafix from downloading what the rule needs, as pejla makes no network calls. A launcher from
+// coursier can still download Scalafix itself, if it never ran before. It has no setting for that.
 const offline = "COURSIER_MODE=offline"
 
 // result is what came out for one file: the line that the rule wrote about it, and what Scalafix printed.
@@ -75,7 +77,7 @@ func find(ctx context.Context) (*scalafix, error) {
 	out, err := cmd.Output()
 	version := strings.TrimSpace(string(out))
 	if err != nil || !isVersion.MatchString(version) {
-		return nil, fmt.Errorf("scalafix --version gave %q (%v). If it has something left to download, see docs/guide.md. It said: %s", version, err, strings.TrimSpace(stderr.String()))
+		return nil, fmt.Errorf("scalafix --version gave %q (%v): %s", version, err, strings.TrimSpace(stderr.String()))
 	}
 	return &scalafix{path: path, version: version}, nil
 }
@@ -101,12 +103,8 @@ func (s *scalafix) run(ctx context.Context, dialect string, all []files.File) (m
 	cmd.Env = append(os.Environ(), offline, "PEJLA_LIST="+filepath.Join(dir, "list"))
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	err = cmd.Run()
-	if ctx.Err() != nil {
-		return nil, ctx.Err()
-	}
-	if !hasRun(err) {
-		return nil, fmt.Errorf("scalafix: %w. If it has something left to download, see docs/guide.md. It said: %s", err, strings.TrimSpace(stdout.String()+stderr.String()))
+	if err := failure(ctx, cmd.Run(), stdout.String()+stderr.String()); err != nil {
+		return nil, err
 	}
 	list, err := os.ReadFile(filepath.Join(dir, "list"))
 	if err != nil && !errors.Is(err, os.ErrNotExist) { // it's missing if no file could be parsed
@@ -124,13 +122,23 @@ func realPath(dir string) (string, error) {
 	return filepath.Abs(dir)
 }
 
-// hasRun says if Scalafix looked at the files, whatever it found. Any other exit code is an error in Scalafix itself.
-func hasRun(err error) bool {
-	var exit *exec.ExitError
-	if errors.As(err, &exit) {
-		return exit.ExitCode() > 0 && exit.ExitCode()&^(exitParseError|exitProblems) == 0
+// failure is nil if Scalafix looked at the files, whatever it found.
+func failure(ctx context.Context, err error, printed string) error {
+	if err == nil || ctx.Err() != nil {
+		return ctx.Err()
 	}
-	return err == nil
+	code := -1
+	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
+		code = exit.ExitCode()
+	}
+	if code > 0 && code&^(exitParseError|exitProblems) == 0 {
+		return nil
+	}
+	hint := ""
+	if code == exitCommandLine {
+		hint = "it can't use our rule. If it has something left to download, see docs/guide.md: "
+	}
+	return fmt.Errorf("scalafix: %w: %s%s", err, hint, strings.TrimSpace(printed))
 }
 
 func prepare(dir string, all []files.File) error {

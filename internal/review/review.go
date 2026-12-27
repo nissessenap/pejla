@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"os"
 	"slices"
 	"strings"
 
@@ -25,14 +24,23 @@ func All(ctx context.Context, dir string) (*format.Report, error) {
 		return nil, errors.New("found no Go or Scala files, and pejla checks nothing else yet")
 	}
 	report, err := measure(ctx, root, names)
-	if err == nil && len(report.Skipped) == len(names) {
+	if err != nil {
+		return nil, err
+	}
+	if len(report.Skipped) == len(names) {
 		return nil, errors.New("all files are generated or excluded, so nothing was checked")
 	}
-	return report, err
+	found, err := findCopies(root, onlyGo(names))
+	if err != nil {
+		return nil, err
+	}
+	report.Problems = append(report.Problems, found.problems...)
+	return report, nil
 }
 
 // Run compares the repo that dir is in with the commit where HEAD left base. The report has the functions
-// that the change touched and their problems, and problems outside functions in the files it touched.
+// that the change touched and their problems, problems outside functions in the files it touched, and copied code if it
+// touched one of the places.
 func Run(ctx context.Context, dir, base string) (*format.Report, error) {
 	root, changes, err := git.Changes(ctx, dir, base, suffixes()...)
 	if err != nil {
@@ -58,23 +66,31 @@ func Run(ctx context.Context, dir, base string) (*format.Report, error) {
 		return nil, err
 	}
 	was.touchNoLongerAccepted(open, signatures(report), touched)
+	keep(report, touched)
+	if !goChecked(changes, report.Skipped) { // nothing that can be a copy was touched
+		return report, nil
+	}
+	problems, err := touchedCopies(ctx, dir, root, changes)
+	if err != nil {
+		return nil, err
+	}
+	report.Problems = append(report.Problems, problems...)
+	return report, nil
+}
+
+// keep leaves out the functions that were not touched, and their problems.
+func keep(report *format.Report, touched map[place]bool) {
 	report.Functions = slices.DeleteFunc(report.Functions, func(f format.Function) bool { return !touched[placeOf(f)] })
 	report.Problems = slices.DeleteFunc(report.Problems, func(p format.Problem) bool {
 		return !slices.ContainsFunc(p.Places, func(p format.Place) bool {
 			return p.Function == "" || touched[placeAt(p)]
 		})
 	})
-	return report, nil
 }
 
 // measure reads the files from disk. Any file that can't be read, parsed or measured is an error.
-func measure(ctx context.Context, rootDir string, names []string) (*format.Report, error) {
-	root, err := os.OpenRoot(rootDir)
-	if err != nil {
-		return nil, err
-	}
-	defer root.Close()
-	read, skipped, err := files.Read(root, names, func(name string) bool { return languageOf(name).excluded(name) })
+func measure(ctx context.Context, root string, names []string) (*format.Report, error) {
+	read, skipped, err := readFiles(root, names)
 	if err != nil {
 		return nil, err
 	}

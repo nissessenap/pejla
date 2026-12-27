@@ -126,6 +126,15 @@ func TestGitHubError(t *testing.T) {
 	}
 }
 
+func TestWarningCopy(t *testing.T) {
+	got := warning(format.Problem{Rule: format.Copy, Value: 19, Limit: 10, Places: []format.Place{
+		{File: "a.go", Accepted: &format.Accepted{}}, {File: "b.go", FirstLine: 2}, {File: "c.go"},
+	}})
+	if want := "::warning file=b.go,line=2,title=pejla::copy 19, should be below 10: the same as a.go:0-0 and 1 more\n"; got != want {
+		t.Errorf("got  %swant %s", got, want)
+	}
+}
+
 func TestWarning(t *testing.T) {
 	accepted := &format.Accepted{}
 	for _, c := range []struct {

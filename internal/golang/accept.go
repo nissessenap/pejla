@@ -16,6 +16,7 @@ var sameAs = map[string][]string{
 	format.Cognitive:  {"gocognit"},
 	format.Nesting:    {"nestif"},
 	format.Length:     {"funlen"},
+	format.Copy:       {"dupl"},
 }
 
 // nolint is one //nolint comment, and the lines it covers.
@@ -159,19 +160,32 @@ func (s *source) acceptedByNolint(h hit) *format.Accepted {
 		if n.from > h.line || n.to < h.endLine {
 			continue
 		}
-		named := slices.ContainsFunc(n.names, func(name string) bool { return slices.Contains(sameAs[h.rule], name) })
-		if named {
-			return &format.Accepted{Reason: n.reason}
+		a := n.accepts(h.rule)
+		if a != nil && !a.General {
+			return a
 		}
-		if general == nil && n.general() {
-			general = &format.Accepted{Reason: n.reason, General: true}
+		if general == nil {
+			general = a
 		}
 	}
 	return general
 }
 
-// general says if the comment is for all linters, or for revive, which has rules for nearly everything here.
-func (n nolint) general() bool { return n.names == nil || slices.Contains(n.names, "revive") }
+// accepts says why the comment accepts problems of the rule, or gives nil if it's about something else.
+func (n nolint) accepts(rule string) *format.Accepted {
+	if slices.ContainsFunc(n.names, func(name string) bool { return slices.Contains(sameAs[rule], name) }) {
+		return &format.Accepted{Reason: n.reason}
+	}
+	if n.names == nil || n.revive(rule) {
+		return &format.Accepted{Reason: n.reason, General: true}
+	}
+	return nil
+}
+
+// revive says if the comment is for revive, which has rules for nearly everything here but copies.
+func (n nolint) revive(rule string) bool {
+	return rule != format.Copy && slices.Contains(n.names, "revive")
+}
 
 // hides says if revive's own comments hide the hit.
 func (s *source) hides(h hit) bool { return s.live != nil && !s.live[h] }

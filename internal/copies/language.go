@@ -1,17 +1,28 @@
 package copies
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // Language has the rules that differ between languages. Each gets the code from some point on, and gives how
 // many bytes long the comment or string that starts there is. It is 0 if none does, and unclosed if it never ends.
 type Language struct {
 	Comment, String func(code string) int
+	// Declares says if a word starts a new declaration, such as a function. It is the only grammar here, and can be left
+	// out. Without it, a copied function can have the first word of the next one in it.
+	Declares func(word string, column int) bool
 }
 
 const unclosed = -1
 
 // Go is the language that revive measures.
-var Go = Language{Comment: goComment, String: goString}
+var Go = Language{Comment: goComment, String: goString, Declares: goDeclares}
+
+// goDeclares is for declarations at the top level, which gofmt puts in the first column.
+func goDeclares(word string, column int) bool {
+	return column == 1 && slices.Contains([]string{"func", "type", "var", "const", "import"}, word)
+}
 
 func goComment(code string) int {
 	switch {

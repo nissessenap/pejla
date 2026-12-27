@@ -8,9 +8,9 @@ something to decided.
 
 ## Start here
 
-- **State:** `pejla review` works for Go and Scala, without copied code. The
+- **State:** `pejla review` works for Go, and for Scala without copied code. The
   [skill for agents](../skills/healthy-code/SKILL.md) exists and works with any linter.
-- **Next:** the rest of step 2 in [the way forward](#the-way-forward): copied code. Read [the format](format.md),
+- **Next:** the rest of step 2 in [the way forward](#the-way-forward): copied code in Scala. Read [the format](format.md),
   [linter output](reference/linter-output.md), [linter setup](reference/linter-setup/README.md) and
   [wrapping linters](reference/wrapping-linters.md) first.
 - **What we know from tests:** the [reference pages](reference/README.md). They are results, not decisions.
@@ -82,7 +82,7 @@ What follows from this:
 
 ## In one repo: from linters to one list
 
-**Planned,** and built for Go and Scala except copied code and `report`. The CLI runs the linters for the languages it finds, and turns their output into one format.
+**Planned,** and built for Go and Scala, except `report` and copied code in Scala. The CLI runs the linters for the languages it finds, and turns their output into one format.
 
 ```mermaid
 flowchart LR

@@ -99,7 +99,7 @@ func TestScalaChange(t *testing.T) {
 	change(t, sampleFile, "= a + b + c + d + e", "= a + b + c + d - e")
 	change(t, sampleFile, "if (a > b) a else b", "if (a < b) b else a")
 	out := reviewed(t, exitProblems, sampleFile+":5 Sample.manyArguments\n  arguments 5, should be below 5\n\nProblems: 1. Functions touched: 2.\n")
-	if !strings.Contains(out, "Not checked yet: copied code, and the length of Scala files.") {
+	if !strings.Contains(out, "Not checked yet: copied code in Scala, and the length of Scala files.") {
 		t.Errorf("doesn't say what is left out:\n%s", out)
 	}
 
