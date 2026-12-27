@@ -54,9 +54,7 @@ func Run(ctx context.Context, dir, base string) (*format.Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := touchNoLongerAccepted(open, old, signatures(report), touched); err != nil {
-		return nil, err
-	}
+	touchNoLongerAccepted(open, old, signatures(report), touched)
 	report.Functions = slices.DeleteFunc(report.Functions, func(f format.Function) bool { return !touched[placeOf(f)] })
 	report.Problems = slices.DeleteFunc(report.Problems, func(p format.Problem) bool {
 		return !slices.ContainsFunc(p.Places, func(p format.Place) bool {
@@ -82,11 +80,11 @@ func measure(rootDir string, names []string) (*format.Report, error) {
 		return nil, err
 	}
 	if len(broken) > 0 {
-		var all []error
+		var all []string
 		for _, name := range slices.Sorted(maps.Keys(broken)) {
-			all = append(all, broken[name])
+			all = append(all, broken[name].Error())
 		}
-		return nil, errors.Join(all...)
+		return nil, errors.New(strings.Join(all, "; "))
 	}
 	report.Skipped = append(report.Skipped, skipped...)
 	slices.SortFunc(report.Skipped, func(a, b format.Skipped) int { return strings.Compare(a.File, b.File) })
@@ -117,11 +115,8 @@ func signatures(report *format.Report) map[place]string {
 
 // touchNoLongerAccepted adds functions with a problem that was accepted before the change and isn't now, though no
 // line in them changed. The comment that did it can be anywhere: above package, or a //revive:disable further up.
-func touchNoLongerAccepted(open map[string][]format.Problem, old []files.File, now map[place]string, touched map[place]bool) error {
-	accepted, unknown, err := acceptedIn(old)
-	if err != nil {
-		return err
-	}
+func touchNoLongerAccepted(open map[string][]format.Problem, old []files.File, now map[place]string, touched map[place]bool) {
+	accepted, unknown := acceptedIn(old)
 	for file, problems := range open {
 		for _, p := range problems {
 			at := placeAt(p.Places[0])
@@ -130,7 +125,6 @@ func touchNoLongerAccepted(open map[string][]format.Problem, old []files.File, n
 			}
 		}
 	}
-	return nil
 }
 
 // untouchedProblems gives, for each file, the problems that aren't accepted in functions that didn't change.
@@ -148,7 +142,7 @@ func untouchedProblems(report *format.Report, touched map[place]bool) map[string
 	return open
 }
 
-// oldVersions gives the files as they were, if something in them could be accepted.
+// oldVersions gives the files as they were, if something in them could have hidden a problem.
 func oldVersions(ctx context.Context, root string, changes map[string]git.Change, names []string) ([]files.File, error) {
 	if len(names) == 0 {
 		return nil, nil
@@ -163,7 +157,7 @@ func oldVersions(ctx context.Context, root string, changes map[string]git.Change
 	}
 	var old []files.File
 	for i, name := range names {
-		if golang.CanAccept(codes[i]) {
+		if golang.CanHide(codes[i]) {
 			old = append(old, files.File{Name: name, Code: codes[i]})
 		}
 	}
@@ -171,20 +165,22 @@ func oldVersions(ctx context.Context, root string, changes map[string]git.Change
 }
 
 // acceptedIn measures all the old versions at once, as a linter can take seconds to start. For files in unknown it
-// can't tell, as they were broken or generated.
-func acceptedIn(old []files.File) (accepted map[problem]bool, unknown map[string]bool, err error) {
+// can't tell, as they were broken or generated. That is no error, as it only makes the review show too much.
+func acceptedIn(old []files.File) (accepted map[problem]bool, unknown map[string]bool) {
+	accepted, unknown = map[problem]bool{}, map[string]bool{}
 	report, broken, err := golang.Measure(old)
 	if err != nil {
-		return nil, nil, err
+		for _, f := range old {
+			unknown[f.Name] = true
+		}
+		return accepted, unknown
 	}
-	unknown = map[string]bool{}
 	for file := range broken {
 		unknown[file] = true
 	}
 	for _, s := range report.Skipped {
 		unknown[s.File] = true
 	}
-	accepted = map[problem]bool{}
 	functions := signatures(report)
 	for _, p := range report.Problems {
 		if is, _ := p.Accepted(); is {
@@ -192,5 +188,5 @@ func acceptedIn(old []files.File) (accepted map[problem]bool, unknown map[string
 			accepted[problem{at.File, functions[placeAt(at)], p.Rule}] = true
 		}
 	}
-	return accepted, unknown, nil
+	return accepted, unknown
 }

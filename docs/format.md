@@ -119,7 +119,7 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 
 For `pejla review --base`, `functions` has only those that the change touched. A changed doc comment counts. So does a change that makes a problem no longer accepted, such as removing a
 `//nolint` above `package`. To see that, pejla also measures the old version of files where it can happen.
-If that one doesn't parse, all problems in the file are shown that aren't accepted.
+If that one was generated or doesn't parse, all problems in the file are shown that aren't accepted.
 
 If git doesn't have the old version of a changed file, as in a partial clone, the review is an error, as pejla never lets git download anything.
 
@@ -150,7 +150,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 
 **Known gaps:**
 
-- **Files that `--base` misses in Go:** those marked `assume-unchanged` or `skip-worktree` in git. Removing a `Code generated` header doesn't touch the functions in the file.
+- **Files that `--base` misses in Go:** those marked `assume-unchanged` or `skip-worktree` in git.
 - **Files that `--all` gets wrong in Go:** a folder with files marked like that, and then replaced by a link to another folder, is listed twice. Code in a folder that git still has as a submodule is left out.
 - **Go functions kept in a variable** (`var run = func() {...}`) only get `nesting` and `conditional`, as revive doesn't measure the rest. Functions inside another
   value, such as `&cobra.Command{Run: func() {...}}`, are not listed. Their `nesting` and `conditional` problems are, without `function` and with the lines of the inner one, so

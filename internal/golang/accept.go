@@ -198,7 +198,10 @@ func (d directive) saysMore(than directive) bool {
 	return d.names != nil && than.names == nil
 }
 
-// CanAccept is a fast check for comments that can accept a problem.
-func CanAccept(code []byte) bool {
-	return bytes.Contains(code, []byte("nolint")) || bytes.Contains(code, []byte("revive:disable"))
+// CanHide is a fast check for what can keep a problem from being shown: a comment that accepts it, or the header of
+// generated code.
+func CanHide(code []byte) bool {
+	return slices.ContainsFunc([]string{"nolint", "revive:disable", "Code generated"}, func(word string) bool {
+		return bytes.Contains(code, []byte(word))
+	})
 }

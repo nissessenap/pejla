@@ -5,6 +5,7 @@ package golang
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -43,10 +44,15 @@ func Measure(all []files.File) (report *format.Report, broken map[string]error, 
 	if report.Linters, err = linters(); err != nil {
 		return nil, nil, err
 	}
-	if err := measure(sources); err != nil {
+	misfits, err := measure(sources)
+	if err != nil {
 		return nil, nil, err
 	}
+	maps.Copy(broken, misfits)
 	for _, s := range sources {
+		if broken[s.file] != nil {
+			continue
+		}
 		functions, err := s.functions()
 		if err != nil {
 			broken[s.file] = err
