@@ -23,7 +23,7 @@ const (
 const usage = `pejla review --base <ref> lists the problems in the Go functions that a change touched.
 
 It compares the files on disk, also those not yet added to git, with the commit where HEAD left <ref>.
-It needs revive. Copied code and long conditions are not checked yet.
+Copied code is not checked yet.
 
 Exit code: 0, or 1 for problems with --fail, or 2 when something could not be checked.
 

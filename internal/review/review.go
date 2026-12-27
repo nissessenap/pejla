@@ -27,7 +27,7 @@ func Run(ctx context.Context, dir, base string) (*format.Report, error) {
 	defer root.Close()
 
 	files := slices.DeleteFunc(slices.Sorted(maps.Keys(changes)), func(f string) bool { return !strings.HasSuffix(f, ".go") })
-	report, err := golang.Measure(ctx, root, files)
+	report, err := golang.Measure(root, files)
 	if err != nil {
 		return nil, err
 	}

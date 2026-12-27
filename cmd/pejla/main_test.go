@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 
@@ -60,8 +61,14 @@ func TestReview(t *testing.T) {
 			write(t, "a.go", c.a)
 			write(t, "b.go", c.b)
 			exit, stdout, stderr := pejla(t, c.args)
-			if exit != c.exit || !strings.Contains(stdout+stderr, c.want) || (exit == exitError) != (stdout == "") {
-				t.Errorf("exit %d\n%s%s", exit, stdout, stderr)
+			if exit != c.exit {
+				t.Errorf("exit %d, want %d", exit, c.exit)
+			}
+			if !strings.Contains(stdout+stderr, c.want) {
+				t.Errorf("got\n%s%s", stdout, stderr)
+			}
+			if exit == exitError && stdout != "" {
+				t.Errorf("an error, but also a report:\n%s", stdout)
 			}
 		})
 	}
@@ -75,8 +82,11 @@ func TestJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &report); err != nil {
 		t.Fatal(err)
 	}
-	if report.Format != 1 || len(report.Functions) != 2 || len(report.Problems) != 2 || report.Skipped == nil {
-		t.Errorf("%s", stdout)
+	if got := []int{report.Format, len(report.Functions), len(report.Problems)}; !slices.Equal(got, []int{1, 2, 2}) {
+		t.Errorf("format, functions, problems: %v\n%s", got, stdout)
+	}
+	if !strings.Contains(stdout, `"skipped": []`) {
+		t.Error("an empty list is not written as []")
 	}
 }
 

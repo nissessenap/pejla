@@ -1,8 +1,8 @@
-// Package golang measures Go files with revive. Go's own parser finds the functions and the comments.
+// Package golang measures Go files with revive, which is built in. Go's own parser finds the functions, the
+// comments and the long conditions.
 package golang
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -26,12 +26,13 @@ var limits = []struct {
 	{format.Nesting, 4},
 	{format.Arguments, 5},
 	{format.Length, 80},
+	{format.Conditional, 2},
 	{format.FileLength, 1000},
 }
 
 // Measure reads the files, given as paths from root with /, and gives all their functions and problems.
 // Any file that can't be read, parsed or measured is an error.
-func Measure(ctx context.Context, root *os.Root, files []string) (*format.Report, error) {
+func Measure(root *os.Root, files []string) (*format.Report, error) {
 	report := &format.Report{
 		Format:  format.Version,
 		Linters: []format.Linter{}, Functions: []format.Function{}, Problems: []format.Problem{}, Skipped: []format.Skipped{},
@@ -45,12 +46,11 @@ func Measure(ctx context.Context, root *os.Root, files []string) (*format.Report
 		return report, nil
 	}
 
-	r, err := findRevive(ctx)
+	report.Linters, err = linters()
 	if err != nil {
 		return nil, err
 	}
-	report.Linters = append(report.Linters, format.Linter{Name: "revive", Version: r.version})
-	if err := r.measure(ctx, sources); err != nil {
+	if err := measure(sources); err != nil {
 		return nil, err
 	}
 	for _, s := range sources {
@@ -111,11 +111,11 @@ func read(root *os.Root, file string) (*source, string, error) {
 // excluded is for what the go command ignores too, and vendor.
 func excluded(file string) bool {
 	return slices.ContainsFunc(strings.Split(path.Clean(file), "/"), func(part string) bool {
-		return part == "vendor" || part == "testdata" || strings.HasPrefix(part, ".") || strings.HasPrefix(part, "_")
+		return slices.Contains([]string{"vendor", "testdata"}, part) || strings.ContainsAny(part[:min(1, len(part))], "._")
 	})
 }
 
-var errNoValue = errors.New("revive gave no value, is this version supported?")
+var errNoValue = errors.New("revive gave no value")
 
 // functions gives every function with its values. revive says nothing about a 0, so that is filled in here.
 func (s *source) functions() ([]format.Function, error) {
@@ -124,7 +124,7 @@ func (s *source) functions() ([]format.Function, error) {
 		if sp.name == "" {
 			continue
 		}
-		values := map[string]int{format.Nesting: sp.value(format.Nesting)}
+		values := map[string]int{format.Nesting: sp.value(format.Nesting), format.Conditional: sp.value(format.Conditional)}
 		if sp.declared {
 			for _, rule := range []string{format.Complexity, format.Cognitive, format.Arguments, format.Length} {
 				values[rule] = sp.value(rule)
@@ -156,13 +156,20 @@ func (s *source) problems() []format.Problem {
 				FirstLine: sp.firstLine, Column: sp.column, LastLine: sp.lastLine,
 				Accepted: s.accepted(sp.at(l.rule, l.limit)),
 			}
-			if l.rule == format.Nesting {
+			if l.rule == format.Nesting || l.rule == format.Conditional {
 				place.Line = sp.at(l.rule, value)[0].line
 			}
 			problems = append(problems, format.Problem{
-				Rule: l.rule, Value: value, Limit: l.limit, Linter: "revive", Places: []format.Place{place},
+				Rule: l.rule, Value: value, Limit: l.limit, Linter: linter(l.rule), Places: []format.Place{place},
 			})
 		}
 	}
 	return problems
+}
+
+func linter(rule string) string {
+	if rule == format.Conditional {
+		return "pejla"
+	}
+	return "revive"
 }

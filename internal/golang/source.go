@@ -53,10 +53,17 @@ func (sp *span) value(rule string) int {
 	return value
 }
 
-// at gives what a comment must accept for the rule to be accepted. For nesting that is each block at the limit.
+// at gives what comments must accept for the rule to be accepted: everything from the limit. For nesting that is
+// each block at the limit, as what is inside is a part of it.
 func (sp *span) at(rule string, limit int) []hit {
 	return slices.DeleteFunc(slices.Clone(sp.hits), func(h hit) bool {
-		return h.rule != rule || rule == format.Nesting && h.value != limit
+		if h.rule != rule {
+			return true
+		}
+		if rule == format.Nesting {
+			return h.value != limit
+		}
+		return h.value < limit
 	})
 }
 
@@ -81,6 +88,7 @@ func parse(file string, code []byte) (*source, error) {
 		}
 	}
 	s.readComments(tree, pos)
+	s.addOwn(tree, pos)
 	return s, nil
 }
 

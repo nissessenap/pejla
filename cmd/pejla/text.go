@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/NissesSenap/pejla/internal/format"
-	"github.com/NissesSenap/pejla/internal/golang"
 )
 
 // show picks the problems to list: those that nobody accepted, or all.
@@ -71,10 +70,14 @@ func leftOut(r *format.Report, shown int) string {
 		generated := count(r.Skipped, func(s format.Skipped) bool { return s.Reason == format.Generated })
 		fmt.Fprintf(&b, "Files skipped: %d generated, %d excluded. --json lists them.\n", generated, len(r.Skipped)-generated)
 	}
+	var linters []string
 	for _, l := range r.Linters {
-		fmt.Fprintf(&b, "Measured with %s %s. Tested with %s.\n", l.Name, l.Version, golang.TestedRevive)
+		linters = append(linters, l.Name+" "+l.Version)
 	}
-	b.WriteString("Not checked yet: copied code and long conditions.\n")
+	if len(linters) > 0 {
+		fmt.Fprintf(&b, "Measured with %s.\n", strings.Join(linters, " and "))
+	}
+	b.WriteString("Not checked yet: copied code.\n")
 	return b.String()
 }
 

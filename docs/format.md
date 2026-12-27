@@ -105,8 +105,6 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 
 ## What a review shows
 
-`functions` has only those that the change touched. A changed doc comment counts, as a `//nolint` can be in it.
-
 - Problems in the functions that a change touched.
 - Problems for a whole file, or outside any function, in the files it touched.
 - Copied code, when a changed line is in one of the places.
@@ -124,9 +122,6 @@ Low Cohesion, functions in the same file that have nothing to do with each other
   the parts and not the signs, so one more, and only looks at `if`.
 - **A linter's own ignore comments** hide a problem completely, such as `//revive:disable` and `jscpd:ignore-start`. pejla gives the linter a copy of those files where the
   comment is changed so that it does nothing, and marks the problem as accepted.
-
-- **`length` 1 and `arguments` without names** come from Go's parser. revive says nothing about a body of one line, and counts
-  `func f(int, string)` as 0 arguments.
 
 **Known gaps:**
 

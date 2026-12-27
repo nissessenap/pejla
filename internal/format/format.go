@@ -5,12 +5,13 @@ package format
 const Version = 1
 
 const (
-	Complexity = "complexity"
-	Cognitive  = "cognitive"
-	Nesting    = "nesting"
-	Arguments  = "arguments"
-	Length     = "length"
-	FileLength = "file-length"
+	Complexity  = "complexity"
+	Cognitive   = "cognitive"
+	Nesting     = "nesting"
+	Arguments   = "arguments"
+	Length      = "length"
+	Conditional = "conditional"
+	FileLength  = "file-length"
 )
 
 const (
