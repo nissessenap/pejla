@@ -58,6 +58,7 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | Limits | Stay close to [CodeScene's](reference/counting-rules.md#limits), for each language. A different limit needs a reason, written down there |
 | A value at the limit | Is a problem, so complexity 9 is |
 | Installing linters | As little as possible. Go needs nothing but pejla and git, and Scala needs Java and Scalafix. pejla uses what is on the machine, and gives an error if something it needs is missing |
+| Linter versions | pejla must be able to support several versions of the same linter, for those that people install themselves, such as Scalafix. revive is built in, so there pejla chooses |
 | Accepting a problem | With the linter's own way, such as `//nolint`. pejla has no way of its own. Agents and people may both do it, always with a reason. Agents only when every fix left would make the code worse |
 | Showing accepted problems | Two modes: with them, or without. The UI gets a filter for it |
 | What a change touched | Whole functions. Go's parser says where they start and end |
@@ -178,6 +179,9 @@ Step 3 can start while step 2 is in use, as trends need time to build up.
 - **Does the score count accepted problems?** Suggestion: yes, so that 10 means no exceptions. The UI can also show it without them.
 - **How does someone accept a copy in Scala, Python and TypeScript?** Our check for copies runs outside their linters. In Go it's `//nolint:dupl`. Suggestion: pejla reads each
   linter's own comment itself for copies, such as `scalafix:off`.
+- **How does pejla support several versions of a linter?** Which versions, and for how long? What happens with one that isn't supported: an error, or a warning and an answer that can be wrong?
+  How do we test them all? A new version can change its texts, and [pejla reads the values from those](reference/linter-output.md#what-this-means-for-the-format). Scalafix also compiles our rule, so each version of it must
+  be able to. Suggestion: test a short list of versions in CI, and give an error for output that pejla can't read.
 - **Should revive get a setting for `else if`?** A long flat chain looks deep. Suggestion: propose it to them if it's in the way.
 - **Limits we have not tested with agents:** all but complexity, nesting, arguments, function length and copies. Cognitive complexity has no limit
   from CodeScene.
