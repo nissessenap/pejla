@@ -95,6 +95,8 @@ both on the five Scala repos, on the same files, with all limits at 0. Scalafix 
 - **Arguments:** equal for all 30,275 that are not an `override`. The new rule gives no value for those.
 - **Length:** 22 differ, all in lila. The old rule skipped blank lines in strings such as `s"""..."""`, but not in plain ones. The new one counts both.
 - **Long conditions** are only in the new rule. 716 functions have 2 or more `&&` and `||` in one expression, and 264 have 3. Tested on small cases, and not compared with another tool.
+- **Accepted problems:** the rule can also write a list of everything it found. On four of the repos, all but otoroshi and with 13 of cromwell's files, it had the same lines as Scalafix's
+  output, as nobody there accepts anything. In one GitBucket file with a `scalafix:off` added, the four problems it hid were only in the list.
 - **Line of the deepest nesting:** can differ. For a `match`, the new rule points at the word, and not at the start of what it looks at.
 
 The first try differed more. It counted the guard of a `case`, and missed `x.match` in Scala 3, `case x @ _`, a function called `&&`, and an `if` inside the condition of

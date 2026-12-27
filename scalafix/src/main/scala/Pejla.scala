@@ -1,17 +1,28 @@
 package pejla
 
+import java.nio.file.{Files, Paths, StandardOpenOption}
 import metaconfig.{ConfDecoder, Configured}
 import metaconfig.generic.{deriveDecoder, deriveSurface, Surface}
 import scala.meta._
 import scala.meta.tokens.Token
 import scalafix.v1._
 
-/** The first bad value of each, so 5 arguments is a problem. 0 reports every function. */
-case class Limits(complexity: Int = 9, nesting: Int = 4, arguments: Int = 5, length: Int = 70, conditional: Int = 2)
+/** The limits are the first bad value of each, so 5 arguments is a problem. 0 reports every function.
+  *
+  * `list` is a file to add every problem to, also those that `scalafix:off` hides.
+  */
+case class Settings(
+    complexity: Int = 9,
+    nesting: Int = 4,
+    arguments: Int = 5,
+    length: Int = 70,
+    conditional: Int = 2,
+    list: Option[String] = None
+)
 
-object Limits {
-  implicit val surface: Surface[Limits] = deriveSurface
-  implicit val decoder: ConfDecoder[Limits] = deriveDecoder(Limits()).noTypos
+object Settings {
+  implicit val surface: Surface[Settings] = deriveSurface
+  implicit val decoder: ConfDecoder[Settings] = deriveDecoder(Settings()).noTypos
 }
 
 /** pejla reads `message`, so a change to it is a change for pejla too. */
@@ -23,16 +34,29 @@ case class Problem(metric: String, value: Int, limit: Int, function: Tree, where
 }
 
 /** One file, as pejla gives it to Scalafix as source. How to count is described in docs/reference/counting-rules.md. */
-class Pejla(limits: Limits) extends SyntacticRule("Pejla") {
-  def this() = this(Limits())
+class Pejla(settings: Settings) extends SyntacticRule("Pejla") {
+  def this() = this(Settings())
 
   override def description: String = "Finds functions that are complex, deeply nested or long, or have many arguments or long conditions"
   override def isLinter: Boolean = true
   override def withConfiguration(config: Configuration): Configured[Rule] =
-    config.conf.getOrElse("Pejla")(limits).map(new Pejla(_))
+    config.conf.getOrElse("Pejla")(settings).map(new Pejla(_))
 
-  override def fix(implicit doc: SyntacticDocument): Patch =
-    Function.allIn(doc.tree).flatMap(problems).map(Patch.lint).asPatch
+  override def fix(implicit doc: SyntacticDocument): Patch = {
+    val found = Function.allIn(doc.tree).flatMap(problems)
+    settings.list.foreach(write(_, found))
+    found.map(Patch.lint).asPatch
+  }
+
+  /** The same lines as Scalafix prints, so what is only in the list is accepted. */
+  private def write(list: String, found: List[Problem]): Unit = synchronized {
+    val lines = found.map { p =>
+      val at = p.position
+      s"${at.input.syntax}:${at.startLine + 1}:${at.startColumn + 1}: error: [Pejla.${p.metric}] ${p.message}\n"
+    }
+    Files.writeString(Paths.get(list), lines.mkString, StandardOpenOption.CREATE, StandardOpenOption.APPEND)
+    ()
+  }
 
   private def problems(f: Function): List[Problem] = {
     val lines = s"lines ${f.tree.pos.startLine + 1}-${f.tree.pos.endLine + 1}"
@@ -42,11 +66,11 @@ class Pejla(limits: Limits) extends SyntacticRule("Pejla") {
     def problem(metric: String, value: Int, limit: Int, where: String = lines) =
       Option.when(value >= limit)(Problem(metric, value, limit, f.tree, s"$where: ${f.signature}"))
     List(
-      problem("complexity", f.complexity, limits.complexity),
-      problem("nesting", nesting, limits.nesting, at("deepest", deepest)),
-      f.arguments.flatMap(problem("arguments", _, limits.arguments)),
-      problem("length", f.length, limits.length),
-      problem("conditional", conditional, limits.conditional, at("longest", longest))
+      problem("complexity", f.complexity, settings.complexity),
+      problem("nesting", nesting, settings.nesting, at("deepest", deepest)),
+      f.arguments.flatMap(problem("arguments", _, settings.arguments)),
+      problem("length", f.length, settings.length),
+      problem("conditional", conditional, settings.conditional, at("longest", longest))
     ).flatten
   }
 }

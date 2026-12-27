@@ -172,6 +172,22 @@ class PejlaTest extends munit.FunSuite {
     assertEquals(run(code, "Pejla.length = 1").ids, List("length"))
   }
 
+  test("the list also has what is suppressed") {
+    val list = Files.createTempFile(Path.of("target").toAbsolutePath, "pejla", ".txt")
+    val code = s"object A {\n$tooMany // scalafix:ok Pejla.arguments\n$other\n}"
+    val shown = run(code, s"""Pejla.list = "$list"""").messages
+    val lines = Files.readAllLines(list).asScala.toList
+    assertEquals(shown.size, 1)
+    assertEquals(lines.size, 2)
+    assert(lines.exists(_.endsWith(s"A.scala:3:1: error: [Pejla.arguments] ${shown.head}")), lines)
+    assert(lines.exists(_.contains("A.scala:2:1: error: [Pejla.arguments] arguments 5, limit 5, lines 2-2: A.f(")), lines)
+  }
+
+  test("a list that can't be written is an error") {
+    val errors = run(s"object A { $tooMany }", "Pejla.list = \"/no/such/folder/list\"").errors
+    assert(errors.exists(_ != ScalafixError.LinterError), errors)
+  }
+
   test("Scalafix can load the rule from its source, as pejla will") {
     val source = Paths.get("src/main/scala/Pejla.scala").toUri.toString
     val code = s"object A {\n$tooMany // scalafix:ok Pejla.arguments\n$other\n}"

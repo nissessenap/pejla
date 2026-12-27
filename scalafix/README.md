@@ -26,7 +26,8 @@ In [Scalafix's own way](https://scalacenter.github.io/scalafix/docs/users/suppre
 - `// scalafix:off Pejla.complexity` above it and `// scalafix:on Pejla.complexity` below. Without `on`, it covers the rest of the file.
 - `@SuppressWarnings(Array("scalafix:Pejla.complexity"))` on the function.
 
-Scalafix then says nothing about the problem, so pejla has to find accepted ones itself. That is not built.
+Scalafix then says nothing about the problem. To see it anyway, set `Pejla.list` to a file. The rule adds every problem to it, as the same lines that Scalafix prints, so what is
+only in the list is accepted. Use a new file for each run. pejla still has to read the reason, and if the comment names what it accepts, from the code.
 
 ## Test and try it
 
