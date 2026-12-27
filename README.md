@@ -21,7 +21,7 @@ health. Their results are for their own metric; pejla has to prove its own.
 - [The Cost of Faster Coding](https://adamtornhill.substack.com/p/compressed-cognition-the-hidden-cost): automate checks, because people can't review every detail
 - [CodeHealth MCP](https://codescene.com/product/code-health-mcp): the closest existing product
 
-One Go binary that runs where the code already is:
+The plan is one Go binary that runs where the code already is. So far, only `pejla review` for Go [works](#status):
 
 - **CLI**: `pejla review` for a change, `pejla report` for the server
 - **MCP server** over stdio for coding agents, after the CLI
@@ -31,7 +31,7 @@ One Go binary that runs where the code already is:
   fed metrics by CI. It never receives source code.
 
 No telemetry. No code or metrics leave your machine unless you send them to your
-own server. Auto-update checks for new releases and can be turned off.
+own server. Auto-update is planned: it will check for new releases, and can be turned off.
 
 ## Status
 
@@ -39,16 +39,12 @@ Pre-alpha. `pejla review` works for Go, with [revive](https://github.com/mgechev
 
 ```sh
 go install github.com/NissesSenap/pejla/cmd/pejla@main
-
-pejla review --base origin/main             # problems in the functions you touched
-pejla review --base origin/main --accepted  # also those with //nolint
-pejla review --base origin/main --fail      # exit with 1 if there are any, for CI
-pejla review --base origin/main --json      # the format in docs/format.md
+pejla review --base origin/main  # problems in the functions you touched
 ```
 
-A linter that fails, or a file that doesn't parse, always gives exit code 2.
-Copied code is not checked yet. See
-[docs/architecture.md](docs/architecture.md) for the plan and where to start, and
+**[How to use pejla](docs/guide.md):** read the output, accept a problem, run it in CI and with a coding agent, and what doesn't work yet.
+
+See [docs/architecture.md](docs/architecture.md) for the plan and where to start, and
 [docs/reference](docs/reference/README.md) for what we have tested and how. Planning to let
 agents clean up a lot of old code? Read [this](docs/large-refactorings.md) first.
 
