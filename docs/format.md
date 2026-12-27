@@ -54,7 +54,7 @@ while `value` is still the highest of all:
 }
 ```
 
-**Copied code.** Two or more places. The value is the number of lines. This one is not accepted, as only one of the places is:
+**Copied code.** Two or more places. The value is the number of lines, and of the longest place if they differ. This one is not accepted, as only one of the places is:
 
 ```json
 {
@@ -92,14 +92,22 @@ Low Cohesion, functions in the same file that have nothing to do with each other
   were touched, so it must not be sent to the server.
 - **0 means measured, and none.** Linters say nothing about a 0, so pejla fills it in when the linter covers the function. A value that nothing measured is left out.
 - **Accepted problems are always included.** The CLI and the UI choose if they are shown.
-- **A problem is accepted when all its places are.** For copied code, that means every copy.
+- **One problem for each rule and function,** with the highest value, also when several blocks or conditions in it are at the limit or over. For copied code, each group of copies is a problem of its own.
+- **A problem is accepted when all its places are.** For copied code, that means every copy. For several blocks or conditions in one function, all that are at the limit or over.
 - **`general`** means that the comment didn't name what it accepts, such as `//nolint`. It still counts as accepted, but may be about something else, so
   the CLI and the UI show how many there are.
 - **A value at the limit is a problem.** So limits are written as the first bad value: arguments 5, not "at most 4".
 - **Lines and columns start at 1,** and `last_line` is included. Paths are from the root of the repo, with `/`.
-- **A place points to its function** with file, first line and column. Two functions can start on the same line.
-- **Matching a function with an older version** uses file, name and `parameters` (their types). If those are equal, as for two `init` in one Go file, their order decides.
-- **A function without a name has `""`.** No `function` at all means that the place is not in one that is listed.
+- **A place points to its function** with file, first line and column. Two functions can start on the same line. A function starts after its decorators or annotations,
+  and where the function itself does: not at the variable it's kept in, and not at a `=>` further in.
+- **A problem outside every function** has a place without `function`, for any rule. Python, TypeScript and Scala can have code directly in a file or class.
+  Which lines the place has in Go is [below](#where-it-comes-from). For the other languages it's open.
+- **`name`** has what is around the function, such as `Session.send` for a method in a class, `outer.inner` for a function inside another, or `(*Server).Start` in Go. In TypeScript,
+  a function kept in a variable or property gets its name.
+- **`parameters`** has the types. In languages where a type can be left out, it's `""` for a parameter without one.
+- **Nesting counts from the start of the function,** not from an `if` around it.
+- **Matching a function with an older version** uses file, name and `parameters`. If those are equal, as for two `init` in one Go file, their order decides.
+- **A function without a name has `""`,** and adds nothing to the names of those inside it. No `function` at all means that the place is not in one that is listed.
 - **Skipped files are listed,** with the reason `generated` or `excluded`. A file that can't be read is an error, and gives no report.
 - **No code and no linter messages,** as a message can contain code. The reason for accepting is the only free text. **Decided:** it is sent to the server too,
   so that the UI can show why.
@@ -148,7 +156,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 - **TypeScript:** an arrow function with arguments on several lines gets the wrong lines, as eslint points at the `=>`. A function that is called where it is
   written gets no length.
 
-The last two are for when we build those languages. A parser would solve both.
+The last two are for when we build those languages. A parser would solve both. There are more, see [the check on real projects](reference/format-check.md).
 
 ## Accepted problems in Go
 
@@ -186,4 +194,4 @@ On 2026-12-27, with throwaway scripts:
 - **`conditional` with Go's parser** has unit tests, but the numbers above come from ast-grep and can differ. Our own check for copies has only been
   [tried in a small test](reference/wrapping-linters.md#less-to-install-2026-12-27).
 - **Ignore comments:** we changed `//revive:disable` and `jscpd:ignore-start` in a copy, and the problems came back. Marking those as accepted is tested on small cases for `//revive:disable`. We no longer plan to use jscpd.
-- **TypeScript:** one small file. **Python, Scala and CPD:** only compared with [saved output](reference/linter-output.md). CPD is no longer planned. The Scala rule in our test had no accepted problems.
+- **Python, Scala and TypeScript:** [twelve real projects](reference/format-check.md). Functions, their values and the problems in them fit, but some fields were not tried, such as `accepted`.
