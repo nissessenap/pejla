@@ -176,7 +176,7 @@ The skill works with any check, so tell the agent which one you use, in `CLAUDE.
 Code health check for Go. Before the first edit, `pejla review --all` lists the problems that are already in the repo.
 After each change, and before you say that you are done, run `pejla review --base origin/main`. It only lists functions that
 this branch has touched.
-Install: `go install github.com/NissesSenap/pejla/cmd/pejla@main`.
+Install: `GONOPROXY=github.com/NissesSenap/pejla go install github.com/NissesSenap/pejla/cmd/pejla@main`.
 ```
 
 For cleaning up a lot of old code, read [large refactorings](large-refactorings.md) first.

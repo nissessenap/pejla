@@ -112,8 +112,8 @@ were the same except for the test, and those of go-humanize nearly so, so only o
 
 About 39,000 of the tokens are there before an agent does anything.
 
-- **Behaviour was correct in all 12.** Tests that the agents didn't see compared old and new code: about 36,000 cron expressions, 20,000 parsed expressions in expr, and
-  200,000 random times in go-humanize. Only some error texts in cron differed, with and without pejla.
+- **Behaviour was correct in all 12.** Tests that the agents didn't see compared old and new code: about 20,000 cron expressions, 20,000 parsed expressions in expr, and
+  200,000 random times in go-humanize. 16,000 cron ranges that wrap around were checked against a calculation of our own, as the old code rejects them. Only some error texts in cron differed, with and without pejla.
 - **0 problems can be both the best and the worst code.** One agent with pejla split `getRange` around a small type, and both reviewers gave that code the highest grades. The other got
   the same 0 with helpers that each split the same text again. Both reviewers put it last, and said that it looked written for a metric. The skill now warns about that.
 - **Leaving a problem in the list worked.** Both agents left the five arguments, didn't accept them, and said why.
@@ -121,7 +121,7 @@ About 39,000 of the tokens are there before an agent does anything.
   the `//nolint` out of a change of one word. One agent also removed two needless `if`s first, which took complexity from 33 to 31, and both reviewers wanted that in a change of its own.
 - **A clean-up before the feature** came in its own commit each time, as the skill says. Reviewers saw only the whole change. For the better cron version with pejla, both wanted
   the clean-up apart from the feature, and one of them would rather merge a version without pejla because of that.
-- **What got in the way:** `go install ...@main` gave a version from before `--all`, and `--all` can't be limited to some files. In expr it prints 539 lines.
+- **What got in the way:** `go install ...@main` gave a version from before `--all`, and `--all` can't be limited to some files. In expr it prints 540 lines.
 
 **Weak spots in this trial:**
 
