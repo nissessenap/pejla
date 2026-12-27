@@ -23,7 +23,10 @@ from its rule files downloaded in December 2026. The file for JavaScript stands 
 **Where pejla's plan differs from CodeScene's limits:**
 
 - **Copied code:** exact copies only, of at least 10 lines and about 75 tokens. CodeScene also counts functions that are 75% similar.
-- **Arguments of a constructor:** no limit of its own, so an extra constructor in Scala (`def this`) is a problem from 5 and not 6.
+- **Arguments of a constructor:** the same limit as for other functions, so from 5 and not 6, as the linters have one limit for both. In Scala the arguments of the class itself are not
+  measured, only those of extra constructors (`def this`).
+- **Long conditions:** in any expression, also a `return`. CodeScene [describes it](https://codescene.io/docs/guides/technical/code-health.html) as one inside an `if`, `for` or `while`, with several `&&` or `||`. Its
+  rule files don't say if the 2 means signs or parts. We count signs.
 - **No rule yet:** average complexity in a file, bumpy road, and the second, higher limits.
 
 CodeScene's rule files don't say if a value exactly at the limit counts. Counting it is our choice, except for arguments, where the name says that 4 is the most allowed.

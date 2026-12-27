@@ -117,7 +117,7 @@ ast-grep can also check nesting in Scala, without Java. We found that later, and
   | gitbucket, Scala files | 1,181 | 1,124 (95%) | 1,139 | 0.2 s |
   | cli | 56,379 | 47,773 (85%) | 49,191 | 1.4 s |
 
-  We didn't look into the differences. jscpd's `--similarity=0.8` also found 15 near copies in gitbucket's Scala files, which ours can't. jscpd's own program is 54 MB, and it
+  We didn't look into the differences. jscpd's `--similarity 0.8` also found 15 near copies in gitbucket's Scala files, which ours can't. jscpd's own program is 54 MB, and it
   reads a repo's `.jscpd.json` unless it gets another config.
 - **A Scala rule from a file:** Scalafix 0.14.10 with `--rules=file:Probe.scala` compiled and ran a tiny rule on one folder in gitbucket in 3 s.
 - **Long conditions:** Go's parser and ast-grep 0.51.4 found the same 8 conditions in 16 files in cli. ast-grep reported syntax errors in all 16, though they are valid Go.

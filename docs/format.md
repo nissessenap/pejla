@@ -2,7 +2,7 @@
 
 **Planned.** Every linter's output is turned into this. The CLI, the server and the UI know only this format, and not the linters.
 
-It has the linters that ran, every function with its values, the problems, and the files that were skipped. This is what `pejla report` sends,
+It has the linters that ran, the functions with their values, the problems, and the files that were skipped. This is what `pejla report` sends,
 together with repo and commit.
 
 ```json
@@ -87,7 +87,8 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 
 ## Rules
 
-- **All functions are listed,** also healthy ones. Hotspots, the score and a later comparison with main need their values.
+- **A report lists all functions,** also healthy ones. Hotspots, the score and a later comparison with main need their values. [A review](#what-a-review-shows) only lists those that
+  were touched, so it can't be sent to the server.
 - **0 means measured, and none.** Linters say nothing about a 0, so pejla fills it in when the linter covers the function. A value that nothing measured is left out.
 - **Accepted problems are always included.** The CLI and the UI choose if they are shown.
 - **A problem is accepted when all its places are.** For copied code, that means every copy.
@@ -105,7 +106,7 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 
 ## What a review shows
 
-`functions` has only those that the change touched. A changed doc comment counts, as it can hold a `//nolint`.
+For `pejla review`, `functions` has only those that the change touched. A changed doc comment counts, as it can hold a `//nolint`.
 
 - Problems in the functions that a change touched.
 - Problems for a whole file, or outside any function, in the files it touched.
@@ -123,7 +124,7 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 - **`copy`** comes from pejla's own check, for all languages.
 - **`length` 1, and `arguments` without names,** come from Go's parser. revive can't give a length of 1, and counts `func f(int, string)` as 0 arguments.
 - **`conditional`** is every `&&` and `||` in a whole condition, also in parentheses and in the arguments of a call. A function inside the condition is counted on its own. Outside any
-  function, the place is the whole file, with `line`. pejla counts with Go's parser, and our own rule will do it in Scala. sonarjs does the same for TypeScript. ruff counts
+  function, the place is the whole file, with `line`. pejla counts with Go's parser, and our own rule will do it in Scala. For TypeScript, sonarjs also counts `? :`, and counts the arguments of a call on their own. ruff counts
   the parts and not the signs, so one more, and only looks at `if`.
 - **A linter's own ignore comments** hide a problem completely, such as `//revive:disable`. pejla gives the linter a copy of those files where the
   comment does nothing. For Go it then runs revive once more with the comments on, and what disappears is accepted.

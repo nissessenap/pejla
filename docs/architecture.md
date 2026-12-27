@@ -10,7 +10,7 @@ something to decided.
 
 - **State:** `pejla review` works for Go, without copied code. The
   [skill for agents](../skills/healthy-code/SKILL.md) exists and works with any linter.
-- **Next:** [the format](format.md), then step 2 in [the way forward](#the-way-forward). Read
+- **Next:** the rest of step 2 in [the way forward](#the-way-forward): copied code, and Scala in the CLI. Read [the format](format.md),
   [linter output](reference/linter-output.md), [linter setup](reference/linter-setup/README.md) and
   [wrapping linters](reference/wrapping-linters.md) first.
 - **What we know from tests:** the [reference pages](reference/README.md). They are results, not decisions.
@@ -175,7 +175,8 @@ Step 3 can start while step 2 is in use, as trends need time to build up.
 ## Open
 
 - **Does the score count accepted problems?** Suggestion: yes, so that 10 means no exceptions. The UI can also show it without them.
-- **How does someone accept a copy in Scala?** Our check for copies runs outside Scalafix. Suggestion: pejla reads `scalafix:off` itself for copies.
+- **How does someone accept a copy in Scala, Python and TypeScript?** Our check for copies runs outside their linters. In Go it's `//nolint:dupl`. Suggestion: pejla reads each
+  linter's own comment itself for copies, such as `scalafix:off`.
 - **Should revive get a setting for `else if`?** A long flat chain looks deep. Suggestion: propose it to them if it's in the way.
 - **Limits we have not tested with agents:** all but complexity, nesting, arguments, function length and copies. Cognitive complexity has no limit
   from CodeScene.
