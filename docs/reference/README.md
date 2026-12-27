@@ -13,6 +13,7 @@ These are test results and notes, **not decisions**. What we are building is in
 | [Review](review.md) | Can we tell new, worse and existing problems apart? | Yes, with our own counter for Go. With linters, only as well as they count |
 | [Hotspots and score](hotspots-and-score.md) | Do they point at the right files? How do we score a repo? | No better than file size. A repo score must count per function |
 | [Agent trials](agent-trials.md) | What makes agents write better code? | Limits and a skill. The skill mattered most in Scala |
+| [Ideas](ideas.md) | What should we remember for later? | Git, noise in hotspots, libraries. Nothing decided |
 
 ## Words we use
 
