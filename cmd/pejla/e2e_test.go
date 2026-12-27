@@ -84,16 +84,16 @@ func TestSamples(t *testing.T) {
 	longFile := func(lines int) string { return "package shop\n" + strings.Repeat("// More.\n", lines-1) }
 
 	for _, c := range []struct {
-		rule, function string
-		limit          int
-		good, bad      string
+		rule, linter, function string
+		limit                  int
+		good, bad              string
 	}{
-		{format.Complexity, "shippingCost", 9, sample(t, "good/complexity.go"), sample(t, "bad/complexity.go")},
-		{format.Nesting, "countSold", 4, sample(t, "good/nesting.go"), sample(t, "bad/nesting.go")},
-		{format.Arguments, "label", 5, sample(t, "good/arguments.go"), sample(t, "bad/arguments.go")},
-		{format.Conditional, "freeShipping", 2, sample(t, "good/conditional.go"), sample(t, "bad/conditional.go")},
-		{format.Length, "seed", 80, longFunction(79), longFunction(80)},
-		{format.FileLength, "", 1000, longFile(999), longFile(1000)},
+		{format.Complexity, "revive", "shippingCost", 9, sample(t, "good/complexity.go"), sample(t, "bad/complexity.go")},
+		{format.Nesting, "revive", "countSold", 4, sample(t, "good/nesting.go"), sample(t, "bad/nesting.go")},
+		{format.Arguments, "revive", "label", 5, sample(t, "good/arguments.go"), sample(t, "bad/arguments.go")},
+		{format.Conditional, "pejla", "freeShipping", 2, sample(t, "good/conditional.go"), sample(t, "bad/conditional.go")},
+		{format.Length, "revive", "seed", 80, longFunction(79), longFunction(80)},
+		{format.FileLength, "revive", "", 1000, longFile(999), longFile(1000)},
 	} {
 		t.Run(c.rule, func(t *testing.T) {
 			inRepo(t)
@@ -102,11 +102,10 @@ func TestSamples(t *testing.T) {
 			if len(report.Problems) > 0 {
 				t.Errorf("the good sample has problems: %+v", report.Problems)
 			}
-			if c.function != "" && len(report.Functions) != 1 {
-				t.Fatalf("want one function in the good sample: %+v", report.Functions)
-			}
-			if c.function != "" && report.Functions[0].Values[c.rule] != c.limit-1 {
-				t.Errorf("the good sample is not just below the limit: %+v", report.Functions)
+			if c.function != "" { // a file has no value when it's healthy
+				if len(report.Functions) != 1 || report.Functions[0].Values[c.rule] != c.limit-1 {
+					t.Errorf("want one function just below the limit: %+v", report.Functions)
+				}
 			}
 
 			write(t, "shop.go", c.bad)
@@ -115,12 +114,8 @@ func TestSamples(t *testing.T) {
 				t.Fatalf("want one problem in the bad sample: %+v", report.Problems)
 			}
 			p := report.Problems[0]
-			linter := "revive"
-			if c.rule == format.Conditional {
-				linter = "pejla"
-			}
 			got := fmt.Sprintln(p.Rule, p.Value, p.Limit, p.Linter, p.Places[0].File, p.Places[0].Function)
-			if want := fmt.Sprintln(c.rule, c.limit, c.limit, linter, "shop.go", c.function); got != want {
+			if want := fmt.Sprintln(c.rule, c.limit, c.limit, c.linter, "shop.go", c.function); got != want {
 				t.Errorf("got %s, want %s", got, want)
 			}
 		})
