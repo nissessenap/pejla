@@ -102,7 +102,7 @@ pejla will check copied code and count long conditions [itself](../architecture.
 
 eslint 10.17.0, typescript-eslint 8.77.0, sonarjs 4.2.3, TypeScript 6.0.3, ast-grep 0.51.4, jscpd 5.4.4. typescript-eslint doesn't support TypeScript 7 yet.
 
-**Fits:** the values, except for some functions with decorators, see below. With limit 0, `complexity` lists every function: the same numbers as ast-grep in all three projects.
+**Fits:** the values, except `conditional`, and some functions with decorators. See below. With limit 0, `complexity` lists every function: the same numbers as ast-grep in all three projects.
 
 **Doesn't fit:**
 
@@ -122,7 +122,7 @@ eslint 10.17.0, typescript-eslint 8.77.0, sonarjs 4.2.3, TypeScript 6.0.3, ast-g
 of three files, without a reason. Vue and the part of VS Code had none.
 
 **Watch out:** eslint ends with 1 both for problems and for a file it can't read. Look for `fatal`. The setup in [linter setup](linter-setup/README.md) only reads `.ts`: add `.tsx`, `.mts` and `.cts`, and leave
-out `.js`, which eslint includes by default.
+out `.js`, `.mjs` and `.cjs`, which eslint includes by default.
 
 **Time:** 39 s for Vue, 51 s for Excalidraw and 222 s for `platform` in VS Code, while the laptop was busy with other work.
 
@@ -146,7 +146,7 @@ What jscpd's output taught us. The first only matters if we use it, the other tw
 
 ## For all languages
 
-- **Give the linters a list of files,** from `git ls-files -z --cached --others --exclude-standard` with the git settings in [CLAUDE.md](../../CLAUDE.md), without files that are deleted. Then new files are included before `git add`. Each tool skips different ones: folders starting with a dot, files in `.gitignore`, `.pyi`. That way pejla knows what was skipped.
+- **Give the linters a list of files,** from `git ls-files -z --deduplicate --cached --others --exclude-standard` with the git settings in [CLAUDE.md](../../CLAUDE.md), without deleted files, submodules, and links that leave the repo. Then new files are included before `git add`. Each tool skips different ones: folders starting with a dot, files in `.gitignore`, `.pyi`. That way pejla knows what was skipped.
 - **Check for parse errors in each tool's output.** The exit code doesn't tell them apart from problems, except in Scalafix.
 - **ast-grep can't read some valid code:** it reported errors in 1 file in pydantic, 3 in lila, 2 in Vue, 6 in Excalidraw and 5 in the part of VS Code. It still found the same functions as the linters.
   By the rule in the format such a file is an error, which would be too strict here. **Suggestion:** a file the linter can't read is always an error. When only ast-grep reports one, leave out its values for
