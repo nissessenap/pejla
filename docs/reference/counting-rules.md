@@ -38,12 +38,14 @@ In Scala, copies of 50-75 tokens were mostly argument lists. From 75 they were b
 
 ## Scala
 
-- **Complexity:** 1, plus one for each `if`, `while`, `do`, `case`, guard, `&&`, `||`, and `for` without `yield`. A `case` that matches everything
-  (`case _`, `case x`) adds nothing, unless it has a guard. `for ... yield` adds nothing, as it is `map` and `flatMap`.
+- **Complexity:** 1, plus one for each `if`, `while`, `do`, `case`, guard in a `for`, `&&`, `||`, and `for` without `yield`. A `case` that matches everything
+  (`case _`, `case x`) adds nothing, unless it has a guard. The guard of a `case` adds nothing by itself. `for ... yield` adds nothing, as it is `map` and `flatMap`.
 - **Nesting:** `if`, `match`, `while`, `do`, `for` without `yield`, `try`, and a function with two or more `case`s add 1. A lambda adds nothing, so that
   HTTP routes don't look deep. `{ case (a, b) => ... }` adds nothing, as it only takes a pair apart.
 - **Arguments:** all lists together, except `implicit` and `using`. Methods marked `override` are left out, as their author can't change the arguments.
-- **Length:** lines with code, not comments.
+- **Length:** lines with code, not comments or the annotations before the function. Every line of a string counts, also blank ones.
+- **Conditional:** every `&&` and `||` in one expression, also in parentheses and in the arguments of a call. As in Go, a function inside it is counted on its own. So is what
+  Go can't have inside an expression: a block, `if`, `match`, `try` and `for`.
 - **What is a function:** every `def`. A `def` inside another counts on its own. `val route = ...` was not measured.
 
 ## Generated and skipped files
