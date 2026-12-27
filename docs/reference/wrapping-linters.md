@@ -85,6 +85,25 @@ for each `case`, before we changed the rules.
 
 ast-grep can also check nesting in Scala, without Java. We found that later, and have not compared the two.
 
+## The new Scala rule, 2026-12-27
+
+The rule in [scalafix](../../scalafix/README.md) was written from scratch, without reading the old one. It reports through Scalafix, so `scalafix:off` works. We ran
+both on the five Scala repos, on the same files, with all limits at 0. Scalafix compiled the new one from its source file:
+
+- **Same functions:** all 42,722, with the same last line. 155 start later, as the new rule leaves out annotations.
+- **Complexity and nesting:** equal for all of them.
+- **Arguments:** equal for all 30,275 that are not an `override`. The new rule gives no value for those.
+- **Length:** 148 of those 155 are shorter, as their annotations don't count. 22 others differ, all in lila. The old rule skipped blank lines in strings such as `s"""..."""`, but not in plain ones. The new one counts both.
+- **Long conditions** are only in the new rule. 716 functions have 2 or more `&&` and `||` in one expression, and 264 have 3. Tested on small cases, and not compared with another tool.
+- **Accepted problems:** the rule can also write a list of everything it found. On the five repos it had the same 201,163 values as Scalafix's
+  output, as nobody there accepts anything. In one GitBucket file with a `scalafix:off` added, the four problems it hid were only in the list.
+- **Gradle:** `gradle-scalafix` 0.3.1 with Gradle 9.9.3 ran the rule from its source file in a small project, with the same problems, and the same accepted ones, as the command line. It
+  took 80 s the first time, with downloads. The command line ran on the same project without Gradle.
+- **Line of the deepest nesting:** can differ. For a `match`, the new rule points at the word, and not at the start of what it looks at.
+
+The first try differed more. It counted the guard of a `case`, and missed `x.match` in Scala 3, `case x @ _`, a function called `&&`, and an `if` inside the condition of
+an `else if`. The rules were then changed to match the old one, so this shows that they agree, not that both are right.
+
 ## Also tried: parsing Go with tree-sitter
 
 (PoC 1) We compared tree-sitter with gocyclo v0.6.0 and gocognit v1.3.0 on the five Go repos, 31,343 functions.
@@ -102,3 +121,25 @@ ast-grep can also check nesting in Scala, without Java. We found that later, and
 - Tools built on tree-sitter can have the same gaps, such as repowise and qlty.
 - `go/ast` is a library that comes with Go, not a linter. It follows new syntax by itself. Our cognitive count left out recursion, so it was
   1 lower for 163 functions.
+
+## Less to install, 2026-12-27
+
+**Question:** what can pejla carry itself, so that developers have less to install? Throwaway code, on the [test repos](README.md#test-repos).
+
+- **revive 1.18.0 as a library:** with limit 3 for nesting it gave as many problems as the program, 300 in cli and 487 in hugo. We only compared the number. The test
+  program was 7.9 MB.
+- **Copied code:** a check of 105 lines that compares words and signs, against jscpd 5.4.4. Both with at least 75 tokens and 10 lines, and only exact copies:
+
+  | | Lines jscpd found | Of those, ours found | Lines ours found | Time, ours |
+  |---|---|---|---|---|
+  | cobra | 639 | 617 (97%) | 767 | 0.05 s |
+  | gitbucket, Scala files | 1,181 | 1,124 (95%) | 1,139 | 0.2 s |
+  | cli | 56,379 | 47,773 (85%) | 49,191 | 1.4 s |
+
+  We didn't look into the differences. jscpd's `--similarity 0.8` also found 15 near copies in gitbucket's Scala files, which ours can't. jscpd's own program is 54 MB, and it
+  reads a repo's `.jscpd.json` unless it gets another config.
+- **A Scala rule from a file:** Scalafix 0.14.10 with `--rules=file:Probe.scala` compiled and ran a tiny rule on one folder in gitbucket in 3 s.
+- **Long conditions:** Go's parser and ast-grep 0.51.4 found the same 8 conditions in 16 files in cli. ast-grep reported syntax errors in all 16, though they are valid Go.
+- **`else if` in revive:** of 764 functions with nesting 4 or more in the five Go repos, 87 are only that deep because of `else if`. `directive` in caddy gets 8, and would be 3.
+- **Without a rule for nesting,** 99 of the 764 would get no warning for complexity (9) or length (80) either. golangci-lint's `nestif` only looks at `if`, and scores
+  complexity and not depth.

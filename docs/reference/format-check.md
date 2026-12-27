@@ -5,9 +5,9 @@
 **Answer:** yes for functions, their values and the problems in them: no field has to be added for those. [Some parts](#not-tested) were not tried in the format. Some rules in the text must be clearer, and for Python and TypeScript **the linters alone are not enough**:
 something must read the code to say where a function starts and ends. ast-grep did that well in this test. It was our test tool: which parser to use is open, and pejla should need as little as possible to install.
 
-Tested on 2026-12-27, with throwaway scripts. These are results and suggestions, **not decisions**.
+Tested on 2026-12-27, with throwaway scripts. These are results, **not decisions**. The eight changes below were added to the format the same day. The rest are suggestions.
 
-## Suggested changes to the format
+## Changes to the format
 
 | # | Change | Why | Languages |
 |---|---|---|---|
@@ -20,9 +20,9 @@ Tested on 2026-12-27, with throwaway scripts. These are results and suggestions,
 | 7 | For copied code with places of different length, `value` is the longest | Common: 377 of Django's 2,243 pairs, 435 of otoroshi's 1,949 CPD entries | All |
 | 8 | Say what happens to a problem outside every function, also for nesting and arguments: `places` without `function` | Python, TypeScript and Scala have code directly in files and classes | All |
 
-6 to 8 only write down what the format already allows.
+6 to 8 only write down what the format already allowed.
 
-**Also change "Where it comes from" in the format:** see "What to use instead" for [Python](#python) and [TypeScript](#typescript).
+**Not changed yet:** "Where it comes from" in the format. See "What to use instead" for [Python](#python) and [TypeScript](#typescript).
 
 **Open:** a function inside another counts once in TypeScript and Scala, but in Python its complexity is also part of the outer function, as it is in Go for functions without a name. So complexity
 can't be compared straight between languages.

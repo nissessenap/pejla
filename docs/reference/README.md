@@ -8,7 +8,7 @@ These are test results and notes, **not decisions**. What we are building is in
 | [Existing tools](existing-tools.md) | Can we use a finished product? | None covers both agents and a whole organisation |
 | [Linter output](linter-output.md) | What do linters give us, for the shared format? | Values are often in text, and sometimes missing |
 | [Linter setup](linter-setup/README.md) | Which linters and settings find what? | Configs that worked on small test files |
-| [Wrapping linters](wrapping-linters.md) | Can pejla get all numbers from linters? | Yes for Go, with revive run directly. Scala needed a rule of our own |
+| [Wrapping linters](wrapping-linters.md) | Can pejla get all numbers from linters? | Nearly all for Go, with revive. pejla counts the rest itself. Scala needed a rule of our own |
 | [Format check](format-check.md) | Does real Python, Scala and TypeScript fit the format? | For functions and their problems, yes, with clearer rules. Python and TypeScript also need something that reads the code |
 | [Counting rules](counting-rules.md) | What counts as complexity, nesting and so on? | Our rules for Go and Scala, CodeScene's limits |
 | [Review](review.md) | Can we tell new, worse and existing problems apart? | Yes, with our own counter for Go. With linters, only as well as they count |
