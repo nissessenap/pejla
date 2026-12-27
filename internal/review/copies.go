@@ -62,7 +62,7 @@ func touchedCopies(ctx context.Context, dir, root string, changes map[string]git
 		return nil, err
 	}
 	touched := func(at format.Place) bool {
-		if changes[at.File].Touches(at.FirstLine, at.LastLine) {
+		if changes[at.File].Touches(at.NearFirst, at.NearLast) {
 			return true
 		}
 		was, ok := old[at.File]

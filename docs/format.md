@@ -125,7 +125,8 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 
 - Problems in the functions that a change touched.
 - Problems for a whole file, or outside any function, in the files it touched.
-- Copied code, when a changed line is in one of the places, or when a change means that one of them is no longer accepted. The places that the change touched come first. pejla reads all files in the repo for this, so
+- Copied code, when a changed line is in one of the places, or when a change means that one of them is no longer accepted. The places that the change touched come first.
+  A shorter copy that is mostly inside a longer one isn't listed by itself, so then the changed line can be just outside the lines of the place. pejla reads all files in the repo for this, so
   one that is missing or can't be read is an error, also if the change didn't touch it.
 
 ## Where it comes from

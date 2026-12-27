@@ -64,6 +64,11 @@ type Place struct {
 	LastLine  int       `json:"last_line"`
 	Line      int       `json:"line,omitempty"`
 	Accepted  *Accepted `json:"accepted,omitempty"`
+
+	// NearFirst and NearLast are for a copy. They are its lines, together with shorter copies that have most of their
+	// lines there and so aren't listed. They are not part of the format.
+	NearFirst int `json:"-"`
+	NearLast  int `json:"-"`
 }
 
 type Accepted struct {

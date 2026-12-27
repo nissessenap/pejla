@@ -117,8 +117,10 @@ func TestDeclarations(t *testing.T) {
 		"the end of one before":   {"func a() {\n1\n" + short + "}\nfunc c() {\n" + long + "}\n", "func b() {\n2\n" + short + "}\nfunc c() {\n" + long + "}\n", []string{"22: a9-30 b9-30"}},
 		"much of all three": {"func a() {\n1\n" + block("s", 5, 60) + "}\nfunc c() {\n" + short + "}\nfunc d() {\n" + block("t", 5, 60) + "1",
 			"func b() {\n2\n" + block("s", 5, 60) + "}\nfunc c() {\n" + short + "}\nfunc d() {\n" + block("t", 5, 60) + "2", []string{"19: a3-21 b3-21"}},
-		"two whole ones":       {"func c() {\n" + short + "}\nfunc d() {\n" + long + "}\n", "\nfunc c() {\n" + short + "}\nfunc d() {\n" + long + "}\n", []string{"29: a1-29 b2-30"}},
-		"most of the next one": {"func a() {\n" + x + "}\nfunc c() {\n" + long + "1", "func b() {\n" + x + "}\nfunc c() {\n" + long + "2", []string{"33: a1-33 b1-33"}},
+		"goes on in the first":  {"func a() {\n" + x + "}\nvar v = 1.x()\n", "func b() {\n" + x + "}\nvar v = 1\n", []string{"12: a1-12 b1-12"}},
+		"goes on in the second": {"func a() {\n" + x + "}\nvar v = 1\n", "func b() {\n" + x + "}\nvar v = 1.x()\n", []string{"12: a1-12 b1-12"}},
+		"two whole ones":        {"func c() {\n" + short + "}\nfunc d() {\n" + long + "}\n", "\nfunc c() {\n" + short + "}\nfunc d() {\n" + long + "}\n", []string{"29: a1-29 b2-30"}},
+		"most of the next one":  {"func a() {\n" + x + "}\nfunc c() {\n" + long + "1", "func b() {\n" + x + "}\nfunc c() {\n" + long + "2", []string{"33: a1-33 b1-33"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got := find(t, c.a, c.b); !slices.Equal(got, c.want) {
