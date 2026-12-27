@@ -23,7 +23,7 @@ together with repo and commit.
 
 ## Problems
 
-**In a function.** `line` is where to look, for `nesting` and `conditional`:
+**In a function.** `line` is where to look, for `nesting` and `conditional`. If some of the places in the function are accepted, it's the worst of the others:
 
 ```json
 {
@@ -106,8 +106,8 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 
 ## What a review shows
 
-For `pejla review`, `functions` has only those that the change touched. A changed doc comment counts, as it can hold a `//nolint`. Removing a comment that accepts
-problems can touch more: all functions in the file for a `//nolint` above `package`, and all below it for a `//revive:disable` on a line of its own.
+For `pejla review`, `functions` has only those that the change touched. A changed doc comment counts. So does a change that makes a problem no longer accepted, such as removing a
+`//nolint` above `package`. To see that, pejla also measures the old version of files where it can happen.
 
 - Problems in the functions that a change touched.
 - Problems for a whole file, or outside any function, in the files it touched.
@@ -135,8 +135,7 @@ problems can touch more: all functions in the file for a `//nolint` above `packa
 
 **Known gaps:**
 
-- **A removed comment in Go** can be missed, so that a review doesn't show the problems it used to accept: a `//revive:disable` at the end of a line with code, and a `//nolint` above a
-  `var (...)` group.
+- **Files that a review misses in Go:** those marked `assume-unchanged` or `skip-worktree` in git. Removing a `Code generated` header doesn't touch the functions in the file.
 - **Go functions kept in a variable** (`var run = func() {...}`) only get `nesting` and `conditional`, as revive doesn't measure the rest. Functions inside another
   value, such as `&cobra.Command{Run: func() {...}}`, are not listed. Their `nesting` and `conditional` problems are, without `function` and with the lines of the inner one, so
   a review shows them when anything in the file changed.
