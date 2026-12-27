@@ -101,11 +101,19 @@ func inRepo(t *testing.T) {
 	t.Helper()
 	t.Chdir(t.TempDir())
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	write(t, "a.go", before)
-	for _, args := range []string{"init -q -b main", "add .", "-c user.name=t -c user.email=t@example.com commit -qm base"} {
-		if out, err := exec.Command("git", strings.Fields(args)...).CombinedOutput(); err != nil {
-			t.Fatalf("git %s: %v\n%s", args, err, out)
-		}
+	git(t, "init", "-q", "-b", "main")
+	git(t, "config", "user.name", "t")
+	git(t, "config", "user.email", "t@example.com")
+	git(t, "add", ".")
+	git(t, "commit", "-qm", "base")
+}
+
+func git(t *testing.T, args ...string) {
+	t.Helper()
+	if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}
 }
 

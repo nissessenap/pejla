@@ -1,15 +1,18 @@
 package git
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
 func repo(t *testing.T) (dir string, git func(args ...string), write func(name, text string)) {
 	t.Helper()
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	dir = t.TempDir()
 	git = func(args ...string) {
 		t.Helper()
@@ -202,5 +205,49 @@ func TestParsePatchErrors(t *testing.T) {
 		if err := parsePatch([]byte(patch), map[string]Change{"a": {}}); err == nil {
 			t.Errorf("%s: no error", name)
 		}
+	}
+}
+
+func TestParseRawErrors(t *testing.T) {
+	info := ":100644 100644 " + strings.Repeat("a", 40) + " " + strings.Repeat("0", 40)
+	if changes, err := parseRaw(info + " R090\x00old\x00new\x00" + info + " M\x00b\x00"); err != nil || len(changes) != 2 {
+		t.Errorf("%v %v", changes, err)
+	}
+	for name, raw := range map[string]string{
+		"not a file":    "what\x00a\x00",
+		"no name":       info + " M\x00",
+		"no new name":   info + " R090\x00old\x00",
+		"name is a tab": info + " M\ta\x00\x00",
+	} {
+		if changes, err := parseRaw(raw); err == nil {
+			t.Errorf("%s: no error, but %v", name, changes)
+		}
+	}
+}
+
+func TestRead(t *testing.T) {
+	dir, git, write := repo(t)
+	write("a", "1\n")
+	write("empty", "")
+	git("add", ".")
+	const one, empty = "d00491fd7e5bb6fa28c517a0bb32b8b506539d4d", "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+	got, err := Read(t.Context(), dir, []string{one, empty, one})
+	if err != nil || fmt.Sprintf("%q", got) != `["1\n" "" "1\n"]` {
+		t.Errorf("%q %v", got, err)
+	}
+	if got, err := Read(t.Context(), dir, []string{one, strings.Repeat("1", 40)}); err == nil {
+		t.Errorf("no error for an object that isn't there, but %q", got)
+	}
+}
+
+// git -c can't turn this one off, as it would end the name at the first =.
+func TestFilterThatStaysOn(t *testing.T) {
+	dir, git, write := repo(t)
+	write("a", "1\n")
+	git("add", ".")
+	git("commit", "-qm", "base")
+	git("config", "filter.a=b.clean", "cat")
+	if _, _, err := Changes(t.Context(), dir, "main", ""); err == nil {
+		t.Error("no error")
 	}
 }
