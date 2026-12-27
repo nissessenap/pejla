@@ -42,11 +42,11 @@ With the environment variable `PEJLA_LIST` set to the absolute path of a file, t
 ```
 
 - `lines` is where to look, for `nesting` and `conditional` that aren't 0.
-- An `override` has no `arguments`, as its author can't change them.
+- `parameters` also has `implicit` and `using` ones and what an extension is for. `arguments` doesn't count those, and an `override` has none, as its author can't change them.
 - A file without functions has an empty list. One that can't be parsed is not there at all.
 - `file` is the path as Scalafix has it, which can have a `/./` in it.
 
-A value at the limit or over, that Scalafix printed nothing about for that file, line, column and rule, is accepted. Use a new file for each run, and not with `--diff` or `--diff-base`:
+A value at the limit or over, that Scalafix printed nothing about for that file, line, column and rule, is accepted. The list doesn't say what the limits were, so give Scalafix your own with `--config`. Otherwise it uses those in the project's `.scalafix.conf`. Use a new file for each run, and not with `--diff` or `--diff-base`:
 those also hide problems, and they would look accepted. pejla still has to read the reason, and if the comment names what it accepts, from the code.
 
 ## Test and try it

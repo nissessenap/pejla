@@ -159,7 +159,7 @@ class Function(val tree: Tree, ownName: String, mods: List[Mod], clauses: List[T
   private def isImplicit(clause: Term.ParamClause): Boolean =
     clause.mod.nonEmpty || clause.values.exists(_.mods.exists(m => m.is[Mod.Implicit] || m.is[Mod.Using]))
 
-  def complexity: Int = {
+  lazy val complexity: Int = {
     def count(t: Tree): Int = own(t).map(count).sum + (t match {
       case p: Pat.ExtractInfix                           => -(if (isLogicName(p.op)) 1 else 0) // not an operator
       case _: Term.If | _: Term.While | _: Term.Do | _: Term.For | _: Enumerator.Guard => 1
@@ -179,7 +179,7 @@ class Function(val tree: Tree, ownName: String, mods: List[Mod], clauses: List[T
   }
 
   /** The depth, and the first line that is that deep. */
-  def nesting: (Int, Int) = {
+  lazy val nesting: (Int, Int) = {
     def blocks(t: Tree, depth: Int): List[(Int, Int)] = {
       val inside = t match {
         case _: Term.If | _: Term.While | _: Term.Do | _: Term.For => depth + 1
@@ -199,7 +199,7 @@ class Function(val tree: Tree, ownName: String, mods: List[Mod], clauses: List[T
   }
 
   /** Most `&&` and `||` in one expression, also in the arguments of a call, and the first line that has that many. */
-  def conditional: (Int, Int) = {
+  lazy val conditional: (Int, Int) = {
     def inside(t: Tree): List[Tree] = own(t).flatMap(c => c :: inside(c))
     def count(t: Tree): Int = (if (isLogic(t)) 1 else 0) + own(t).filterNot(isCode).map(count).sum
     inside(tree).filter(isLogic).map(t => (count(t), t.pos.startLine + 1)).maxByOption(_._1).getOrElse((0, 0))
@@ -235,7 +235,7 @@ class Function(val tree: Tree, ownName: String, mods: List[Mod], clauses: List[T
   private def own(t: Tree): List[Tree] = t.children.filter(c => Function.of(c).isEmpty && !c.is[Mod.Annot])
 
   /** Lines with code in the body, so neither blank ones nor comments. Its own braces don't count either. */
-  def length: Int = body.iterator
+  lazy val length: Int = body.iterator
     .flatMap { b =>
       val all = code(b).toList
       val isBlock = b.is[Term.Block] || b.is[Ctor.Block] || b.is[Term.PartialFunction]
