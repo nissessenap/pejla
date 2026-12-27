@@ -13,3 +13,4 @@ libraryDependencies ++= Seq(
 
 // Scalafix compiles a rule that is given as source, and needs the real class path for it.
 Test / fork := true
+Test / envVars := Map("PEJLA_LIST" -> (target.value / "list.txt").getAbsolutePath)

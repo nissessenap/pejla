@@ -60,6 +60,7 @@ class PejlaTest extends munit.FunSuite {
     check("complexity", 2, "def f = x match { case 1 => 1; case y => y }")
     check("complexity", 3, "def f = x match { case 1 if y => 1; case y if y > 2 => 2; case _ => 3 }")
     check("complexity", 1, "def f = x match { case y @ _ => y }")
+    check("complexity", 2, "def f = x match { case a && b => 1; case _ => 2 }")
     assertEquals(values("object A { def &&(a: Int) = a }")("A.&&")("complexity"), 1)
     check("complexity", 2, "def f = try a catch { case e: Exception => b }")
   }
@@ -122,6 +123,7 @@ class PejlaTest extends munit.FunSuite {
   test("names in Scala 3, and types with comments") {
     def names(code: String) = values(s"object A {\n$code\n}", "3.3.6").keySet
     assertEquals(names("given x: Ord[Int] with { def f(a: Int) = a }\ngiven Ord[Long] with { def f(a: Int) = a }"), Set("A.x.f", "A.Ord[Long].f"))
+    assertEquals(names("given Ord[Int] = new Ord[Int] { def f = 1 }"), Set("A.Ord[Int].f"))
     val found = run("object A {\nextension (a: Int) def z(b: String) = 1\nextension (a: Long) { def z = 1; def y = 2 }\n}", "Pejla.length = 1", "3.3.6").messages
     assertEquals(found.map(_.split(": ").last).sorted, List("A.y(Long)", "A.z(Int, String)", "A.z(Long)"))
     val commented = run("object A { def f(a: Map[Int, // why\n String]) = a }", "Pejla.length = 1").messages
@@ -178,6 +180,11 @@ class PejlaTest extends munit.FunSuite {
     assertEquals(problems(s"$f {\na $ok\n}"), 1)
   }
 
+  test("scalafix:ok on the first line in Scala 3") {
+    val code = s"object A:\n  ${tooMany.stripSuffix("a")} // scalafix:ok Pejla.arguments\n    val b = a\n    b\n"
+    assertEquals(run(code, scalaVersion = "3.3.6"), Result(Set.empty, Nil))
+  }
+
   test("a function starts after its annotations") {
     val code = s"object A {\n@deprecated(\n  \"a\")\n// c\nprivate $tooMany // scalafix:ok Pejla.arguments\n}"
     assertEquals(run(code), Result(Set.empty, Nil))
@@ -192,20 +199,21 @@ class PejlaTest extends munit.FunSuite {
   }
 
   test("the list also has what is suppressed") {
-    val list = Files.createTempFile(Path.of("target").toAbsolutePath, "pejla", ".txt")
-    val code = s"object A {\n$tooMany // scalafix:ok Pejla.arguments\n$other\n}"
-    val shown = run(code, s"""Pejla.list = "$list"""").messages
-    val lines = Files.readAllLines(list).asScala.toList
+    val before = listed().size
+    val shown = run(s"object A {\n$tooMany // scalafix:ok Pejla.arguments\n$other\n}").messages
+    val lines = listed().drop(before)
     assertEquals(shown.size, 1)
     assertEquals(lines.size, 2)
     assert(lines.exists(_.endsWith(s"A.scala:3:1: [Pejla.arguments] ${shown.head}")), lines)
     assert(lines.exists(_.contains("A.scala:2:1: [Pejla.arguments] arguments 5, limit 5, lines 2-2: A.f(")), lines)
   }
 
-  test("a list that can't be written is an error") {
-    val errors = run(s"object A { $tooMany }", "Pejla.list = \"/no/such/folder/list\"").errors
-    assert(errors.exists(_ != ScalafixError.LinterError), errors)
-    assert(run("object A", "Pejla.list = \"list\"").errors.nonEmpty)
+  // In build.sbt, as it can only be set from outside.
+  private def listed(): List[String] = Files.readAllLines(Path.of(sys.env("PEJLA_LIST"))).asScala.toList
+
+  test("a very long expression") {
+    val sum = List.fill(5000)("a").mkString(" + ")
+    assertEquals(values(s"object A { def f = $sum }")("A.f")("complexity"), 1)
   }
 
   test("Scalafix can load the rule from its source, as pejla will") {

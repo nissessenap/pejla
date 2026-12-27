@@ -1,28 +1,21 @@
 package pejla
 
-import java.nio.file.{Files, Paths, StandardOpenOption}
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
+import java.nio.file.{Path, Paths, StandardOpenOption}
+import java.util.concurrent.FutureTask
 import metaconfig.{ConfDecoder, ConfError, Configured}
 import metaconfig.generic.{deriveDecoder, deriveSurface, Surface}
 import scala.meta._
 import scala.meta.tokens.Token
 import scalafix.v1._
 
-/** The limits are the first bad value of each, so 5 arguments is a problem. 0 reports every function.
-  *
-  * `list` is the absolute path of a file to add every problem to, also those that `scalafix:off` hides.
-  */
-case class Settings(
-    complexity: Int = 9,
-    nesting: Int = 4,
-    arguments: Int = 5,
-    length: Int = 70,
-    conditional: Int = 2,
-    list: Option[String] = None
-)
+/** The first bad value of each, so 5 arguments is a problem. 0 reports every function. */
+case class Limits(complexity: Int = 9, nesting: Int = 4, arguments: Int = 5, length: Int = 70, conditional: Int = 2)
 
-object Settings {
-  implicit val surface: Surface[Settings] = deriveSurface
-  implicit val decoder: ConfDecoder[Settings] = deriveDecoder(Settings()).noTypos
+object Limits {
+  implicit val surface: Surface[Limits] = deriveSurface
+  implicit val decoder: ConfDecoder[Limits] = deriveDecoder(Limits()).noTypos
 }
 
 /** pejla reads `message`, so a change to it is a change for pejla too. */
@@ -32,31 +25,39 @@ case class Problem(metric: String, value: Int, limit: Int, position: Position, w
 }
 
 /** One file, as pejla gives it to Scalafix as source. How to count is described in docs/reference/counting-rules.md. */
-class Pejla(settings: Settings) extends SyntacticRule("Pejla") {
-  def this() = this(Settings())
+class Pejla(limits: Limits) extends SyntacticRule("Pejla") {
+  def this() = this(Limits())
 
   override def description: String = "Finds functions that are complex, deeply nested or long, or have many arguments or long conditions"
   override def isLinter: Boolean = true
   override def withConfiguration(config: Configuration): Configured[Rule] =
-    config.conf.getOrElse("Pejla")(settings).andThen { s =>
-      if (s.list.forall(Paths.get(_).isAbsolute)) Configured.ok(new Pejla(s))
-      else ConfError.message("Pejla.list must be an absolute path").notOk
-    }
+    if (list.forall(_.isAbsolute)) config.conf.getOrElse("Pejla")(limits).map(new Pejla(_))
+    else ConfError.message("PEJLA_LIST must be an absolute path").notOk
+
+  /** A file to add every problem to, also those that `scalafix:off` hides. Not in the config, as then a repo could write to any file. */
+  private val list: Option[Path] = sys.env.get("PEJLA_LIST").map(Paths.get(_))
 
   override def fix(implicit doc: SyntacticDocument): Patch = {
-    val found = Function.allIn(doc.tree).flatMap(problems)
-    settings.list.foreach(write(_, found))
+    // A long chain of operators is as deep as it is long, too much for a normal stack.
+    val tree = doc.tree
+    val task = new FutureTask(() => Function.allIn(tree).flatMap(problems))
+    new Thread(null, task, "pejla", 1L << 30).start()
+    val found = task.get()
+    list.foreach(write(_, found))
     found.map(Patch.lint).asPatch
   }
 
   /** As Scalafix prints them, but without the severity, as a config can change that. */
-  private def write(list: String, found: List[Problem]): Unit = synchronized {
+  private def write(list: Path, found: List[Problem]): Unit = {
     val lines = found.map { p =>
       val at = p.position
       s"${at.input.syntax}:${at.startLine + 1}:${at.startColumn + 1}: [Pejla.${p.metric}] ${p.message}\n"
     }
-    Files.writeString(Paths.get(list), lines.mkString, StandardOpenOption.CREATE, StandardOpenOption.APPEND)
-    ()
+    // In one go, as a build can run the rule on several modules at the same time.
+    val bytes = ByteBuffer.wrap(lines.mkString.getBytes("UTF-8"))
+    val file = FileChannel.open(list, StandardOpenOption.CREATE, StandardOpenOption.APPEND)
+    try while (bytes.hasRemaining) file.write(bytes)
+    finally file.close()
   }
 
   private def problems(f: Function): List[Problem] = {
@@ -67,11 +68,11 @@ class Pejla(settings: Settings) extends SyntacticRule("Pejla") {
     def problem(metric: String, value: Int, limit: Int, where: String = lines) =
       Option.when(value >= limit)(Problem(metric, value, limit, f.position, s"$where: ${f.signature}"))
     List(
-      problem("complexity", f.complexity, settings.complexity),
-      problem("nesting", nesting, settings.nesting, at("deepest", deepest)),
-      f.arguments.flatMap(problem("arguments", _, settings.arguments)),
-      problem("length", f.length, settings.length),
-      problem("conditional", conditional, settings.conditional, at("longest", longest))
+      problem("complexity", f.complexity, limits.complexity),
+      problem("nesting", nesting, limits.nesting, at("deepest", deepest)),
+      f.arguments.flatMap(problem("arguments", _, limits.arguments)),
+      problem("length", f.length, limits.length),
+      problem("conditional", conditional, limits.conditional, at("longest", longest))
     ).flatten
   }
 }
@@ -107,6 +108,8 @@ class Function(val tree: Tree, name: String, mods: List[Mod], clauses: List[Term
     case _: Ctor.Secondary                                     => Some("this")
     case g: Defn.Given if g.name.value.isEmpty                 => Some(g.templ.inits.map(i => text(i.tpe)).mkString(" with "))
     case g: Defn.Given                                         => Some(g.name.value)
+    case g: Defn.GivenAlias if g.name.value.isEmpty            => Some(text(g.decltpe))
+    case g: Defn.GivenAlias                                    => Some(g.name.value)
     case d: Stat.WithMods with Member if d.name.value.nonEmpty => Some(d.name.value)
     case _                                                     => None
   }
@@ -121,6 +124,7 @@ class Function(val tree: Tree, name: String, mods: List[Mod], clauses: List[Term
 
   def complexity: Int = {
     def count(t: Tree): Int = own(t).map(count).sum + (t match {
+      case p: Pat.ExtractInfix                           => -(if (isLogicName(p.op)) 1 else 0) // not an operator
       case _: Term.If | _: Term.While | _: Term.Do | _: Term.For | _: Enumerator.Guard => 1
       case Case(pattern, None, _) if matchesAll(pattern) => 0
       case n: Term.Name if isLogicName(n)                => 1
