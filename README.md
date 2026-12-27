@@ -39,8 +39,8 @@ Pre-alpha. `pejla review` works for Go, with [revive](https://github.com/mgechev
 
 ```sh
 go install github.com/NissesSenap/pejla/cmd/pejla@main
-pejla review --all                          # problems in the whole repo
 pejla review --base origin/main  # problems in the functions you touched
+pejla review --all               # problems in the whole repo
 ```
 
 **[How to use pejla](docs/guide.md):** read the output, accept a problem, run it in CI and with a coding agent, and what doesn't work yet.

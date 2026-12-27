@@ -31,8 +31,8 @@ func TestNoLongerAccepted(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			emptyRepo(t)
 			write(t, c.before)
-			git(t, "add .")
-			git(t, "-c user.name=t -c user.email=t@example.com commit -qm base")
+			runGit(t, "add .")
+			runGit(t, "-c user.name=t -c user.email=t@example.com commit -qm base")
 			write(t, c.after)
 			report, err := Run(t.Context(), ".", "main")
 			if err != nil {
@@ -58,9 +58,9 @@ func TestAll(t *testing.T) {
 	} {
 		writeFile(t, name, code)
 	}
-	git(t, "add .")
-	git(t, "-c user.name=t -c user.email=t@example.com commit -qm base")
-	git(t, "rm -q removed.go")
+	runGit(t, "add .")
+	runGit(t, "-c user.name=t -c user.email=t@example.com commit -qm base")
+	runGit(t, "rm -q removed.go")
 	remove(t, "deleted.go")
 	writeFile(t, "new å.go", f)
 	const want = "committed.go, new å.go, sub/deep.go, generated gen.go, excluded sub/vendor/v.go"
@@ -81,8 +81,8 @@ func TestAllErrors(t *testing.T) {
 		t.Errorf("empty repo: %s", got)
 	}
 	write(t, "package a\n")
-	git(t, "add .")
-	git(t, "update-index --skip-worktree a.go")
+	runGit(t, "add .")
+	runGit(t, "update-index --skip-worktree a.go")
 	remove(t, "a.go")
 	if got := all(t, "."); !strings.Contains(got, "sparse checkout") {
 		t.Errorf("a file that git left out of the checkout: %s", got)
@@ -110,10 +110,10 @@ func emptyRepo(t *testing.T) {
 	t.Helper()
 	t.Chdir(t.TempDir())
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
-	git(t, "init -q -b main")
+	runGit(t, "init -q -b main")
 }
 
-func git(t *testing.T, args string) {
+func runGit(t *testing.T, args string) {
 	t.Helper()
 	if out, err := exec.Command("git", strings.Fields(args)...).CombinedOutput(); err != nil {
 		t.Fatalf("git %s: %v\n%s", args, err, out)
