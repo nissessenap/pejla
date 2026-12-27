@@ -50,7 +50,8 @@ func (s span) shared(other span) int { return min(s.end, other.end) - max(s.star
 // mostlyIn says if at least half of it is in the other one.
 func (s span) mostlyIn(other span) bool { return 2*s.shared(other) >= s.length() }
 
-// repeat is a number of equal tokens that begin at each of the starts, which are in order.
+// repeat is a number of equal tokens that begin at each of the starts, which are in order. At least two of the places
+// don't overlap.
 type repeat struct {
 	starts []int
 	length int
@@ -116,18 +117,18 @@ const many = 100
 // extend adds the longest repeat with all the starts, which have at least length tokens in common. Then it does the
 // same for those of them that have more in common.
 func (c *corpus) extend(found []repeat, starts []int, length int) []repeat {
-	longest := math.MaxInt
 	if len(starts) > many {
-		starts = apart(starts, length)
-		longest = smallestGap(starts)
+		starts = thin(starts, length)
 	}
 	if len(starts) < 2 {
 		return found
 	}
-	for length < longest && c.sameAt(starts, length) {
+	// Stop also where one place reaches the next, as they are copies up to there, though what follows is equal too.
+	stop := nextGap(starts, length)
+	for length < stop && c.sameAt(starts, length) {
 		length++
 	}
-	if r := (repeat{apart(starts, length), length}); c.bigEnough(r) {
+	if r := (repeat{thin(starts, length), length}); c.bigEnough(r) {
 		found = append(found, r)
 	}
 	next := map[int][]int{}
@@ -158,17 +159,32 @@ func apart(starts []int, length int) []int {
 	return kept
 }
 
-// smallestGap is how long the places can be before one goes into the next.
-func smallestGap(starts []int) int {
-	gap := math.MaxInt
+// thin leaves out most of the starts where the places overlap. The last one in a row of them stays, as what comes
+// after equal lines can be a copy too.
+func thin(starts []int, length int) []int {
+	kept := starts[:1:1]
 	for i, start := range starts[1:] {
-		gap = min(gap, start-starts[i])
+		last := i+2 == len(starts) || start+length <= starts[i+2]
+		if last || kept[len(kept)-1]+length <= start {
+			kept = append(kept, start)
+		}
 	}
-	return gap
+	return kept
+}
+
+// nextGap is the shortest distance from one start to the next that is at least length.
+func nextGap(starts []int, length int) int {
+	next := math.MaxInt
+	for i, start := range starts[1:] {
+		if gap := start - starts[i]; gap >= length {
+			next = min(next, gap)
+		}
+	}
+	return next
 }
 
 func (c *corpus) bigEnough(r repeat) bool {
-	if len(r.starts) < 2 || r.length < minTokens {
+	if r.length < minTokens || len(apart(r.starts, r.length)) < 2 {
 		return false
 	}
 	return slices.ContainsFunc(r.starts, func(start int) bool { return c.lines(span{start, start + r.length}) >= minLines })
@@ -238,10 +254,10 @@ func (g *grouping) find(file int, place span) (group int, ok bool) {
 	return members[i].group, true
 }
 
-// addTo leaves out places that the group already has most of. That happens in code that repeats itself.
+// addTo leaves out places when the group already has a place with more than half of it. That happens in code that repeats itself.
 func (c *corpus) addTo(g *grouping, group int, places []span) {
 	for _, place := range places {
-		if slices.ContainsFunc(g.groups[group], place.mostlyIn) {
+		if slices.ContainsFunc(g.groups[group], func(other span) bool { return 2*place.shared(other) > place.length() }) {
 			continue
 		}
 		g.groups[group] = append(g.groups[group], place)

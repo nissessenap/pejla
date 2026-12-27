@@ -2,6 +2,7 @@ package copies
 
 import (
 	"fmt"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"testing"
@@ -48,6 +49,7 @@ func TestFind(t *testing.T) {
 	x, y := block("x", 10, 75), block("y", 10, 75)
 	long := block("p", 20, 100) + x + block("q", 20, 100)
 	few := block("y", 9, 74)
+	b8, row := block("b", 8, 114), "{0, 0, 0, 0},\n"
 	tail := strings.Join(strings.SplitAfter(block("q", 20, 100), "\n")[8:], "")
 	half := strings.Join(strings.SplitAfter(x, "\n")[:5], "")
 
@@ -64,6 +66,11 @@ func TestFind(t *testing.T) {
 		{"in one file", []string{"a\n" + x + "b\n" + x}, []string{"10: a2-11 a13-22"}},
 		{"directly after each other", []string{x + x}, []string{"10: a1-10 a11-20"}},
 		{"three after each other", []string{x + x + x}, []string{"10: a1-10 a11-20 a21-30"}},
+		{"after each other, and then the start again", []string{x + x + "x0\n"}, []string{"10: a1-10 a11-20"}},
+		{"four after each other, and then the start again", []string{x + x + x + x + "x0\n"}, []string{"11: a1-11 a11-20 a21-31 a31-41"}},
+		{"three and two after each other", []string{b8 + b8 + b8 + "u1", b8 + b8 + "u2"}, []string{"16: a1-16 a9-24 b1-16"}},
+		{"after different numbers of equal lines", []string{strings.Repeat(row, 200) + long, strings.Repeat(row, 205) + long},
+			[]string{"200: a1-200 b1-200", "58: a193-250 b198-255"}},
 		{"not from one file into the next", []string{half, x[len(half):], x}, nil},
 		{"one different word", []string{x, strings.Replace(x, "x30", "z", 1)}, nil},
 		{"two groups", []string{x + "a\n" + y, y + "b\n" + x}, []string{"10: a1-10 b12-21", "10: a12-21 b1-10"}},
@@ -75,7 +82,7 @@ func TestFind(t *testing.T) {
 		{"a part of it in a third place", []string{long, x, long}, []string{"50: a1-50 b1-10 c1-50"}},
 		{"a part twice in the same copy", []string{long + x, long + x}, []string{"60: a1-60 b1-60"}},
 		{"equal parts, and then a longer copy that starts at the second", []string{x + x + x + y, "a\n" + x + x + y},
-			[]string{"30: a1-10 a11-40 b2-31"}},
+			[]string{"30: a1-20 a11-40 b2-31"}},
 		{"a longer copy has all but a little", []string{long, long + few, block("q", 20, 100) + few}, []string{"50: a1-50 b1-50 c1-29"}},
 		{"what is left is a copy too", []string{long, long + y, block("q", 20, 100) + y}, []string{"50: a1-50 b1-50", "30: b31-60 c1-30"}},
 		{"a longer copy has less than half", []string{long, long + few, tail + few}, []string{"50: a1-50 b1-50", "21: b39-59 c1-21"}},
@@ -109,6 +116,64 @@ func TestEqualLines(t *testing.T) {
 	}
 }
 
+// TestRandom compares with a slow and simple search, in files that are put together from a few blocks.
+func TestRandom(t *testing.T) {
+	for seed := range uint64(200) {
+		c := randomCorpus(t, rand.New(rand.NewPCG(seed, 0)))
+		found := make([]bool, len(c.tokens))
+		for _, r := range c.repeats() {
+			for _, start := range r.starts {
+				copy(found[start:], slices.Repeat([]bool{true}, r.length))
+			}
+		}
+		for _, r := range c.simpleRepeats() {
+			if slices.Contains(found[r.starts[0]:][:r.length], false) || slices.Contains(found[r.starts[1]:][:r.length], false) {
+				t.Fatalf("seed %d: %d tokens at %v are equal, but not found", seed, r.length, r.starts)
+			}
+		}
+	}
+}
+
+func randomCorpus(t *testing.T, random *rand.Rand) *corpus {
+	c := &corpus{ids: map[string]int{}}
+	for range 3 {
+		var code strings.Builder
+		for range random.IntN(8) {
+			i := random.IntN(5)
+			code.WriteString(block(string(rune('p'+i)), 3+2*i, 20+20*i))
+		}
+		if err := c.add(Go, File{Code: []byte(code.String())}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return c
+}
+
+// simpleRepeats compares every place with every other one.
+func (c *corpus) simpleRepeats() []repeat {
+	var found []repeat
+	for i := range c.tokens {
+		for j := i + 1; j < len(c.tokens); j++ {
+			if i > 0 && c.tokens[i-1].id == c.tokens[j-1].id {
+				continue // it starts further up
+			}
+			if r := (repeat{[]int{i, j}, c.equal(i, j)}); c.bigEnough(r) {
+				found = append(found, r)
+			}
+		}
+	}
+	return found
+}
+
+// equal counts the equal tokens from i and j, until the first place reaches the second.
+func (c *corpus) equal(i, j int) int {
+	n := 0
+	for i+n < j && c.tokens[i+n].id == c.tokens[j+n].id {
+		n++
+	}
+	return n
+}
+
 func TestColumn(t *testing.T) {
 	x := block("x", 10, 75)
 	problems, err := Find(Go, []File{{"a", []byte("func a() { " + x)}, {"b", []byte("func b() {\n\t" + x)}})
@@ -135,6 +200,8 @@ func TestGoTokens(t *testing.T) {
 		{`a/b /* c " */ d`, []string{"a", "/", "b", "d"}},
 		{`a+/* c */b`, []string{"a", "+", "b"}},
 		{`f(1, &b)...`, []string{"f", "(", "1", ",", "&", "b", ")", "..."}},
+		{`1.5+x.y1.z`, []string{"1.5", "+", "x", ".", "y1", ".", "z"}},
+		{`a[1:]...`, []string{"a", "[", "1", ":", "]", "..."}},
 		{"åäö\u00a0世界", []string{"åäö", "世界"}},
 		{`"a`, nil},
 		{"\"a\n\"", nil},

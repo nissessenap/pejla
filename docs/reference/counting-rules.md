@@ -66,13 +66,14 @@ In Scala, copies of 50-75 tokens were mostly argument lists. From 75 they were b
 
 The same for every language, apart from what a comment and a string look like:
 
-- **A copy** is the same tokens in the same order: at least 75, and 10 lines in at least one of the places. Comments, spaces and where the lines break make no difference.
+- **A copy** is the same tokens in the same order: at least 75, and 10 lines in at least one of the places. Comments, line breaks and spaces make no difference, except that signs without a space between them are
+  one token: `*-` and `* -` differ.
 - **A token** is a word, a sign such as `:=` or `{`, or a whole string, however many lines it has. So a long text copied by itself is not copied code. jscpd looks inside strings.
 - **Lines** are counted from the first to the last, also blank ones and comments. The first and last one can be only partly the same, so a copy often starts in the
   middle of a line. `column` says where.
 - **One problem for all places with the same code.** If a third place has only a part of a long copy, it's listed with the long copy, with its own lines. If two long copies share a part, they are still
   two problems, and other places with that part go with one of them.
-- **In code that repeats itself,** such as a table with many equal lines, one part is a copy of another. The places can overlap a little, but none has half of its code in another one.
+- **In code that repeats itself,** such as a table with many equal lines, one part is a copy of another. The places can overlap, but none has more than half of its code in another one.
 
 ## Generated and skipped files
 

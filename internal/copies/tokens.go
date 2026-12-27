@@ -2,6 +2,7 @@ package copies
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -66,7 +67,7 @@ func (l Language) next(code string) (length int, isToken bool) {
 	if n := leading(code, unicode.IsSpace); n > 0 {
 		return n, false
 	}
-	if n := leading(code, inWord); n > 0 {
+	if n := word(code); n > 0 {
 		return n, true
 	}
 	if n := l.sign(code); n > 0 {
@@ -74,6 +75,16 @@ func (l Language) next(code string) (length int, isToken bool) {
 	}
 	_, n := utf8.DecodeRuneInString(code) // a bracket, a comma and so on, one at a time
 	return n, true
+}
+
+var number = regexp.MustCompile(`^[0-9]\w*\.[0-9]\w*`)
+
+// word gives the length of a word or a number, which can have a decimal point.
+func word(code string) int {
+	if decimal := number.FindString(code); decimal != "" {
+		return len(decimal)
+	}
+	return leading(code, inWord)
 }
 
 // sign gives the length of a sign such as := or &&, which can have a comment directly after it.

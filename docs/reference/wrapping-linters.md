@@ -159,12 +159,15 @@ latest on that day, so newer than in [test repos](README.md#test-repos), except 
 | cobra `7e347144575b` | 790 | 691 (87%) | 691 | 26 | 17 | 0.05 s |
 | caddy `5d7ae8cad659` | 6,482 | 5,491 (85%) | 5,612 | 191 | 122 | 0.5 s |
 | hugo `a6bbad429353` | 12,998 | 7,981 (61%) | 7,981 | 338 | 124 | 0.7 s |
-| prometheus `af9983c9b63d` | 51,718 | 45,752 (88%) | 46,064 | 1,686 | 916 | 1.5 s |
+| prometheus `af9983c9b63d` | 51,718 | 45,849 (89%) | 45,990 | 1,686 | 910 | 1.5 s |
 | cli `0c8853fe5d5b` | 57,355 | 46,636 (81%) | 46,733 | 2,206 | 781 | 1.0 s |
 
 - **Why jscpd finds more:** it splits strings into words, and hugo's tests have whole web pages in strings. In four others that we looked at by hand, it had also counted code at the ends that differs
   between the places, and what is equal was fewer than 75 tokens.
 - **Fewer problems than pairs,** as all places with the same code are one problem.
-- **Words and signs:** the same as Go's own scanner gives, in all 3,369 Go files in the five repos, also generated ones.
-- **Most copies are in tests.** 1,617 of the 1,960 problems have only test files.
+- **Words and signs:** compared with Go's own scanner on all 3,369 Go files in the five repos, also generated ones, 900 of 6.2 million tokens differ. Those are numbers such as `1e-3`, which
+  are three tokens here, and signs without a space between them, such as `...*`, which are one.
+- **Most copies are in tests.** 1,612 of the 1,954 problems have only test files.
+- **Copies directly after each other** are the hard part. The first version missed two pairs in prometheus, though its tests passed. Now a test compares with a slow and simple search on random code.
+- **Many files that are nearly the same are slow:** 800 made-up files with 5,000 tokens each, and one different word in each, took 25 s.
 - **Memory:** up to 0.4 GB, for prometheus. Kubernetes, with 10,082 files, took 12 s and 2.4 GB.
