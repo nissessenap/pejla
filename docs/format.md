@@ -78,7 +78,7 @@ They say what is measured. CodeScene names the problem instead:
 | `length` | 80 | Lines in a function's body, in Go also comments and blank ones | Large Method |
 | `conditional` | 2 | Most `&&` and `\|\|` in one expression | Complex Conditional |
 | `file-length` | 1000 | Lines in a file | Lines of Code in a File |
-| `copy` | 10 | Lines of copied code | Code Duplication. Theirs also looks at which copies are changed together |
+| `copy` | 10 | Lines of copied code, from about 75 tokens (words and signs) | Code Duplication. Theirs also looks at which copies are changed together |
 
 These are limits for Go. The others are in [counting rules](reference/counting-rules.md#limits). Numbers can differ from CodeScene's, as the counting does.
 
@@ -88,7 +88,7 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 ## Rules
 
 - **A report lists all functions,** also healthy ones. Hotspots, the score and a later comparison with main need their values. [A review](#what-a-review-shows) only lists those that
-  were touched, so it can't be sent to the server.
+  were touched, so it must not be sent to the server.
 - **0 means measured, and none.** Linters say nothing about a 0, so pejla fills it in when the linter covers the function. A value that nothing measured is left out.
 - **Accepted problems are always included.** The CLI and the UI choose if they are shown.
 - **A problem is accepted when all its places are.** For copied code, that means every copy.
@@ -98,7 +98,7 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 - **Lines and columns start at 1,** and `last_line` is included. Paths are from the root of the repo, with `/`.
 - **A place points to its function** with file, first line and column. Two functions can start on the same line.
 - **Matching a function with an older version** uses file, name and `parameters` (their types). If those are equal, as for two `init` in one Go file, their order decides.
-- **A function without a name has `""`.** No `function` at all means that the place is not in one.
+- **A function without a name has `""`.** No `function` at all means that the place is not in one that is listed.
 - **Skipped files are listed,** with the reason `generated` or `excluded`. A file that can't be read is an error, and gives no report.
 - **No code and no linter messages,** as a message can contain code. The reason for accepting is the only free text. **Decided:** it is sent to the server too,
   so that the UI can show why.
@@ -106,7 +106,8 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 
 ## What a review shows
 
-For `pejla review`, `functions` has only those that the change touched. A changed doc comment counts, as it can hold a `//nolint`.
+For `pejla review`, `functions` has only those that the change touched. A changed doc comment counts, as it can hold a `//nolint`. When a comment that accepts
+problems is removed, everything it can have covered counts: all functions in the file for a `//nolint` above `package`, and all below it for a `//revive:disable`.
 
 - Problems in the functions that a change touched.
 - Problems for a whole file, or outside any function, in the files it touched.
@@ -117,22 +118,25 @@ For `pejla review`, `functions` has only those that the change touched. A change
 | | Values | First and last line | Accepted |
 |---|---|---|---|
 | Go | revive, built in, with limit 0, but 1 for `length` and `file-length`, as 0 turns those off. For nesting, one rule for each level | Go's parser | Go's parser finds the comments |
-| Scala | Our own rule | Our own rule | Our own rule |
+| Scala | Our own rule. Not `cognitive` or `file-length` yet | Our own rule | Our own rule lists all problems, and Scalafix only those that aren't accepted. pejla reads the reason from the code |
 | Python | ruff with low limits, complexipy | complexipy | ruff `--ignore-noqa` and complexipy `--no-ignore`, compared with a normal run. pejla reads the reason from the line |
 | TypeScript | eslint with limit 0 | `max-lines-per-function` counts every line, so the last line can be worked out | In the output, with the reason |
 
 - **`copy`** comes from pejla's own check, for all languages.
 - **`length` 1, and `arguments` without names,** come from Go's parser. revive can't give a length of 1, and counts `func f(int, string)` as 0 arguments.
+- **`nesting`** in Go also covers functions in the first line of a statement, such as `if err := retry(func() error {...}); err != nil`. revive skips those, so pejla runs revive's rule on them.
 - **`conditional`** is every `&&` and `||` in a whole condition, also in parentheses and in the arguments of a call. A function inside the condition is counted on its own. Outside any
   function, the place is the whole file, with `line`. pejla counts with Go's parser, and our own rule will do it in Scala. For TypeScript, sonarjs also counts `? :`, and counts the arguments of a call on their own. ruff counts
   the parts and not the signs, so one more, and only looks at `if`.
 - **A linter's own ignore comments** hide a problem completely, such as `//revive:disable`. pejla gives the linter a copy of those files where the
   comment does nothing. For Go it then runs revive once more with the comments on, and what disappears is accepted.
+  That works only for what revive counts: `conditional`, and `arguments` without names, need a `//nolint`. Scala does it another way, see the table.
 
 **Known gaps:**
 
 - **Go functions kept in a variable** (`var run = func() {...}`) only get `nesting` and `conditional`, as revive doesn't measure the rest. Functions inside another
-  value, such as `&cobra.Command{Run: func() {...}}`, are not listed.
+  value, such as `&cobra.Command{Run: func() {...}}`, are not listed. Their `nesting` and `conditional` problems are, without `function` and with the lines of the inner one, so
+  a review shows them when anything in the file changed.
 - **Python:** complexipy doesn't list a function inside another, so its problems land on the outer one.
 - **TypeScript:** an arrow function with arguments on several lines gets the wrong lines, as eslint points at the `=>`. A function that is called where it is
   written gets no length.

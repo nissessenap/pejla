@@ -22,12 +22,14 @@ from its rule files downloaded in December 2026. The file for JavaScript stands 
 
 **Where pejla's plan differs from CodeScene's limits:**
 
-- **Copied code:** exact copies only, of at least 10 lines and about 75 tokens. CodeScene also counts functions that are 75% similar.
-- **Arguments of a constructor:** the same limit as for other functions, so from 5 and not 6, as the linters have one limit for both. In Scala the arguments of the class itself are not
+- **Copied code:** exact copies only, of at least 10 lines and about 75 tokens. CodeScene also counts functions that are 75% similar. Near copies take far more code to find,
+  and shorter ones were mostly argument lists in Scala.
+- **Arguments of a constructor:** the same limit as for other functions, so from 5 and not 6, as the linters have one limit for both, and our Scala rule does the same. In Scala the arguments of the class itself are not
   measured, only those of extra constructors (`def this`).
 - **Long conditions:** in any expression, also a `return`. CodeScene [describes it](https://codescene.io/docs/guides/technical/code-health.html) as one inside an `if`, `for` or `while`, with several `&&` or `||`. Its
-  rule files don't say if the 2 means signs or parts. We count signs.
-- **No rule yet:** average complexity in a file, bumpy road, and the second, higher limits.
+  rule files don't say if the 2 means signs or parts. We count signs,
+  and everywhere, as a long condition is as hard to read in a `return`.
+- **No rule yet:** average complexity in a file, bumpy road, the second, higher limits, and lines in a file for Scala. Bumpy road gave too many hits in our test. The others are not started.
 
 CodeScene's rule files don't say if a value exactly at the limit counts. Counting it is our choice, except for arguments, where the name says that 4 is the most allowed.
 
@@ -41,7 +43,7 @@ In Scala, copies of 50-75 tokens were mostly argument lists. From 75 they were b
 - **Complexity:** as gocyclo v0.6.0. 1, plus one for each `if`, `for`, `case`, `&&` and `||`. `default` adds nothing.
 - **Cognitive complexity:** as gocognit v1.3.0.
 - **Nesting:** the body is 0. `if`, `for`, `switch`, `select` and a closure add 1. `else if` and `case` add nothing.
-- **revive differs,** and is what we plan to use: `default` adds 1 to complexity, `else if` adds a level, and a closure starts again from 0.
+- **revive differs,** and is what pejla uses: `default` adds 1 to complexity, `else if` adds a level, and a closure starts again from 0.
 - **Arguments:** `a, b int` is 2. The receiver is not counted.
 - **Length:** first with every line, then without comments and blank lines. Otherwise deleting comments is a "fix".
 - **What is a function:** declared functions, and function literals directly in a package-level `var`. Closures in other values, such as

@@ -47,7 +47,7 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | Rules for Go, Python, TypeScript | Existing linters |
 | Whose linter config | Ours, next to the repo's own linters. One small adapter for each linter turns our limits into its settings, and its output into [the format](format.md) |
 | Go linter | [revive](https://github.com/mgechev/revive), built into pejla as a library and not run through golangci-lint |
-| Nesting in Go | As revive counts it, also that each `else if` is one level deeper |
+| Nesting in Go | As revive counts it, also that each `else if` is one level deeper. pejla uses the same rule on [functions that revive skips](format.md#where-it-comes-from) |
 | Rules for Scala | One small Scalafix rule of our own, as we found no linter that covers it well. pejla carries it, and gives it to the user's Scalafix |
 | Copied code | A small check of our own in pejla, the same for all languages. It finds exact copies |
 | Long conditions in Go and Scala | pejla counts them: with Go's parser, and in our Scala rule |
