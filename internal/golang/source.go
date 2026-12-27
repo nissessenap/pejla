@@ -165,6 +165,7 @@ func literals(d *ast.GenDecl, pos position) []*span {
 			if f, ok := ast.Unparen(value).(*ast.FuncLit); ok && i < len(v.Names) {
 				sp := newSpan(f, f.Type, doc, pos)
 				sp.name = v.Names[i].Name
+				sp.docLine = min(sp.docLine, pos(v.Names[i].Pos()).Line) // func can be on a line below it
 				spans = append(spans, sp)
 			} else {
 				spans = append(spans, unlisted(value, pos)...)

@@ -150,9 +150,27 @@ func TestPartialClone(t *testing.T) {
 	if _, _, err := Changes(t.Context(), dir, "HEAD~1", ""); err == nil {
 		t.Error("git fetched what was missing")
 	}
-	t.Setenv("GIT_LITERAL_PATHSPECS", "1")
-	if _, changes, err := Changes(t.Context(), origin, "HEAD~1", "a"); err != nil || len(changes) != 1 {
-		t.Errorf("%v %v", changes, err)
+}
+
+func TestSuffix(t *testing.T) {
+	for _, setting := range []string{"GIT_LITERAL_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_GLOB_PATHSPECS"} {
+		t.Run(setting, func(t *testing.T) {
+			dir, git, write := repo(t)
+			if err := os.Mkdir(filepath.Join(dir, "d"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			write("d/a.go", "1\n")
+			git("add", ".")
+			git("commit", "-qm", "base")
+			write("d/a.go", "2\n")
+			write("d/new.go", "1\n")
+			write("d/other", "1\n")
+			t.Setenv(setting, "1")
+			_, changes, err := Changes(t.Context(), dir, "main", ".go")
+			if err != nil || len(changes) != 2 {
+				t.Errorf("%v %v", changes, err)
+			}
+		})
 	}
 }
 

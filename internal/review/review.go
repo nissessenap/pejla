@@ -3,7 +3,6 @@ package review
 
 import (
 	"context"
-	"fmt"
 	"maps"
 	"os"
 	"slices"
@@ -40,9 +39,7 @@ func Run(ctx context.Context, dir, base string) (*format.Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := touchNoLongerAccepted(open, old, touched); err != nil {
-		return nil, fmt.Errorf("the version before the change: %w", err)
-	}
+	touchNoLongerAccepted(open, old, touched)
 	report.Functions = slices.DeleteFunc(report.Functions, func(f format.Function) bool { return !touched[placeOf(f)] })
 	report.Problems = slices.DeleteFunc(report.Problems, func(p format.Problem) bool {
 		return !slices.ContainsFunc(p.Places, func(p format.Place) bool {
@@ -97,19 +94,16 @@ func oldVersions(ctx context.Context, root string, changes map[string]git.Change
 
 // touchNoLongerAccepted adds functions with a problem that was accepted before the change and isn't now, though no
 // line in them changed. The comment that did it can be anywhere: above package, or a //revive:disable further up.
-func touchNoLongerAccepted(open map[string][]format.Problem, old map[string][]byte, touched map[place]bool) error {
+func touchNoLongerAccepted(open map[string][]format.Problem, old map[string][]byte, touched map[place]bool) {
 	for file, problems := range open {
 		was, err := acceptedIn(file, old[file])
-		if err != nil {
-			return err
-		}
 		for _, p := range problems {
-			if at := p.Places[0]; was[problem{at.Function, p.Rule}] {
+			at := p.Places[0]
+			if err != nil || was[problem{at.Function, p.Rule}] { // if the old version was broken, show too much
 				touched[placeAt(at)] = true
 			}
 		}
 	}
-	return nil
 }
 
 // problem is the same before and after a change. Two functions in a file can share a name, such as init. Then

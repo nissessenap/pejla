@@ -23,6 +23,8 @@ func TestNoLongerAccepted(t *testing.T) {
 		"revive after code":      {"package a\n\nvar x int //revive:disable\n\n" + f, "package a\n\nvar x int\n\n" + f, 1},
 		"revive enabled":         {"package a\n//revive:disable\n\nvar x int\n\n" + f, "package a\n//revive:disable\n\n//revive:enable\nvar x int\n\n" + f, 1},
 		"above a group":          {"package a\n\n//nolint:nestif\nvar (\nx int\nv = " + deep + ")\n", "package a\n\nvar (\nx int\nv = " + deep + ")\n", 1},
+		"old one was broken":     {"package a\n//nolint\n\nfunc {\n\n" + f, "package a\n//nolint\n\n" + f, 1},
+		"func below its name":    {"package a\n\n//nolint:nestif\nvar v =\n" + deep, "package a\n\nvar w =\n" + deep, 1},
 		"still accepted":         {"//nolint\npackage a\n\n" + f, "//nolint // why\npackage a\n\n" + f, 0},
 		"never accepted":         {"package a\n//nolint\n\nvar x int\n\n" + f, "package a\n\nvar x int\n\n" + f, 0},
 	} {

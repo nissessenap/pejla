@@ -297,9 +297,10 @@ func runWith(ctx context.Context, dir string, stdin io.Reader, args ...string) (
 	cmd.Stdin = stdin
 	// GIT_DIFF_OPTS wins over --unified. Without optional locks, git doesn't write to the index. A partial clone
 	// would download what is missing, and pejla makes no network calls. An older git only knows the second of those
-	// settings, which allows no protocol at all. The last two keep * working in a list of files.
+	// settings, which allows no protocol at all. The rest keep * working for files in any folder.
 	cmd.Env = append(os.Environ(), "LC_ALL=C", "GIT_DIFF_OPTS=", "GIT_OPTIONAL_LOCKS=0",
-		"GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=none", "GIT_LITERAL_PATHSPECS=0", "GIT_NOGLOB_PATHSPECS=0")
+		"GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=none", "GIT_LITERAL_PATHSPECS=0", "GIT_NOGLOB_PATHSPECS=0",
+		"GIT_GLOB_PATHSPECS=0")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
