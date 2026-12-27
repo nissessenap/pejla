@@ -78,16 +78,16 @@ class Pejla(limits: Limits) extends SyntacticRule("Pejla") {
 }
 
 /** Every `def`, also those without a body and those inside another. */
-class Function(val tree: Tree, name: String, mods: List[Mod], clauses: List[Term.ParamClause]) {
+class Function(val tree: Tree, name: String, mods: List[Mod], clauses: List[Term.ParamClause], body: Option[Tree]) {
 
   /** Without the annotations before it. All problems are here, so that one comment covers everything about the function. */
   val position: Position = {
     val after = mods.takeWhile(_.is[Mod.Annot]).lastOption.fold(tree.pos.start)(_.pos.end)
-    val start = code.map(_.start).find(_ >= after).getOrElse(tree.pos.start)
+    val start = code(tree).map(_.start).find(_ >= after).getOrElse(tree.pos.start)
     Position.Range(tree.pos.input, start, tree.pos.end)
   }
 
-  private def code: Iterator[Token] = withoutComments(tree).filterNot(_.is[Token.Trivia])
+  private def code(t: Tree): Iterator[Token] = withoutComments(t).filterNot(_.is[Token.Trivia])
 
   private def withoutComments(t: Tree): Iterator[Token] = t.tokens.iterator.filterNot(t => t.is[Token.Comment] || t.text.isEmpty)
 
@@ -197,9 +197,13 @@ class Function(val tree: Tree, name: String, mods: List[Mod], clauses: List[Term
   /** The parts of `t` that don't belong to another function or an annotation. */
   private def own(t: Tree): List[Tree] = t.children.filter(c => Function.of(c).isEmpty && !c.is[Mod.Annot])
 
-  /** Lines with code, so neither blank ones nor comments. */
-  def length: Int = code
-    .filter(_.start >= position.start)
+  /** Lines with code in the body, so neither blank ones nor comments. Its own braces don't count either. */
+  def length: Int = body.iterator
+    .flatMap { b =>
+      val all = code(b).toList
+      val isBlock = b.is[Term.Block] || b.is[Ctor.Block] || b.is[Term.PartialFunction]
+      if (isBlock && all.headOption.exists(_.is[Token.LeftBrace])) all.drop(1).dropRight(1) else all
+    }
     .flatMap(t => t.pos.startLine to t.pos.endLine)
     .toSet
     .size
@@ -209,10 +213,10 @@ object Function {
   def allIn(tree: Tree): List[Function] = of(tree).toList ++ tree.children.flatMap(allIn)
 
   def of(tree: Tree): Option[Function] = tree match {
-    case d: Defn.Def       => Some(new Function(d, d.name.value, d.mods, clauses(d.paramClauseGroups)))
-    case d: Decl.Def       => Some(new Function(d, d.name.value, d.mods, clauses(d.paramClauseGroups)))
-    case d: Defn.Macro     => Some(new Function(d, d.name.value, d.mods, clauses(d.paramClauseGroups)))
-    case d: Ctor.Secondary => Some(new Function(d, "this", d.mods, d.paramClauses.toList))
+    case d: Defn.Def       => Some(new Function(d, d.name.value, d.mods, clauses(d.paramClauseGroups), Some(d.body)))
+    case d: Decl.Def       => Some(new Function(d, d.name.value, d.mods, clauses(d.paramClauseGroups), None))
+    case d: Defn.Macro     => Some(new Function(d, d.name.value, d.mods, clauses(d.paramClauseGroups), Some(d.body)))
+    case d: Ctor.Secondary => Some(new Function(d, "this", d.mods, d.paramClauses.toList, Some(d.body)))
     case _                 => None
   }
 
