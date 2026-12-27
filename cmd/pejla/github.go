@@ -1,0 +1,86 @@
+package main
+
+import (
+	"crypto/rand"
+	"fmt"
+	"io"
+	"os"
+	"slices"
+	"strings"
+
+	"github.com/NissesSenap/pejla/internal/format"
+)
+
+// maxWarnings is how many warnings GitHub shows from one step. It drops the rest without saying so.
+const maxWarnings = 10
+
+// The characters that end a workflow command, or a property such as the file name in one.
+var (
+	messageEscaper  = strings.NewReplacer("%", "%25", "\r", "%0D", "\n", "%0A")
+	propertyEscaper = strings.NewReplacer("%", "%25", "\r", "%0D", "\n", "%0A", ":", "%3A", ",", "%2C")
+)
+
+// writeGitHub writes the report to the log and to the job summary, and a warning for each problem.
+func writeGitHub(w io.Writer, report string, shown []format.Problem) error {
+	if err := addToSummary(os.Getenv("GITHUB_STEP_SUMMARY"), report); err != nil {
+		return err
+	}
+	// A line in the report starts with a file name, and that can look like a command. So GitHub must not read
+	// commands there. The token is random, as a file name could otherwise have it and turn them on again.
+	token := rand.Text()
+	_, err := fmt.Fprintf(w, "::stop-commands::%s\n%s::%s::\n%s", token, report, token, warnings(shown))
+	return err
+}
+
+// addToSummary does nothing without a path, as when someone tries --github on their own machine.
+func addToSummary(path, report string) error {
+	if path == "" {
+		return nil
+	}
+	// Other steps can have written to the file before.
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return fmt.Errorf("job summary: %w", err)
+	}
+	_, err = fmt.Fprintf(f, "```\n%s```\n", report)
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return fmt.Errorf("job summary: %w", err)
+	}
+	return nil
+}
+
+func warnings(shown []format.Problem) string {
+	listed := shown
+	if len(shown) > maxWarnings {
+		listed = shown[:maxWarnings-1] // the last one says how many more there are
+	}
+	var b strings.Builder
+	for _, p := range listed {
+		b.WriteString(warning(p))
+	}
+	if more := len(shown) - len(listed); more > 0 {
+		fmt.Fprintf(&b, "::warning title=pejla::%d more problems, see the job summary\n", more)
+	}
+	return b.String()
+}
+
+func warning(p format.Problem) string {
+	at := p.Places[0]
+	// Point at a place that nobody accepted, if there is one.
+	if i := slices.IndexFunc(p.Places, func(p format.Place) bool { return p.Accepted == nil }); i >= 0 {
+		at = p.Places[i]
+	}
+	line := at.Line
+	if line == 0 {
+		line = at.FirstLine
+	}
+	in := at.Function
+	if in == "" {
+		in = escape(at.File)
+	}
+	return fmt.Sprintf("::warning file=%s,line=%d,title=pejla::%s\n",
+		propertyEscaper.Replace(at.File), line, messageEscaper.Replace(measured(p)+": "+in))
+}

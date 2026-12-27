@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/review"
 )
 
@@ -33,8 +34,8 @@ func main() {
 }
 
 type options struct {
-	base                 string
-	json, accepted, fail bool
+	base                         string
+	json, github, accepted, fail bool
 }
 
 func parseArgs(args []string, stderr io.Writer) (options, error) {
@@ -46,6 +47,7 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 	// ponytail: no default base, as a wrong guess would hide problems.
 	flags.StringVar(&o.base, "base", "", "branch, tag or commit to compare with, such as origin/main (required)")
 	flags.BoolVar(&o.json, "json", false, "write the format in docs/format.md. Accepted problems are always in it")
+	flags.BoolVar(&o.github, "github", false, "for GitHub Actions: also write a warning for each problem, and add the report to the job summary")
 	flags.BoolVar(&o.accepted, "accepted", false, "also show accepted problems, such as those with //nolint, and count them for --fail")
 	// Problems are a warning by default, so that turning pejla on breaks no CI. Errors always fail.
 	flags.BoolVar(&o.fail, "fail", false, "exit with 1 when there are problems")
@@ -58,10 +60,17 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 	if err := flags.Parse(args); err != nil {
 		return o, err
 	}
+	return o, validate(o, flags)
+}
+
+func validate(o options, flags *flag.FlagSet) error {
 	if o.base == "" || flags.NArg() > 0 {
-		return o, errors.New("review needs --base <ref>, and no other arguments. See pejla --help")
+		return errors.New("review needs --base <ref>, and no other arguments. See pejla --help")
 	}
-	return o, nil
+	if o.json && o.github {
+		return errors.New("--json and --github can't be used together")
+	}
+	return nil
 }
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -90,12 +99,19 @@ func reviewTo(ctx context.Context, w io.Writer, o options) (int, error) {
 		return 0, err
 	}
 	shown := show(report, o.accepted)
-	if !o.json {
-		_, err = io.WriteString(w, text(report, shown))
-		return len(shown), err
+	if o.json {
+		return len(shown), writeJSON(w, report)
 	}
+	if o.github {
+		return len(shown), writeGitHub(w, text(report, shown), shown)
+	}
+	_, err = io.WriteString(w, text(report, shown))
+	return len(shown), err
+}
+
+func writeJSON(w io.Writer, report *format.Report) error {
 	out := json.NewEncoder(w)
 	out.SetEscapeHTML(false)
 	out.SetIndent("", "  ")
-	return len(shown), out.Encode(report)
+	return out.Encode(report)
 }

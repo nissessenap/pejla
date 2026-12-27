@@ -140,15 +140,14 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: stable # not the version in your go.mod: pejla needs 1.27, and this action turns off the download of a newer Go
-      - run: go install github.com/NissesSenap/pejla/cmd/pejla@2182cfd75427
-      - run: pejla review --base HEAD^1 --fail
+      - run: go install github.com/NissesSenap/pejla/cmd/pejla@main # better: a commit, see below
+      - run: pejla review --base HEAD^1 --github
 ```
 
-- **Start without `--fail`** if the code has many problems. They are then only in the log of the job.
-- **Choose the commit of pejla yourself,** as here after the `@`. With `@main`, a change in pejla can fail your build.
+- **`--github`** shows each problem as a warning on its line in the pull request, and the whole report in the job summary. GitHub shows only 10 warnings from a step, so with more problems the last one says how many are left.
+- **Problems don't fail the job,** only code that pejla can't check does. Add `--fail` if problems should too.
+- **Choose the commit of pejla yourself:** replace `main` after the `@` with one from [the list](https://github.com/NissesSenap/pejla/commits/main). With `@main`, a change in pejla can fail your build.
 - **`git: exit status 128: fatal: Needed a single revision`** often means that the checkout has too little history, so check `fetch-depth`.
-
-To show the problems on the pull request itself, see the `pejla` job in [pejla's own workflow](../.github/workflows/ci.yml).
 
 ## With a coding agent
 
