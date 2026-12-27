@@ -8,7 +8,7 @@ together with repo and commit.
 ```json
 {
   "format": 1,
-  "linters": [{"name": "revive", "version": "1.18.0"}, {"name": "jscpd", "version": "5.4.4"}],
+  "linters": [{"name": "revive", "version": "1.18.0"}, {"name": "pejla", "version": "0.1.0"}],
   "functions": [
     {
       "file": "server.go", "name": "(*Server).Start", "parameters": ["context.Context", "string"],
@@ -57,7 +57,7 @@ together with repo and commit.
 
 ```json
 {
-  "rule": "copy", "value": 19, "limit": 10, "linter": "jscpd",
+  "rule": "copy", "value": 19, "limit": 10, "linter": "pejla",
   "places": [
     {"file": "a.go", "first_line": 3, "column": 9, "last_line": 21, "accepted": {"reason": "generated twin", "general": false}},
     {"file": "b.go", "first_line": 40, "column": 9, "last_line": 58}
@@ -113,14 +113,15 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 
 | | Values | First and last line | Accepted |
 |---|---|---|---|
-| Go | revive with limit 0, but 1 for `length` and `file-length`, as 0 turns those off. For nesting, one run for each level | Go's parser | Go's parser finds the comments |
+| Go | revive, built in, with limit 0, but 1 for `length` and `file-length`, as 0 turns those off. For nesting, one run for each level | Go's parser | Go's parser finds the comments |
 | Scala | Our own rule | Our own rule | Our own rule |
 | Python | ruff with low limits, complexipy | complexipy | ruff `--ignore-noqa` and complexipy `--no-ignore`, compared with a normal run. pejla reads the reason from the line |
 | TypeScript | eslint with limit 0 | `max-lines-per-function` counts every line, so the last line can be worked out | In the output, with the reason |
 
-- **`conditional`** comes from ast-grep in Go and Scala: pejla counts the `&&` and `||` in the text it finds. sonarjs does the same for TypeScript. ruff counts
+- **`copy`** comes from pejla's own check, for all languages.
+- **`conditional`** is the `&&` and `||` in one expression. pejla counts them with Go's parser, and our own rule does it in Scala. sonarjs does the same for TypeScript. ruff counts
   the parts and not the signs, so one more, and only looks at `if`.
-- **A linter's own ignore comments** hide a problem completely, such as `//revive:disable` and `jscpd:ignore-start`. pejla gives the linter a copy of those files where the
+- **A linter's own ignore comments** hide a problem completely, such as `//revive:disable`. pejla gives the linter a copy of those files where the
   comment is changed so that it does nothing, and marks the problem as accepted.
 
 **Known gaps:**
@@ -160,11 +161,13 @@ revive is general as it has many rules, and most have nothing to do with size. N
 
 On 2026-12-27, with throwaway scripts:
 
-- **Go, on real code.** revive and ast-grep on five repos gave 29,713 functions and 7,871 problems in this format. A separate script checked that every problem points to exactly one function
+- **Go, on real code.** revive run as a program, and ast-grep for `conditional`, on five repos gave 29,713 functions and 7,871 problems in this format. A separate script checked that every problem points to exactly one function
   with the same value. The largest report, prometheus, was 2.9 MB, or 287 KB compressed.
 - **Accepted in Go.** On 13 small cases, `//nolint` gave the same answer as golangci-lint 2.15.0, except where we also count a similar linter (cyclop for gocyclo). One difference in nesting:
   golangci-lint's nestif points at the outer `if`, and revive at the deep one, so a comment at the end of the outer line doesn't count here.
 - **`general` is needed.** All seven accepted problems in prometheus came from comments about something else, such as `//nolint:revive // unexported-return`.
 - **`conditional`** from 2 gave 1,031 problems, 3.5% of the functions. From 3 it would be 312.
+- **Built in instead of installed:** revive as a library, our own check for copies and our own count for `conditional` have only been
+  [tried in a small test](reference/wrapping-linters.md#less-to-install-2026-12-27).
 - **Ignore comments:** we changed `//revive:disable` and `jscpd:ignore-start` in a copy, and the problems came back. Marking those as accepted is not tested.
-- **TypeScript:** one small file. **Python, Scala and CPD:** only compared with [saved output](reference/linter-output.md). The Scala rule in our test had no accepted problems.
+- **TypeScript:** one small file. **Python, Scala and CPD:** only compared with [saved output](reference/linter-output.md). CPD is no longer planned. The Scala rule in our test had no accepted problems.

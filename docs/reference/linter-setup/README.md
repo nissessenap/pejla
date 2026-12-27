@@ -12,7 +12,7 @@ noted hit or miss. The table shows the tools that hit. The test files are not sa
 | [pyproject.toml](pyproject.toml) | Python: ruff 0.17.8 and pylint 4.2.1. Add complexipy for cognitive complexity | `ruff check .` |
 | [eslint.config.mjs](eslint.config.mjs) | TypeScript: eslint, typescript-eslint, sonarjs. Crashed with TypeScript 7.1.2 | `eslint .` |
 
-Copied code, all languages: `jscpd --min-lines 5 --min-tokens 50 --similarity 0.8 .` (jscpd 5.4.4).
+Copied code, all languages: `jscpd --min-lines 5 --min-tokens 50 --similarity=0.8 .` (jscpd 5.4.4). Without the `=` it is an error.
 
 | Problem | Go | Scala | Python | TypeScript |
 |---|---|---|---|---|
@@ -29,6 +29,7 @@ Copied code, all languages: `jscpd --min-lines 5 --min-tokens 50 --similarity 0.
 
 ## Watch out
 
+- **jscpd and ast-grep are no longer planned,** see [less to install](../wrapping-linters.md#less-to-install-2026-12-27).
 - **The plan is now to run revive directly,** see [wrapping linters](../wrapping-linters.md#revive-run-directly-2026-12-23). golangci.yml is kept for its revive settings.
 - **Nesting in Go:** golangci-lint 2.16.0 has revive 1.17.1, which ignores `range` loops. revive 1.18.0 counts them.
 - **The limits are as we tested them,** and not CodeScene's everywhere. gocyclo with 9 reports from 10: use 8 to make 9 a problem.

@@ -38,37 +38,44 @@ flowchart TB
   ui --> people["People: what to<br>fix first?"]
 ```
 
-The same CLI runs on the laptop and in CI, so with the same linter versions they give the same answer.
+The same CLI runs on the laptop and in CI, so with the same versions they give the same answer.
 
 ## Decided
 
 | What | Choice |
 |---|---|
-| Rules for Go, Python, TypeScript | Existing linters, with our config |
-| Go linter | [revive](https://github.com/mgechev/revive), run directly and not through golangci-lint |
-| Rules for Scala | One small Scalafix rule of our own, as we found no linter that covers it well |
-| Copied code | An existing tool, jscpd or PMD's CPD |
+| Rules for Go, Python, TypeScript | Existing linters |
+| Whose linter config | Ours, next to the repo's own linters. One small adapter for each linter turns our limits into its settings, and its output into [the format](format.md) |
+| Go linter | [revive](https://github.com/mgechev/revive), built into pejla as a library and not run through golangci-lint |
+| Nesting in Go | As revive counts it, also that each `else if` is one level deeper |
+| Rules for Scala | One small Scalafix rule of our own, as we found no linter that covers it well. pejla carries it, and gives it to the user's Scalafix |
+| Copied code | A small check of our own in pejla, the same for all languages. It finds exact copies |
+| Long conditions in Go and Scala | pejla counts them: with Go's parser, and in our Scala rule |
 | CLI, storage, UI | Our own |
 | What leaves the repo | Metrics, never code |
 | Skill for agents | Ships with pejla. Asks what a refactoring should achieve, and if public functions may change |
-| Fail or warn | A setting in the CLI. Turning pejla on must not break everyone's CI |
+| Fail or warn | Warn, with a setting in the CLI to fail. Turning pejla on must not break everyone's CI. An error always fails |
 | Limits | Start from [CodeScene's](reference/counting-rules.md#limits), and adjust as we learn |
-| Installing linters | The user does it. pejla uses what is on the machine, and gives an error if a linter it needs is missing |
-| Accepting a problem | With the linter's own way, such as `//nolint`. pejla has no rules or exceptions of its own. Agents and people may both do it, with a reason |
+| Installing linters | As little as possible. Go needs nothing but pejla, and Scala needs Java and Scalafix. pejla uses what is on the machine, and gives an error if something it needs is missing |
+| Accepting a problem | With the linter's own way, such as `//nolint`. pejla has no way of its own. Agents and people may both do it, with a reason |
 | Showing accepted problems | Two modes: with them, or without. The UI gets a filter for it |
 | What a change touched | Whole functions. Go's parser says where they start and end |
 | New, worse or existing | Not in the first version. Later, by comparing with the numbers that main has stored |
 | MCP | After the CLI. Local checks over stdio. Possibly HTTP later, for data about the organisation |
 
-We don't want to maintain linters: every language has its own syntax, and it keeps changing.
+We don't want to maintain linters: every language has its own syntax, and it keeps changing. The exceptions are small, and there so that people have less to install.
+The check for copies only needs to know words, signs, comments and strings.
 
 What follows from this:
 
 - Linters must run so that accepted problems are still reported. [How, for each linter](reference/linter-output.md#problems-that-someone-accepted).
 - Our Scala rule must report through Scalafix, so that `scalafix:off` works on it. The one in our test didn't.
-- Two machines can have different linter versions and get different answers. pejla should show the versions, and
+- pejla must always give a linter our config, so that it doesn't pick up the repo's own.
+- For Go, the version of pejla decides the answer. A new revive, or new syntax in Go, needs a new release of pejla.
+- For the other languages, two machines can have different linter versions and get different answers. pejla should show the versions, and
   say which ones it is tested with.
-- We need good instructions for installing the linters, above all for Scala, which needs Java.
+- We need good instructions for installing Java and Scalafix.
+- Near copies are not found. Reviewers missed those most in [our trials](reference/agent-trials.md#scala-three-files-from-gitbucket), so the skill still tells agents to look for them.
 
 ## In one repo: from linters to one list
 
@@ -78,7 +85,7 @@ What follows from this:
 flowchart LR
   code["Code"] --> go["Go:<br>revive"]
   code --> scala["Scala:<br>Scalafix + our rule"]
-  code --> copies["Copied code:<br>jscpd or CPD"]
+  code --> copies["Copied code:<br>our own check"]
   go --> format["One format"]
   scala --> format
   copies --> format
@@ -167,14 +174,9 @@ Step 3 can start while step 2 is in use, as trends need time to build up.
 ## Open
 
 - **Does the score count accepted problems?** Suggestion: yes, so that 10 means no exceptions. The UI can also show it without them.
-- **Nesting in Go:** revive counts each `else if` as one level deeper, so a long flat chain looks deep. Suggestion: accept it at first, and
-  propose a setting to revive if it's in the way.
-- **jscpd or CPD?** Suggestion: jscpd, as it also finds near copies. We installed it with npm. CPD needs Java.
-- **What is the default, fail or warn?** Suggestion: warn.
-- **How do users get our Scala rule?** Scalafix can load one from a published package.
-- **Whose linter config runs?** A repo often has its own, with other limits and rules turned off. Ours gives numbers that
-  can be compared between repos. Suggestion: ours, next to the repo's own.
-- **Problems right at the limit:** is complexity 9 a problem, or only 10? CodeScene and our tests say 9.
+- **Problems right at the limit:** is complexity 9 a problem, or only 10? CodeScene and our tests say 9. **Planned:** 9, as in [the format](format.md#rules), and easy to change.
+- **How does someone accept a copy in Scala?** Our check for copies runs outside Scalafix. Suggestion: pejla reads `scalafix:off` itself for copies.
+- **Should revive get a setting for `else if`?** A long flat chain looks deep. Suggestion: propose it to them if it's in the way.
 - **Limits we have not tested with agents:** all but complexity, nesting, arguments, function length and copies. Cognitive complexity has no limit
   from CodeScene.
 - **The scale of the score,** so that good and bad repos differ clearly.
