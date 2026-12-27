@@ -1,11 +1,11 @@
 # Using pejla
 
-`pejla review` lists the problems in the Go functions that your change touched, or in the whole repo: too complex, too deeply nested, too long, and so on.
+`pejla review` lists the problems in the Go and Scala functions that your change touched, or in the whole repo: too complex, too deeply nested, too long, and so on.
 What each rule measures, and its limit, is in [the table of rules](format.md#rule-names).
 
 **What doesn't work yet:**
 
-- **Only Go.** There is a [rule for Scala](../scalafix/README.md) that you can run yourself, but pejla doesn't run it.
+- **Only Go and Scala.** For Scala, the length of a file is not checked.
 - **Copied code is not checked.** The output says so each time.
 - **There is no server or UI,** and no `pejla report`.
 - **There are no releases.** You build pejla from source, and it doesn't update itself.
@@ -20,6 +20,23 @@ go install github.com/NissesSenap/pejla/cmd/pejla@main
 
 If the shell can't find `pejla` afterwards, add `$(go env GOPATH)/bin` to your `PATH`.
 
+### For Scala
+
+pejla checks Scala with Scalafix, which you install yourself. You need Java 11 or later, and the `scalafix` command, version 0.14. With [coursier](https://get-coursier.io/docs/cli-installation):
+
+```sh
+cs install scalafix
+scalafix --version # also downloads the rest of it
+```
+
+If the shell can't find it, `cs install` says what to add to your `PATH`.
+
+- **Scalafix as a plugin in sbt or Gradle is not enough,** as it doesn't come with the command. You can have both. pejla doesn't change your build, and doesn't read your `.scalafix.conf`.
+- **sbt, Gradle or anything else** works the same way, as pejla only reads the files and compiles nothing. Scala 2 and 3 both work.
+- **The rule comes with pejla,** so there is nothing to add to your project.
+- **It takes some seconds** each time there are Scala files to check, as Scalafix has to start.
+- **No Scala in your change?** Then `--base` doesn't need Scalafix. `--all` does if there is any Scala in the repo.
+
 ## Review a change
 
 Run it in your repo, with the branch you will merge into:
@@ -31,7 +48,7 @@ shipping.go:9 Shipping
   arguments 5, should be below 5
   conditional 2, should be below 2, see line 14
 
-Problems: 3. Go functions touched: 1.
+Problems: 3. Functions touched: 1.
 Measured with revive 1.18.0 and pejla 0.0.0-20261227204606-2182cfd75427.
 Not checked yet: copied code.
 ```
@@ -61,20 +78,20 @@ func Shipping(orders []Order, home string, free, member bool, limit int) int {
 - **You see all problems in a function you touched,** also those that were there before you. Functions you didn't touch are left out, with
   [a few exceptions](format.md#what-a-review-shows).
 - **0 functions touched** means that no function was checked, not that the code is healthy. Are you on the right branch, with the right `--base`?
-- **Generated files, `vendor` and `testdata` are skipped.** The output says how many files.
+- **In Go, generated files, `vendor` and `testdata` are skipped.** The output says how many files. In Scala nothing is skipped.
 
 `--json` gives [JSON](format.md) for scripts. It always has the [accepted problems](#accept-a-problem) too, so don't just count the problems in it.
 
 ## Review the whole repo
 
-To see the problems in all Go code, also what you haven't changed:
+To see the problems in all code, also what you haven't changed:
 
 ```sh
 pejla review --all
 ```
 
 It works like `--base`, with the same output and options, and also reads the files on disk. It doesn't need any git history. Files that git ignores are left out, and so is code in submodules.
-It is an error if there are no Go files to check, or if some are missing because of a sparse checkout.
+It is an error if there are no Go or Scala files to check, or if some are missing because of a sparse checkout.
 
 ## Fail instead of warn
 
@@ -84,11 +101,11 @@ Problems are only a warning, unless you add `--fail`:
 |---|---|
 | 0 | No problems, or problems without `--fail` |
 | 1 | Problems, with `--fail` |
-| 2 | pejla couldn't check the code, with or without `--fail`. For example a file that doesn't parse, or a `--base` that git doesn't know |
+| 2 | pejla couldn't check the code, with or without `--fail`. For example a file that doesn't parse, Scala code without Scalafix installed, or a `--base` that git doesn't know |
 
 ## Accept a problem
 
-Some code is best left as it is. Say so in a comment above the function, with the reason after a second `//`:
+Some code is best left as it is. Say so in a comment, with the reason. This is how in Go, and [Scala is below](#in-scala). The comment is above the function, and the reason after a second `//`:
 
 ```go
 //nolint:nestif // the rules read best in one place
@@ -104,7 +121,7 @@ shipping.go:10 Shipping
   arguments 5, should be below 5
   conditional 2, should be below 2, see line 15
 
-Problems: 3. Go functions touched: 1.
+Problems: 3. Functions touched: 1.
 Measured with revive 1.18.0 and pejla 0.0.0-20261227204606-2182cfd75427.
 Not checked yet: copied code.
 ```
@@ -122,6 +139,20 @@ Not checked yet: copied code.
 - **`revive` accepts all rules** for the code it covers, as `conditional` and `file-length` have no name of their own. pejla then adds a line that says "Accepted by a comment that doesn't name what it accepts".
 
 `//nolint` without a name accepts everything, so avoid it. There is more in [accepted problems in Go](format.md#accepted-problems-in-go).
+
+### In Scala
+
+At the end of the function's first line, with the reason after a semicolon:
+
+```scala
+def price(a: Int, b: Int, c: Int, d: Int, e: Int): Int = a + b + c + d + e // scalafix:ok Pejla.arguments; the callers have all of them
+```
+
+- **The name** is `Pejla.` and then the rule: `Pejla.complexity`, `Pejla.nesting`, `Pejla.arguments`, `Pejla.length` or `Pejla.conditional`. Put a comma between several.
+- **Don't forget the semicolon.** Without it Scalafix reads the reason as names of rules, and the comment does nothing.
+- **For more code,** use `// scalafix:off Pejla.nesting; reason` above it and `// scalafix:on Pejla.nesting` below.
+
+More about where the comment can be is in [the README of the rule](../scalafix/README.md#accept-a-problem).
 
 ## In CI
 
@@ -146,6 +177,18 @@ jobs:
       - run: pejla review --base HEAD^1 --github
 ```
 
+For Scala, add this before the last step, with the commit of an action if you want to be sure what runs:
+
+```yaml
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: coursier/setup-action@v3
+        with:
+          apps: scalafix
+```
+
 - **`--github`** shows each problem that nobody accepted as a warning on its line in the pull request, and the whole report in the job summary. GitHub shows only 10 warnings from a step, so with more problems the last one says how many are left.
 - **Problems don't fail the job,** only code that pejla can't check does, and that error is shown on the pull request too. Add `--fail` if problems should too.
 - **Choose the commit of pejla yourself:** replace `main` after the `@` with the newest one in [the list](https://github.com/NissesSenap/pejla/commits/main). With `@main`, a change in pejla can fail your build.
@@ -166,7 +209,7 @@ Other agents that read `SKILL.md` files have their own folder for them.
 The skill works with any check, so tell the agent which one you use, in `CLAUDE.md` or `AGENTS.md`:
 
 ```markdown
-Code health check for Go: `pejla review --base origin/main`. It only lists functions that this branch has touched, so before
+Code health check for Go and Scala: `pejla review --base origin/main`. It only lists functions that this branch has touched, so before
 an edit it says nothing about them. Run it after each change, and before you say that you are done.
 Install: `go install github.com/NissesSenap/pejla/cmd/pejla@main`.
 ```

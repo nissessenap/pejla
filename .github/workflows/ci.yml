@@ -51,6 +51,14 @@ jobs:
       - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: coursier/setup-action@v3.1.1
+        with:
+          apps: ''
+      - run: cs install "scalafix:$(sed -n 's/^val scalafixVersion = "\(.*\)"$/\1/p' scalafix/build.sbt)" # the version that the rule is built for
       - run: go build -o "$RUNNER_TEMP/pejla" ./cmd/pejla
       - run: '"$RUNNER_TEMP/pejla" review --base HEAD^1 --github'
 

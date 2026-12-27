@@ -20,7 +20,7 @@ const (
 	exitError    = 2
 )
 
-const usage = `pejla review --base <ref> lists the problems in the Go functions that a change touched.
+const usage = `pejla review --base <ref> lists the problems in the Go and Scala functions that a change touched.
 pejla review --all lists the problems in the whole repo.
 
 Both read the files on disk, also those not yet added to git. --base compares them with the commit where HEAD left <ref>.
@@ -47,10 +47,10 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 	flags.Usage = func() { fmt.Fprint(stderr, usage); flags.PrintDefaults() }
 	// ponytail: no default base, as a wrong guess would hide problems.
 	flags.StringVar(&o.base, "base", "", "branch, tag or commit to compare with, such as origin/main")
-	flags.BoolVar(&o.all, "all", false, "check every Go function in the repo, and not only what a change touched")
+	flags.BoolVar(&o.all, "all", false, "check every function in the repo, and not only what a change touched")
 	flags.BoolVar(&o.json, "json", false, "write the format in docs/format.md. Accepted problems are always in it")
 	flags.BoolVar(&o.github, "github", false, "for GitHub Actions: also write a warning for each problem that nobody accepted, and add the report to the job summary")
-	flags.BoolVar(&o.accepted, "accepted", false, "also show accepted problems, such as those with //nolint, and count them for --fail")
+	flags.BoolVar(&o.accepted, "accepted", false, "also show accepted problems, such as those with //nolint or scalafix:off, and count them for --fail")
 	// Problems are a warning by default, so that turning pejla on breaks no CI. Errors always fail.
 	flags.BoolVar(&o.fail, "fail", false, "exit with 1 when there are problems")
 

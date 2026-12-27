@@ -60,7 +60,7 @@ func TestGitHubAll(t *testing.T) {
 		t.Errorf("exit %d: %s", exit, stderr)
 	}
 	log, warnings := splitLog(t, stdout)
-	if !strings.Contains(log, "Problems: 2. Go functions: 3.\n") {
+	if !strings.Contains(log, "Problems: 2. Functions: 3.\n") {
 		t.Errorf("the log has\n%s", log)
 	}
 	const rest = ",title=pejla::arguments 5, should be below 5: "

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -33,9 +34,9 @@ func text(r *format.Report, shown []format.Problem, all bool) string {
 	if len(shown) > 0 {
 		b.WriteString("\n")
 	}
-	functions := "Go functions touched"
+	functions := "Functions touched"
 	if all {
-		functions = "Go functions"
+		functions = "Functions"
 	}
 	fmt.Fprintf(&b, "Problems: %d. %s: %d.\n", len(shown), functions, len(r.Functions))
 	b.WriteString(leftOut(r, len(shown)))
@@ -85,7 +86,11 @@ func leftOut(r *format.Report, shown int) string {
 	if len(linters) > 0 {
 		fmt.Fprintf(&b, "Measured with %s.\n", strings.Join(linters, " and "))
 	}
-	b.WriteString("Not checked yet: copied code.\n")
+	b.WriteString("Not checked yet: copied code")
+	if slices.ContainsFunc(r.Functions, func(f format.Function) bool { return strings.HasSuffix(f.File, ".scala") }) {
+		b.WriteString(", and the length of Scala files")
+	}
+	b.WriteString(".\n")
 	return b.String()
 }
 

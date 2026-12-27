@@ -144,19 +144,19 @@ func TestWorkOnOldCode(t *testing.T) {
 	git(t, "add", ".")
 	git(t, "commit", "-qm", "old code")
 	git(t, "checkout", "-qb", "work")
-	if out := reviewed(t, exitOK); out != "Problems: 0. Go functions touched: 0.\nNot checked yet: copied code.\n" {
+	if out := reviewed(t, exitOK); out != "Problems: 0. Functions touched: 0.\nNot checked yet: copied code.\n" {
 		t.Errorf("without changes: %s", out)
 	}
 
 	// Another function in the file: the old problem is not listed.
 	otherChanged := strings.Replace(other, "* 2", "* 3", 1)
 	write(t, "shop.go", bad+otherChanged)
-	reviewed(t, exitOK, "Problems: 0. Go functions touched: 1.")
+	reviewed(t, exitOK, "Problems: 0. Functions touched: 1.")
 
 	// The function itself, however small the change is. It's the same before and after git add and git commit.
 	touched := strings.Replace(bad, "sold++", "sold += 1", 1)
 	write(t, "shop.go", touched+otherChanged)
-	const problem = "shop.go:3 countSold\n  nesting 4, should be below 4, see line 8\n\nProblems: 1. Go functions touched: 2.\n"
+	const problem = "shop.go:3 countSold\n  nesting 4, should be below 4, see line 8\n\nProblems: 1. Functions touched: 2.\n"
 	reviewed(t, exitProblems, problem)
 	git(t, "add", ".")
 	reviewed(t, exitProblems, problem)
@@ -171,13 +171,13 @@ func TestWorkOnOldCode(t *testing.T) {
 	reviewed(t, exitProblems, problem)
 
 	write(t, "shop.go", strings.Replace(touched, "func", "//nolint:nestif // orders are small\nfunc", 1)+otherChanged)
-	reviewed(t, exitOK, "Problems: 0. Go functions touched: 2.", "Accepted problems not shown: 1.")
+	reviewed(t, exitOK, "Problems: 0. Functions touched: 2.", "Accepted problems not shown: 1.")
 	if _, stdout, _ := execute(t, "review", "--base", "main", "--accepted"); !strings.Contains(stdout, `accepted: "orders are small"`) {
 		t.Errorf("no reason in\n%s", stdout)
 	}
 
 	write(t, "shop.go", good+otherChanged)
-	if out := reviewed(t, exitOK, "Problems: 0. Go functions touched: 2."); strings.Contains(out, "Accepted") {
+	if out := reviewed(t, exitOK, "Problems: 0. Functions touched: 2."); strings.Contains(out, "Accepted") {
 		t.Errorf("it is fixed and not accepted:\n%s", out)
 	}
 }
@@ -193,7 +193,7 @@ func TestSkippedFiles(t *testing.T) {
 	if err := os.Symlink("gen.go", "link.go"); err != nil {
 		t.Fatal(err)
 	}
-	reviewed(t, exitOK, "Problems: 0. Go functions touched: 0.", "Files skipped: 1 generated, 2 excluded.")
+	reviewed(t, exitOK, "Problems: 0. Functions touched: 0.", "Files skipped: 1 generated, 2 excluded.")
 	t.Chdir("vendor") // it's always about the whole repo
 	reviewed(t, exitOK, "Files skipped: 1 generated, 2 excluded.")
 }

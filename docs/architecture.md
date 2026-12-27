@@ -8,9 +8,9 @@ something to decided.
 
 ## Start here
 
-- **State:** `pejla review` works for Go, without copied code. The [Scalafix rule](../scalafix/README.md) for Scala works by itself, but pejla doesn't run it yet. The
+- **State:** `pejla review` works for Go and Scala, without copied code. The
   [skill for agents](../skills/healthy-code/SKILL.md) exists and works with any linter.
-- **Next:** the rest of step 2 in [the way forward](#the-way-forward): copied code, and Scala in the CLI. Read [the format](format.md),
+- **Next:** the rest of step 2 in [the way forward](#the-way-forward): copied code. Read [the format](format.md),
   [linter output](reference/linter-output.md), [linter setup](reference/linter-setup/README.md) and
   [wrapping linters](reference/wrapping-linters.md) first.
 - **What we know from tests:** the [reference pages](reference/README.md). They are results, not decisions.
@@ -76,13 +76,13 @@ What follows from this:
 - For Go, the version of pejla decides the answer. A new revive, or new syntax in Go, needs a new release of pejla.
 - For the other languages, two machines can have different linter versions and get different answers. pejla should show the versions, and
   say which ones it is tested with.
-- **Planned:** pejla runs Scalafix's own command line. It only reads files, so it makes no difference if a project is built with sbt or Gradle.
+- **Planned, and built:** pejla runs Scalafix's own command line. It only reads files, so it makes no difference if a project is built with sbt or Gradle.
 - We need good instructions for installing Java and that command line, also for projects that have Scalafix as a plugin in their build, as the plugin doesn't come with it.
 - Near copies are not found. Reviewers missed those most in [our trials](reference/agent-trials.md#scala-three-files-from-gitbucket), so the skill still tells agents to look for them.
 
 ## In one repo: from linters to one list
 
-**Planned,** and built for Go except copied code and `report`. The CLI runs the linters for the languages it finds, and turns their output into one format.
+**Planned,** and built for Go and Scala except copied code and `report`. The CLI runs the linters for the languages it finds, and turns their output into one format.
 
 ```mermaid
 flowchart LR
@@ -182,7 +182,7 @@ Step 3 can start while step 2 is in use, as trends need time to build up.
   linter's own comment itself for copies, such as `scalafix:off`.
 - **How does pejla support several versions of a linter?** Which versions, and for how long? What happens with one that isn't supported: an error, or a warning and an answer that can be wrong?
   How do we test them all? A new version can change its texts, and [pejla reads the values from those](reference/linter-output.md#what-this-means-for-the-format). In Scala our own rule writes them, but each version of
-  Scalafix must be able to compile it. Suggestion: test a short list of versions in CI. For any other, show the version and say that it isn't tested, and give an error for output that pejla can't read.
+  Scalafix must be able to compile it. [0.14 can, and 0.13 can't](reference/wrapping-linters.md#scalafix-from-pejla-2026-12-27). Today pejla shows the version, and any that can't run the rule is an error. Suggestion: test a short list of versions in CI. For any other, show the version and say that it isn't tested, and give an error for output that pejla can't read.
 - **Should revive get a setting for `else if`?** A long flat chain looks deep. Suggestion: propose it to them if it's in the way.
 - **Limits we have not tested with agents:** all but complexity, nesting, arguments, function length and copies. Cognitive complexity has no limit
   from CodeScene.

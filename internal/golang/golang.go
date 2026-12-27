@@ -12,22 +12,8 @@ import (
 
 	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
+	"github.com/NissesSenap/pejla/internal/limits"
 )
-
-// limits are the first bad values: a value at the limit is a problem, to stay close to CodeScene, where they
-// come from. See docs/reference/counting-rules.md.
-// Cognitive complexity is measured but has no limit yet.
-var limits = []struct {
-	rule  string
-	limit int
-}{
-	{format.Complexity, 9},
-	{format.Nesting, 4},
-	{format.Arguments, 5},
-	{format.Length, 80},
-	{format.Conditional, 2},
-	{format.FileLength, 1000},
-}
 
 // Measure gives all functions and problems in the files. Generated ones are skipped. A file that can't be parsed or
 // measured is not in the report, but in broken, with the reason.
@@ -118,21 +104,21 @@ func (s *source) functions() ([]format.Function, error) {
 func (s *source) problems() []format.Problem {
 	var problems []format.Problem
 	for _, sp := range append([]*span{s.whole}, s.spans...) {
-		for _, l := range limits {
-			value := sp.value(l.rule)
-			if value < l.limit {
+		for _, l := range limits.Go {
+			value := sp.value(l.Rule)
+			if value < l.Value {
 				continue
 			}
 			place := format.Place{
 				File: s.file, Function: sp.name,
 				FirstLine: sp.firstLine, Column: sp.column, LastLine: sp.lastLine,
-				Accepted: s.accepted(sp.at(l.rule, l.limit)),
+				Accepted: s.accepted(sp.at(l.Rule, l.Value)),
 			}
-			if l.rule == format.Nesting || l.rule == format.Conditional {
-				place.Line = s.worst(sp, l.rule, l.limit).line
+			if l.Rule == format.Nesting || l.Rule == format.Conditional {
+				place.Line = s.worst(sp, l.Rule, l.Value).line
 			}
 			problems = append(problems, format.Problem{
-				Rule: l.rule, Value: value, Limit: l.limit, Linter: linter(l.rule), Places: []format.Place{place},
+				Rule: l.Rule, Value: value, Limit: l.Value, Linter: linter(l.Rule), Places: []format.Place{place},
 			})
 		}
 	}

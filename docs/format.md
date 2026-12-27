@@ -1,6 +1,6 @@
 # The format
 
-**Built for Go,** except `copy`. The rest is planned. Every linter's output is turned into this. The CLI, the server and the UI know only this format, and not the linters.
+**Built for Go and Scala,** except `copy`. The rest is planned. Every linter's output is turned into this. The CLI, the server and the UI know only this format, and not the linters.
 
 It has the linters that ran, the functions with their values, the problems, and the files that were skipped. This is what `pejla report` sends,
 together with repo and commit.
@@ -132,7 +132,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 | | Values | First and last line | Accepted |
 |---|---|---|---|
 | Go | revive, built in, with limit 0, but 1 for `length` and `file-length`, as 0 turns those off. For nesting, one rule for each level | Go's parser | Go's parser finds the comments |
-| Scala | Our own rule. Not `cognitive` or `file-length` yet | Our own rule | Our own rule [lists all values](../scalafix/README.md#the-list-for-pejla) when `PEJLA_LIST` is set, and Scalafix prints only problems that aren't accepted. pejla reads the reason from the code |
+| Scala | Our own rule. Not `cognitive` or `file-length` yet | Our own rule | Our own rule [lists all values](../scalafix/README.md#the-list-for-pejla) when `PEJLA_LIST` is set, and Scalafix prints only problems that aren't accepted. The list has the comments too, and pejla finds the reason there |
 | Python | ruff with low limits, complexipy | complexipy | ruff `--ignore-noqa` and complexipy `--no-ignore`, compared with a normal run. pejla reads the reason from the line |
 | TypeScript | eslint with limit 0 | `max-lines-per-function` counts every line, so the last line can be worked out | In the output, with the reason |
 
@@ -150,6 +150,9 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 
 **Known gaps:**
 
+- **Scala:** Scalafix must be able to parse every file, and it can't parse some valid Scala. Such a file is an error, also with `--all`.
+  Generated files are measured, as Scala has no fixed text that says so. Code directly in a class or object is not measured.
+- **The reason in Scala** is a guess when several comments accept the same problem, as Scalafix doesn't say which one it used.
 - **Files that `--base` misses in Go:** those marked `assume-unchanged` or `skip-worktree` in git.
 - **Files that `--all` gets wrong in Go:** a folder with files marked like that, and then replaced by a link to another folder, is listed twice. Code in a folder that git still has as a submodule is left out.
 - **Go functions kept in a variable** (`var run = func() {...}`) only get `nesting` and `conditional`, as revive doesn't measure the rest. Functions inside another
@@ -185,6 +188,10 @@ Every golangci-lint linter that measures the same thing counts, whichever one pe
 To accept only `arguments`, use revive's own comment on the line above: `//revive:disable-next-line:argument-limit` and then the reason. Without `next-line` it covers the rest of the file.
 
 revive is general as it has many rules, and most have nothing to do with size. Names of other linters, such as `errcheck`, are fine but accept nothing here.
+
+## Accepted problems in Scala
+
+[Scalafix's own way](../scalafix/README.md#accept-a-problem). `Pejla.nesting` names what it accepts. `Pejla` and `all` are general, as is a comment without names.
 
 ## How well it's tested
 

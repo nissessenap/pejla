@@ -24,17 +24,17 @@ jobs:
       - uses: sbt/setup-sbt@v1.6.1
       - run: sbt testFull # test skips what it thinks has not changed, also when the rule has
 
-  # The rule on a small Gradle project, with Scalafix's own command line.
+  # pejla on a small Gradle project, with the real Scalafix.
   sample:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: scalafix/sample
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
       - uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
@@ -42,5 +42,9 @@ jobs:
       - uses: coursier/setup-action@v3.1.1
         with:
           apps: ''
-      - run: gradle compileScala # the runner has Gradle
-      - run: ./test.sh
+      - run: cs install "scalafix:$(sed -n 's/^val scalafixVersion = "\(.*\)"$/\1/p' scalafix/build.sbt)" # the version that the rule is built for
+      - run: gradle compileScala # that the project is real code. The runner has Gradle
+        working-directory: scalafix/sample
+      - run: go test -v -run Scala ./cmd/pejla
+        env:
+          PEJLA_NEEDS_SCALAFIX: 1
