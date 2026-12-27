@@ -1,0 +1,20 @@
+version: 2
+
+# A new version waits 7 days. Security updates don't wait, as cooldown is only for version updates.
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: daily }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: gomod
+    directory: /
+    schedule: { interval: daily }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: sbt
+    directory: /scalafix
+    schedule: { interval: daily }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: gradle
+    directory: /scalafix/sample
+    schedule: { interval: daily }
+    cooldown: { default-days: 7 }
