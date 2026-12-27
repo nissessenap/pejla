@@ -143,7 +143,7 @@ class PejlaTest extends munit.FunSuite {
     assert(commented.head.endsWith("A.f(Map[Int, String])"), commented)
   }
 
-  test("what pejla reads: value, limit, lines, function and position") {
+  test("what Scalafix prints: value, limit, lines, function and position") {
     val code = "object A {\n\n  def f(a: Int, b: => List[Int]) =\n    if (a > 1)\n      1\n}\n"
     val found = run(code, "Pejla.nesting = 1").found
     assertEquals(found.map(_.message), List("nesting 1, limit 1, lines 3-5, deepest at line 4: A.f(Int, => List[Int])"))
@@ -211,20 +211,43 @@ class PejlaTest extends munit.FunSuite {
     assertEquals(run(code, "Pejla.length = 1").ids, List("length"))
   }
 
-  test("the list also has what is suppressed") {
-    val before = listed().size
-    val shown = run(s"object A {\n$tooMany // scalafix:ok Pejla.arguments\n$other\n}").messages
-    val lines = listed().drop(before)
-    assertEquals(shown.size, 1)
-    assertEquals(lines.size, 2)
-    assert(lines.exists(_.endsWith(s"A.scala:3:1: [Pejla.arguments] ${shown.head}")), lines)
-    assert(lines.exists(_.contains("A.scala:2:1: [Pejla.arguments] arguments 5, limit 5, lines 2-2: A.f(")), lines)
+  /** The lines that a run adds to the list, without the folder. */
+  private def listed(code: String, scalaVersion: String = "2.13.18"): List[String] = {
+    val before = list().size
+    run(code, scalaVersion = scalaVersion)
+    list().drop(before).map(_.replaceFirst("\"file\":\"/[^\"]*/A.scala\"", "\"file\":\"A.scala\""))
+  }
+
+  test("the list has every function with its values, also what is suppressed") {
+    val code = s"object A {\n$tooMany // scalafix:ok Pejla.arguments\n@deprecated override def g(a: Int) =\n    if (a > 1)\n      a > 2 && b\n}"
+    val f = """{"name":"A.f","parameters":["Int","Int","Int","Int","Int"],"first_line":2,"column":1,"last_line":2,""" +
+      """"values":{"complexity":1,"nesting":0,"length":1,"conditional":0,"arguments":5},"lines":{}}"""
+    val g = """{"name":"A.g","parameters":["Int"],"first_line":3,"column":13,"last_line":5,""" +
+      """"values":{"complexity":3,"nesting":1,"length":2,"conditional":1},"lines":{"nesting":4,"conditional":5}}"""
+    assertEquals(listed(code), List(s"""{"file":"A.scala","functions":[$f,$g]}"""))
+  }
+
+  test("a file without functions is in the list, and one that can't be parsed is not") {
+    assertEquals(listed("object A { val a = 1 }"), List("""{"file":"A.scala","functions":[]}"""))
+    assertEquals(listed(""), List("""{"file":"A.scala","functions":[]}"""))
+    assertEquals(listed("object A { def"), Nil)
+  }
+
+  test("odd names and types in the list are valid JSON") {
+    def f(function: String) = {
+      val line = listed(s"object A { $function }", "3.3.6").head
+      line.substring(line.indexOf("\"name\""), line.indexOf(",\"first_line\""))
+    }
+    assertEquals(f("def `a(b, c)`(d: Int) = 1"), """"name":"A.a(b, c)","parameters":["Int"]""")
+    assertEquals(f("def g(a: \"a, b\", c: (Int, String) => Int) = 1"), """"name":"A.g","parameters":["\"a, b\"","(Int, String) => Int"]""")
+    val control = 1.toChar
+    assertEquals(f(s"""def g(a: "\\n", b: "$control") = 1"""), """"name":"A.g","parameters":["\"\\n\"","\"""" + "\\u0001" + """\""]""")
   }
 
   // In build.sbt, as it can only be set from outside.
-  private def listed(): List[String] = {
-    val list = Path.of(sys.env("PEJLA_LIST"))
-    if (Files.exists(list)) Files.readAllLines(list).asScala.toList else Nil
+  private def list(): List[String] = {
+    val file = Path.of(sys.env("PEJLA_LIST"))
+    if (Files.exists(file)) Files.readAllLines(file).asScala.toList else Nil
   }
 
   test("a very long expression") {
