@@ -69,6 +69,9 @@ func validate(o options, flags *flag.FlagSet) error {
 	if given(flags, "base") == o.all || flags.NArg() > 0 {
 		return errors.New("review needs either --base <ref> or --all, and no other arguments. See pejla --help")
 	}
+	if !o.all && o.base == "" {
+		return errors.New("--base is empty")
+	}
 	if o.json && o.github {
 		return errors.New("--json and --github can't be used together")
 	}

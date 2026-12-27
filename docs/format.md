@@ -151,6 +151,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 **Known gaps:**
 
 - **Files that `--base` misses in Go:** those marked `assume-unchanged` or `skip-worktree` in git. Removing a `Code generated` header doesn't touch the functions in the file.
+- **Files that `--all` gets wrong in Go:** a folder with files marked like that, and then replaced by a link to another folder, is listed twice. Code in a folder that git still has as a submodule is left out.
 - **Go functions kept in a variable** (`var run = func() {...}`) only get `nesting` and `conditional`, as revive doesn't measure the rest. Functions inside another
   value, such as `&cobra.Command{Run: func() {...}}`, are not listed. Their `nesting` and `conditional` problems are, without `function` and with the lines of the inner one, so
   a review shows them when anything in the file changed.

@@ -55,6 +55,7 @@ func TestReview(t *testing.T) {
 		{"broken file", before, "package a\nfunc {\n", "--base main", exitError, "b.go:2"},
 		{"unknown base", before, "package a\n", "--base nope", exitError, `base "nope"`},
 		{"no base", before, "package a\n", "", exitError, "needs either --base <ref> or --all"},
+		{"empty base", before, "package a\n", "--base=", exitError, "--base is empty"},
 		{"both", before, "package a\n", "--base main --all", exitError, "needs either --base <ref> or --all"},
 		{"all, empty base", before, "package a\n", "--base= --all", exitError, "needs either --base <ref> or --all"},
 		{"all, nothing changed", before, "package a\n", "--all", exitOK, "a.go:7 other\n  arguments 5, should be below 5\n\nProblems: 2. Go functions: 3.\n"},

@@ -101,6 +101,7 @@ flowchart LR
 
 - `pejla review` runs the linters on the current code, and on old code only to see what is no longer accepted. It lists every problem in the functions a change touches, and
   [a few more](format.md#what-a-review-shows). `git diff` tells which those are.
+- `pejla review --all` lists the problems in the whole repo, as it is on disk.
 - **Later it also says new, worse or existing.** Main stores the numbers for every function on each merge, starting when a repo
   joins. Review then compares with the commit the branch started from, so no old code is linted for that. Without stored
   numbers for that commit, it only lists the problems. A renamed or moved function will look new.
