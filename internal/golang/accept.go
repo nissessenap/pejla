@@ -1,0 +1,166 @@
+package golang
+
+import (
+	"go/ast"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/NissesSenap/pejla/internal/format"
+)
+
+// sameAs has the golangci-lint linters that measure the same thing as our rule.
+var sameAs = map[string][]string{
+	format.Complexity: {"gocyclo", "cyclop"},
+	format.Cognitive:  {"gocognit"},
+	format.Nesting:    {"nestif"},
+	format.Length:     {"funlen"},
+}
+
+// nolint is one //nolint comment, and the lines it covers.
+type nolint struct {
+	from, to, column int
+	names            []string // none means all
+	reason           string
+}
+
+// directive is one //revive:disable comment. revive itself says what it hides, this is for the reason.
+type directive struct {
+	colon  int // offset of the : in revive:
+	line   int
+	names  []string
+	reason string
+}
+
+var (
+	isNolint    = regexp.MustCompile(`^nolint( |:|$)`)
+	isDirective = regexp.MustCompile(`^//\s*revive:disable(?:-(?:line|next-line))?(?::(\S+))?\s*(?: (.+))?$`)
+	isLineMark  = regexp.MustCompile(`^/[/*]line `)
+)
+
+func (s *source) readComments(tree *ast.File, pos position) {
+	for _, group := range tree.Comments {
+		for _, c := range group.List {
+			if isLineMark.MatchString(c.Text) {
+				s.lineMarks = append(s.lineMarks, pos(c.Pos()).Offset+len("//"))
+			}
+			if d, ok := parseDirective(c, pos); ok {
+				s.directives = append(s.directives, d)
+			}
+			if n, ok := parseNolint(c.Text); ok {
+				n.from, n.to, n.column = pos(group.Pos()).Line, pos(group.End()).Line, pos(group.Pos()).Column
+				s.nolints = append(s.nolints, n)
+			}
+		}
+	}
+	s.expand(tree, pos)
+}
+
+func parseDirective(c *ast.Comment, pos position) (directive, bool) {
+	m := isDirective.FindStringSubmatch(c.Text)
+	if m == nil {
+		return directive{}, false
+	}
+	d := directive{
+		colon:  pos(c.Pos()).Offset + strings.Index(c.Text, ":"),
+		line:   pos(c.End()).Line,
+		reason: strings.TrimSpace(m[2]),
+	}
+	if m[1] != "" {
+		d.names = strings.Split(m[1], ",")
+	}
+	return d, true
+}
+
+// parseNolint reads a comment as golangci-lint does.
+func parseNolint(text string) (nolint, bool) {
+	text = strings.TrimLeft(text, "/ ")
+	if !isNolint.MatchString(text) {
+		return nolint{}, false
+	}
+	text, reason, _ := strings.Cut(text, "//")
+	n := nolint{reason: strings.TrimSpace(reason)}
+	list, named := strings.CutPrefix(text, "nolint:")
+	if !named {
+		return n, true
+	}
+	for name := range strings.SplitSeq(list, ",") {
+		n.names = append(n.names, strings.ToLower(strings.TrimSpace(name)))
+	}
+	if strings.HasPrefix(list, "all") || slices.Contains(n.names, "all") {
+		n.names = nil
+	}
+	return n, true
+}
+
+// expand lets a comment cover all of what starts on the line below it, in the same column.
+// Like golangci-lint, only the first of several comments in a group counts for that.
+func (s *source) expand(tree *ast.File, pos position) {
+	comments := s.nolints
+	if len(comments) == 0 {
+		return
+	}
+	ast.Inspect(tree, func(node ast.Node) bool {
+		if node == nil {
+			return false
+		}
+		start := pos(node.Pos())
+		i := slices.IndexFunc(comments, func(n nolint) bool { return n.to == start.Line-1 && n.column == start.Column })
+		if i >= 0 {
+			n := comments[i]
+			n.to = max(n.to, pos(node.End()).Line)
+			s.nolints = append(s.nolints, n)
+		}
+		return true
+	})
+}
+
+// accepted says why the hits are accepted, or gives nil if any of them isn't.
+func (s *source) accepted(hits []hit) *format.Accepted {
+	var all *format.Accepted
+	for _, h := range hits {
+		a := s.acceptedByNolint(h)
+		if a == nil {
+			a = s.acceptedByRevive(h)
+		}
+		if a == nil {
+			return nil
+		}
+		if all == nil {
+			all = a
+		}
+		all.General = all.General || a.General
+	}
+	return all
+}
+
+func (s *source) acceptedByNolint(h hit) *format.Accepted {
+	var general *format.Accepted
+	for _, n := range s.nolints {
+		if n.from > h.line || n.to < h.endLine {
+			continue
+		}
+		named := slices.ContainsFunc(n.names, func(name string) bool { return slices.Contains(sameAs[h.rule], name) })
+		if named {
+			return &format.Accepted{Reason: n.reason}
+		}
+		if general == nil && (n.names == nil || slices.Contains(n.names, "revive")) {
+			general = &format.Accepted{Reason: n.reason, General: true}
+		}
+	}
+	return general
+}
+
+// acceptedByRevive is for what revive hides when its own comments work.
+func (s *source) acceptedByRevive(h hit) *format.Accepted {
+	if s.live == nil || s.live[h] || h.filledIn {
+		return nil
+	}
+	a := &format.Accepted{General: true}
+	for _, d := range s.directives { // the last one before the end of the problem is the closest
+		if d.line <= h.endLine && (d.names == nil || slices.Contains(d.names, reviveRules[h.rule].name)) {
+			a = &format.Accepted{Reason: d.reason, General: d.names == nil}
+		}
+	}
+	return a
+}

@@ -1,0 +1,97 @@
+package main
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/NissesSenap/pejla/internal/format"
+	"github.com/NissesSenap/pejla/internal/golang"
+)
+
+// show picks the problems to list: those that nobody accepted, or all.
+func show(r *format.Report, accepted bool) []format.Problem {
+	var shown []format.Problem
+	for _, p := range r.Problems {
+		if is, _ := p.Accepted(); accepted || !is {
+			shown = append(shown, p)
+		}
+	}
+	return shown
+}
+
+// text writes the problems, together for each function, and then what was left out.
+func text(r *format.Report, shown []format.Problem) string {
+	var b strings.Builder
+	last := ""
+	for _, p := range shown {
+		if w := where(p.Places[0]); w != last {
+			fmt.Fprintln(&b, w)
+			last = w
+		}
+		fmt.Fprintf(&b, "  %s %d, should be below %d%s\n", p.Rule, p.Value, p.Limit, details(p.Places[0]))
+	}
+	if len(shown) > 0 {
+		b.WriteString("\n")
+	}
+	fmt.Fprintf(&b, "Problems: %d. Go functions touched: %d.\n", len(shown), len(r.Functions))
+	b.WriteString(leftOut(r, len(shown)))
+	return b.String()
+}
+
+func where(p format.Place) string {
+	s := fmt.Sprintf("%s:%d", printable(p.File), p.FirstLine)
+	if p.Function != "" {
+		s += " " + p.Function
+	}
+	return s
+}
+
+func details(p format.Place) string {
+	s := ""
+	if p.Line > 0 {
+		s += fmt.Sprintf(", see line %d", p.Line)
+	}
+	if p.Accepted != nil {
+		s += fmt.Sprintf(", accepted: %q", p.Accepted.Reason)
+	}
+	return s
+}
+
+// leftOut says what the list of problems doesn't cover, so that a short list doesn't look better than it is.
+func leftOut(r *format.Report, shown int) string {
+	var b strings.Builder
+	if hidden := len(r.Problems) - shown; hidden > 0 {
+		fmt.Fprintf(&b, "Accepted problems not shown: %d. List them with --accepted.\n", hidden)
+	}
+	if general := count(r.Problems, func(p format.Problem) bool { _, g := p.Accepted(); return g }); general > 0 {
+		fmt.Fprintf(&b, "Accepted by a comment that doesn't name what it accepts, so it may be about something else: %d.\n", general)
+	}
+	if len(r.Skipped) > 0 {
+		generated := count(r.Skipped, func(s format.Skipped) bool { return s.Reason == format.Generated })
+		fmt.Fprintf(&b, "Files skipped: %d generated, %d excluded. --json lists them.\n", generated, len(r.Skipped)-generated)
+	}
+	for _, l := range r.Linters {
+		fmt.Fprintf(&b, "Measured with %s %s. Tested with %s.\n", l.Name, l.Version, golang.TestedRevive)
+	}
+	b.WriteString("Not checked yet: copied code and long conditions.\n")
+	return b.String()
+}
+
+func count[T any](list []T, is func(T) bool) int {
+	n := 0
+	for _, v := range list {
+		if is(v) {
+			n++
+		}
+	}
+	return n
+}
+
+// printable puts quotes around a file name that could change what a terminal shows.
+func printable(name string) string {
+	if quoted := strconv.Quote(name); quoted != `"`+name+`"` {
+		return quoted
+	}
+	return name
+}

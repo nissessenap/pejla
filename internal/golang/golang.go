@@ -1,0 +1,167 @@
+// Package golang measures Go files with revive. Go's own parser finds the functions and the comments.
+package golang
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path"
+	"slices"
+	"strings"
+
+	"github.com/NissesSenap/pejla/internal/format"
+)
+
+// limits are the first bad values: a value at the limit is a problem. From CodeScene, see
+// docs/reference/counting-rules.md. That the limit itself is bad is a suggestion, not decided.
+// Cognitive complexity is measured but has no limit yet.
+var limits = []struct {
+	rule  string
+	limit int
+}{
+	{format.Complexity, 9},
+	{format.Nesting, 4},
+	{format.Arguments, 5},
+	{format.Length, 80},
+	{format.FileLength, 1000},
+}
+
+// Measure reads the files, given as paths from root with /, and gives all their functions and problems.
+// Any file that can't be read, parsed or measured is an error.
+func Measure(ctx context.Context, root *os.Root, files []string) (*format.Report, error) {
+	report := &format.Report{
+		Format:  format.Version,
+		Linters: []format.Linter{}, Functions: []format.Function{}, Problems: []format.Problem{}, Skipped: []format.Skipped{},
+	}
+	sources, skipped, err := readAll(root, files)
+	if err != nil {
+		return nil, err
+	}
+	report.Skipped = append(report.Skipped, skipped...)
+	if len(sources) == 0 {
+		return report, nil
+	}
+
+	r, err := findRevive(ctx)
+	if err != nil {
+		return nil, err
+	}
+	report.Linters = append(report.Linters, format.Linter{Name: "revive", Version: r.version})
+	if err := r.measure(ctx, sources); err != nil {
+		return nil, err
+	}
+	for _, s := range sources {
+		functions, err := s.functions()
+		if err != nil {
+			return nil, err
+		}
+		report.Functions = append(report.Functions, functions...)
+		report.Problems = append(report.Problems, s.problems()...)
+	}
+	return report, nil
+}
+
+func readAll(root *os.Root, files []string) (sources []*source, skipped []format.Skipped, err error) {
+	for _, file := range files {
+		s, reason, err := read(root, file)
+		switch {
+		case err != nil:
+			return nil, nil, err
+		case reason != "":
+			skipped = append(skipped, format.Skipped{File: file, Reason: reason})
+		default:
+			sources = append(sources, s)
+		}
+	}
+	return sources, skipped, nil
+}
+
+// read parses one file, or gives the reason to skip it.
+func read(root *os.Root, file string) (*source, string, error) {
+	if excluded(file) {
+		return nil, format.Excluded, nil
+	}
+	info, err := root.Lstat(file)
+	if err != nil {
+		return nil, "", err
+	}
+	if info.Mode()&fs.ModeSymlink != 0 { // what it points at is measured under its own name, if it's in the repo
+		return nil, format.Excluded, nil
+	}
+	if !info.Mode().IsRegular() {
+		return nil, "", fmt.Errorf("%s is not a regular file", file)
+	}
+	code, err := root.ReadFile(file) // an os.Root doesn't follow links that leave it
+	if err != nil {
+		return nil, "", err
+	}
+	s, err := parse(file, code)
+	if err != nil {
+		return nil, "", err
+	}
+	if s.generated {
+		return nil, format.Generated, nil
+	}
+	return s, "", nil
+}
+
+// excluded is for what the go command ignores too, and vendor.
+func excluded(file string) bool {
+	return slices.ContainsFunc(strings.Split(path.Clean(file), "/"), func(part string) bool {
+		return part == "vendor" || part == "testdata" || strings.HasPrefix(part, ".") || strings.HasPrefix(part, "_")
+	})
+}
+
+var errNoValue = errors.New("revive gave no value, is this version supported?")
+
+// functions gives every function with its values. revive says nothing about a 0, so that is filled in here.
+func (s *source) functions() ([]format.Function, error) {
+	var functions []format.Function
+	for _, sp := range s.spans {
+		if sp.name == "" {
+			continue
+		}
+		values := map[string]int{format.Nesting: sp.value(format.Nesting)}
+		if sp.declared {
+			for _, rule := range []string{format.Complexity, format.Cognitive, format.Arguments, format.Length} {
+				values[rule] = sp.value(rule)
+			}
+			// These two are never 0, or known from the parser, so silence there means that something is wrong.
+			if values[format.Complexity] == 0 || values[format.Length] != sp.length {
+				return nil, fmt.Errorf("%s:%d %s: %w", s.file, sp.firstLine, sp.name, errNoValue)
+			}
+		}
+		functions = append(functions, format.Function{
+			File: s.file, Name: sp.name, Parameters: sp.parameters,
+			FirstLine: sp.firstLine, Column: sp.column, LastLine: sp.lastLine,
+			Values: values, DocLine: sp.docLine,
+		})
+	}
+	return functions, nil
+}
+
+func (s *source) problems() []format.Problem {
+	var problems []format.Problem
+	for _, sp := range append([]*span{s.whole}, s.spans...) {
+		for _, l := range limits {
+			value := sp.value(l.rule)
+			if value < l.limit {
+				continue
+			}
+			place := format.Place{
+				File: s.file, Function: sp.name,
+				FirstLine: sp.firstLine, Column: sp.column, LastLine: sp.lastLine,
+				Accepted: s.accepted(sp.at(l.rule, l.limit)),
+			}
+			if l.rule == format.Nesting {
+				place.Line = sp.at(l.rule, value)[0].line
+			}
+			problems = append(problems, format.Problem{
+				Rule: l.rule, Value: value, Limit: l.limit, Linter: "revive", Places: []format.Place{place},
+			})
+		}
+	}
+	return problems
+}

@@ -1,12 +1,104 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
 	"fmt"
+	"io"
 	"os"
+	"os/signal"
+	"strings"
+
+	"github.com/NissesSenap/pejla/internal/review"
 )
 
+const (
+	exitOK       = 0
+	exitProblems = 1
+	exitError    = 2
+)
+
+const usage = `pejla review --base <ref> lists the problems in the Go functions that a change touched.
+
+It compares the files on disk, also those not yet added to git, with the commit where HEAD left <ref>.
+It needs revive. Copied code and long conditions are not checked yet.
+
+Exit code: 0, or 1 for problems with --fail, or 2 when something could not be checked.
+
+`
+
 func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	os.Exit(run(ctx, os.Args[1:], os.Stdout, os.Stderr))
+}
+
+type options struct {
+	base                 string
+	json, accepted, fail bool
+}
+
+func parseArgs(args []string, stderr io.Writer) (options, error) {
+	var o options
 	// ponytail: no CLI framework until there is more than one subcommand.
-	fmt.Fprintln(os.Stderr, "pejla: not implemented yet")
-	os.Exit(1)
+	flags := flag.NewFlagSet("pejla review", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	flags.Usage = func() { fmt.Fprint(stderr, usage); flags.PrintDefaults() }
+	// ponytail: no default base, as a wrong guess would hide problems.
+	flags.StringVar(&o.base, "base", "", "branch, tag or commit to compare with, such as origin/main (required)")
+	flags.BoolVar(&o.json, "json", false, "write the format in docs/format.md. Accepted problems are always in it")
+	flags.BoolVar(&o.accepted, "accepted", false, "also show accepted problems, such as those with //nolint, and count them for --fail")
+	// Warning is the default, as docs/architecture.md suggests. It is not decided.
+	flags.BoolVar(&o.fail, "fail", false, "exit with 1 when there are problems")
+
+	if len(args) > 0 && args[0] == "review" {
+		args = args[1:]
+	} else if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		return o, fmt.Errorf("unknown command %q, only review exists", args[0])
+	}
+	if err := flags.Parse(args); err != nil {
+		return o, err
+	}
+	if o.base == "" || flags.NArg() > 0 {
+		return o, errors.New("review needs --base <ref>, and no other arguments. See pejla --help")
+	}
+	return o, nil
+}
+
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	o, err := parseArgs(args, stderr)
+	if errors.Is(err, flag.ErrHelp) {
+		return exitOK
+	}
+	var problems int
+	if err == nil {
+		problems, err = reviewTo(ctx, stdout, o)
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, "pejla:", err)
+		return exitError
+	}
+	if o.fail && problems > 0 {
+		return exitProblems
+	}
+	return exitOK
+}
+
+// reviewTo writes the review, and gives the number of problems that count.
+func reviewTo(ctx context.Context, w io.Writer, o options) (int, error) {
+	report, err := review.Run(ctx, ".", o.base)
+	if err != nil {
+		return 0, err
+	}
+	shown := show(report, o.accepted)
+	if !o.json {
+		_, err = io.WriteString(w, text(report, shown))
+		return len(shown), err
+	}
+	out := json.NewEncoder(w)
+	out.SetEscapeHTML(false)
+	out.SetIndent("", "  ")
+	return len(shown), out.Encode(report)
 }
