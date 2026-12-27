@@ -1,0 +1,7 @@
+version: "2"
+# The default linters. Complexity, length and nesting are left to pejla.
+linters:
+  exclusions:
+    presets: [std-error-handling] # no check of errors from Close and Fprint
+formatters:
+  enable: [gofmt]
