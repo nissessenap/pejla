@@ -60,16 +60,19 @@ func Shipping(orders []Order, home string, free, member bool, limit int) int {
 - **You don't have to commit first.** pejla reads the files on disk, also new ones that git doesn't know yet, and compares with the commit where your branch left `--base`.
 - **You see all problems in a function you touched,** also those that were there before you. Functions you didn't touch are left out, with
   [a few exceptions](format.md#what-a-review-shows).
-- **0 functions touched** means that nothing was checked, not that the code is healthy. Are you on the right branch, with the right `--base`?
+- **0 functions touched** means that no function was checked, not that the code is healthy. Are you on the right branch, with the right `--base`?
 - **Generated files, `vendor` and `testdata` are skipped.** The output says how many files.
 
-`--json` gives the same as [JSON](format.md), for scripts.
+`--json` gives [JSON](format.md) for scripts. It always has the [accepted problems](#accept-a-problem) too, so don't just count the problems in it.
 
-To see problems in code you haven't changed yet, compare with the first commit in the repo. That covers everything that was changed or added since:
+To see problems in code you haven't changed yet, compare with the first commit in the repo:
 
 ```sh
 pejla review --base "$(git rev-list --max-parents=0 HEAD | tail -1)"
 ```
+
+This leaves out functions that are the same as in the first commit. So it misses a lot if the code was imported in one commit, and shows nothing in a clone with only the last commit.
+pejla can't list everything in a repo yet.
 
 ## Fail instead of warn
 
@@ -110,7 +113,11 @@ Not checked yet: copied code.
 | `nesting` | `//nolint:nestif // reason` |
 | `length` | `//nolint:funlen // reason` |
 | `arguments` | `//revive:disable-next-line:argument-limit reason`, on the line just above `func` |
-| `conditional` | `//nolint:revive // reason`, above the statement with the condition. It has no name of its own, so this also accepts the other rules there |
+| `conditional` | `//nolint:revive // reason`, above the statement with the condition, or at the end of the line for an `else if` |
+| `file-length` | `//nolint:revive // reason`, on the line just above `package`. This accepts every rule in the whole file |
+
+- **Several problems in one function:** put the names in one comment, such as `//nolint:gocyclo,nestif // reason`. Of several `//nolint` comments above each other, only the first counts.
+- **`revive` accepts all rules** for the code it covers, as `conditional` and `file-length` have no name of their own. pejla then adds a line that says "Accepted by a comment that doesn't name what it accepts".
 
 `//nolint` without a name accepts everything, so avoid it. There is more in [accepted problems in Go](format.md#accepted-problems-in-go).
 
@@ -158,7 +165,11 @@ Other agents that read `SKILL.md` files have their own folder for them.
 The skill works with any check, so tell the agent which one you use, in `CLAUDE.md` or `AGENTS.md`:
 
 ```markdown
-Code health check: `pejla review --base origin/main`. Install: `go install github.com/NissesSenap/pejla/cmd/pejla@main`.
+Code health check for Go: `pejla review --base origin/main`. It only lists functions that this branch has touched, so before
+an edit it says nothing about them. Run it after each change, and before you say that you are done.
+Install: `go install github.com/NissesSenap/pejla/cmd/pejla@main`.
 ```
+
+To let the agent see the problems before it edits, also give it the command that [compares with the first commit](#review-a-change).
 
 For cleaning up a lot of old code, read [large refactorings](large-refactorings.md) first.
