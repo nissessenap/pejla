@@ -54,6 +54,6 @@ The check is a signal, not the goal. These satisfy it and make the code worse:
 - cutting a function in pieces that have no clear name, or only make sense together
 - grouping unrelated values only to make a list shorter
 - joining lines, or hiding branches in clever expressions
-- turning a check off, changing its limits, or adding an exception
+- turning a check off, changing its limits, or accepting a problem that has a good fix
 
-When only such a fix is left, stop. Say why, and suggest an exception for a person to accept.
+When every fix left would make the code worse, leave the code and accept the problem in the linter's own way, such as `//nolint:gocyclo // flat list of cases, easy to read`. Accept only that problem, and always give the reason. It is still a problem that is left, so list it when you finish.
