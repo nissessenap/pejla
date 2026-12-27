@@ -16,7 +16,7 @@ Tested on 2026-12-27, with throwaway scripts. These are results, **not decisions
 | 3 | A TypeScript function gets the name of the variable or property it is stored in | eslint calls it only "Arrow function" | TypeScript |
 | 4 | A parameter without a type is `""` in `parameters` | Python and JavaScript don't need types | Python, TypeScript |
 | 5 | Nesting counts from the start of the function, not from an `if` around it | ruff counts from the outermost block, also outside the function | Python |
-| 6 | One problem for each rule and function, with the highest value. It is accepted only when every place over the limit is | Linters report each deep block or long condition. Django has 124 functions with several deep nesting reports | All |
+| 6 | One problem for each rule and function, with the highest value. It is accepted only when every place at the limit or over is | Linters report each deep block or long condition. Django has 124 functions with several deep nesting reports | All |
 | 7 | For copied code with places of different length, `value` is the longest | Common: 377 of Django's 2,243 pairs, 435 of otoroshi's 1,949 CPD entries | All |
 | 8 | Say what happens to a problem outside every function, also for nesting and arguments: `places` without `function` | Python, TypeScript and Scala have code directly in files and classes | All |
 
@@ -46,7 +46,7 @@ Limits: complexity 9, nesting 4, arguments 5, length 70, conditional 2. Cognitiv
 | excalidraw/excalidraw | `65d0ecd9010e` | 15,776 | 3,186 | 313 KB |
 | microsoft/vscode: `base`, `editor`, `platform`, `code` and `server` in `src/vs`, 4,582 files | `cf7f2fc413db` | 157,099 | 22,551 | 2.9 MB |
 
-These reports have only problems in functions, and [some fields are left out](#not-tested). VS Code's problems are slightly too few, [because of decorators](#typescript). Scala has no `cognitive` or `conditional`, as our rule doesn't measure them. File length and copies were looked at
+These reports have only problems in functions, and [some fields are left out](#not-tested). VS Code's problems are slightly too few, [because of decorators](#typescript). Scala has no `cognitive` or `conditional`, as the rule from our earlier test doesn't measure them. File length and copies were looked at
 in the linters' output, but not put in the reports. The part of VS Code is 43 MB before it is compressed, as all functions are listed.
 
 ## Python
@@ -89,8 +89,8 @@ The rule from our earlier test with Scalafix 0.14.10, ast-grep, jscpd, CPD 7.30.
 - **1,942 methods have no body.** They get complexity 1, and can have a problem with arguments.
 - **Code outside a `def`,** such as `val route = ...`, is not measured. About 55 of 1,000 long conditions were there. They fit as problems without a function.
 - **Same name and parameters:** 192 functions share them with another in the same file, even with the names around them. Their order decides, as the format says.
-- **Accepting works through Scalafix,** tested with a small rule on a small file. `scalafix:ok`, `scalafix:off` and `@SuppressWarnings` all hide the problem, with no trace in the output. So the rule
-  must also write a complete list, and what is missing in Scalafix's output is accepted. The reason comes after `;`. `@SuppressWarnings` has no place for one. **None of the five
+- **Accepting works through Scalafix,** tested with a small rule on a small file. `scalafix:ok`, `scalafix:off` and `@SuppressWarnings` all hide the problem, with no trace in the output. So a rule
+  must also write a complete list, and what is missing in Scalafix's output is accepted. [Our new rule](../../scalafix/README.md) does, and also counts long conditions. The reason comes after `;`. `@SuppressWarnings` has no place for one. **None of the five
   projects uses any of these,** so this is not tested on real code.
 - **Where the rule points decides which comments work.** Pointing at the whole `def`, a comment on its first or last line accepts it, but one inside it doesn't.
 - **Scala 3 must be named:** Scalafix read a small Scala 3 file only with `--scala-version 3`.
