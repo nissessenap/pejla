@@ -80,7 +80,7 @@ What follows from this:
 
 ## In one repo: from linters to one list
 
-**Planned.** The CLI runs the linters for the languages it finds, and turns their output into one format.
+**Planned,** and built for Go except copied code and `report`. The CLI runs the linters for the languages it finds, and turns their output into one format.
 
 ```mermaid
 flowchart LR
@@ -97,10 +97,10 @@ flowchart LR
   hot --> report
 ```
 
-- `pejla review` runs the linters on the current code, and lists every problem in the functions a change touches, and
+- `pejla review` runs the linters on the current code, and on old code only to see what is no longer accepted. It lists every problem in the functions a change touches, and
   [a few more](format.md#what-a-review-shows). `git diff` tells which those are.
 - **Later it also says new, worse or existing.** Main stores the numbers for every function on each merge, starting when a repo
-  joins. Review then compares with the commit the branch started from, so no old code is linted. Without stored
+  joins. Review then compares with the commit the branch started from, so no old code is linted for that. Without stored
   numbers for that commit, it only lists the problems. A renamed or moved function will look new.
 - Agents work from that list. **The goal decides which mode:**
   - *Adding a feature:* without accepted problems. The target is zero of the others, and pejla says how many were left out.

@@ -22,8 +22,8 @@ from its rule files downloaded in December 2026. The file for JavaScript stands 
 
 **Where pejla's plan differs from CodeScene's limits:**
 
-- **Copied code:** exact copies only, of at least 10 lines and about 75 tokens. CodeScene also counts functions that are 75% similar. Near copies take far more code to find,
-  and shorter ones were mostly argument lists in Scala.
+- **Copied code:** exact copies only, of at least 10 lines and about 75 tokens. CodeScene also counts functions that are 75% similar. Near copies take far more code to find.
+  Copies of 50-75 tokens were mostly argument lists in Scala, so we start at about 75.
 - **Arguments of a constructor:** the same limit as for other functions, so from 5 and not 6, as the linters have one limit for both, and our Scala rule does the same. In Scala the arguments of the class itself are not
   measured, only those of extra constructors (`def this`).
 - **Long conditions:** in any expression, also a `return`. CodeScene [describes it](https://codescene.io/docs/guides/technical/code-health.html) as one inside an `if`, `for` or `while`, with several `&&` or `||`. Its

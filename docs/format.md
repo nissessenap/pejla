@@ -1,6 +1,6 @@
 # The format
 
-**Planned.** Every linter's output is turned into this. The CLI, the server and the UI know only this format, and not the linters.
+**Built for Go,** except `copy`. The rest is planned. Every linter's output is turned into this. The CLI, the server and the UI know only this format, and not the linters.
 
 It has the linters that ran, the functions with their values, the problems, and the files that were skipped. This is what `pejla report` sends,
 together with repo and commit.
@@ -109,7 +109,9 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 
 For `pejla review`, `functions` has only those that the change touched. A changed doc comment counts. So does a change that makes a problem no longer accepted, such as removing a
 `//nolint` above `package`. To see that, pejla also measures the old version of files where it can happen.
-If that one doesn't parse, all problems in the file are shown that aren't accepted. If git doesn't have it, as in a partial clone, that is an error, as pejla never lets git download anything.
+If that one doesn't parse, all problems in the file are shown that aren't accepted.
+
+If git doesn't have the old version of a changed file, as in a partial clone, the review is an error, as pejla never lets git download anything.
 
 - Problems in the functions that a change touched.
 - Problems for a whole file, or outside any function, in the files it touched.
@@ -124,7 +126,7 @@ If that one doesn't parse, all problems in the file are shown that aren't accept
 | Python | ruff with low limits, complexipy | complexipy | ruff `--ignore-noqa` and complexipy `--no-ignore`, compared with a normal run. pejla reads the reason from the line |
 | TypeScript | eslint with limit 0 | `max-lines-per-function` counts every line, so the last line can be worked out | In the output, with the reason |
 
-- **`copy`** comes from pejla's own check, for all languages.
+- **`copy`** will come from pejla's own check, for all languages.
 - **`length` 1, and `arguments` without names,** come from Go's parser. revive can't give a length of 1, and counts `func f(int, string)` as 0 arguments.
 - **`nesting`** in Go also covers functions in the first line of a statement, such as `if err := retry(func() error {...}); err != nil`. revive skips those, so pejla runs revive's rule on them.
 - **`conditional`** is every `&&` and `||` in a whole condition, also in parentheses and in the arguments of a call. A function inside the condition is counted on its own. In Go,
