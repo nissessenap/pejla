@@ -102,6 +102,9 @@ func TestSamples(t *testing.T) {
 			if len(report.Problems) > 0 {
 				t.Errorf("the good sample has problems: %+v", report.Problems)
 			}
+			if c.function != "" && len(report.Functions) != 1 {
+				t.Fatalf("want one function in the good sample: %+v", report.Functions)
+			}
 			if c.function != "" && report.Functions[0].Values[c.rule] != c.limit-1 {
 				t.Errorf("the good sample is not just below the limit: %+v", report.Functions)
 			}

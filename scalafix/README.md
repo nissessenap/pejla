@@ -34,7 +34,7 @@ problems, and they would look accepted. pejla still has to read the reason, and 
 
 ## Test and try it
 
-`sbt test`. The rule is one file, so that pejla can carry it and give it to Scalafix, which compiles it. Nothing is published. To try it on a folder, for Scala 3 with
+`sbt testFull`. Not `sbt test`, which can skip the tests when only the rule changed. The rule is one file, so that pejla can carry it and give it to Scalafix, which compiles it. Nothing is published. To try it on a folder, for Scala 3 with
 `--scala-version 3`:
 
 ```

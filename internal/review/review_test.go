@@ -5,6 +5,8 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/NissesSenap/pejla/internal/gittest"
 )
 
 // In all of these the function is the same, but its problem is no longer accepted.
@@ -31,10 +33,9 @@ func TestNoLongerAccepted(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Chdir(t.TempDir())
-			t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
-			t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+			gittest.Isolate(t)
 			write(t, c.before)
-			for _, args := range []string{"init -q -b main", "add .", "-c user.name=t -c user.email=t@example.com commit -qm base"} {
+			for _, args := range []string{"init -q -b main", "add .", "commit -qm base"} {
 				if out, err := exec.Command("git", strings.Fields(args)...).CombinedOutput(); err != nil {
 					t.Fatalf("git %s: %v\n%s", args, err, out)
 				}

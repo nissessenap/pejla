@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/NissesSenap/pejla/internal/format"
+	"github.com/NissesSenap/pejla/internal/gittest"
 )
 
 const before = `package a
@@ -100,12 +101,9 @@ func TestJSON(t *testing.T) {
 func inRepo(t *testing.T) {
 	t.Helper()
 	t.Chdir(t.TempDir())
-	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	gittest.Isolate(t)
 	write(t, "a.go", before)
 	git(t, "init", "-q", "-b", "main")
-	git(t, "config", "user.name", "t")
-	git(t, "config", "user.email", "t@example.com")
 	git(t, "add", ".")
 	git(t, "commit", "-qm", "base")
 }
