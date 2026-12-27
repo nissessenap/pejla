@@ -163,6 +163,8 @@ func TestAccepted(t *testing.T) {
 			"f arguments 5 accepted \"it is fine\" false\ng arguments 5"},
 		"revive:disable for all": {"//revive:disable\nfunc f" + five + "//revive:enable\nfunc g" + five,
 			"f arguments 5 accepted \"\" true\ng arguments 5"},
+		"revive:disable inside": {"func f() {\n//revive:disable:cyclomatic flat\n" + strings.Repeat("if true {}\n", 8) + "}\n",
+			`f complexity 9 accepted "flat" false`},
 		"revive:disable of another rule": {"//revive:disable:cyclomatic\nfunc f() {\n" + deep + "}\nfunc g(int, int, int, int, int) {}\n",
 			"f nesting 4 line 7\ng arguments 5"},
 	} {
@@ -243,6 +245,20 @@ func TestCounting(t *testing.T) {
 		code := "package a\nfunc f() {\n" + strings.Repeat("for {\n", depth) + strings.Repeat("}\n", depth) + "}\n"
 		if got := mustMeasure(t, code).Functions[0].Values["nesting"]; got != depth {
 			t.Errorf("nesting %d, want %d", got, depth)
+		}
+	}
+}
+
+// revive by itself skips these.
+func TestNestingInHeaders(t *testing.T) {
+	const deep = "g(func() bool {\nfor {\nfor {\nfor {\nfor {\n}\n}\n}\n}\nreturn true })"
+	for _, code := range []string{
+		"if x := " + deep + "; x {}", "if " + deep + " {}", "for x := " + deep + "; ; {}", "for " + deep + " {}",
+		"for ; ; " + deep + " {}", "for range " + deep + " {}", "switch " + deep + " {}", "switch {\ncase " + deep + ":\n}",
+		"select {\ncase <-" + deep + ":\n}", "if h(func() { if " + deep + " {} }) {}",
+	} {
+		if got := mustMeasure(t, "package a\nfunc f() {\n"+code+"\n}\n").Functions[0].Values["nesting"]; got != 4 {
+			t.Errorf("nesting %d in\n%s", got, code)
 		}
 	}
 }

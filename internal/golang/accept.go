@@ -166,7 +166,7 @@ func (s *source) acceptedByRevive(h hit) *format.Accepted {
 	}
 	a := &format.Accepted{General: true}
 	for _, d := range s.directives { // the last one before the end of the problem is the closest
-		if d.line <= h.endLine && d.covers(reviveRules[h.rule].name) {
+		if d.line <= h.last && d.covers(reviveRules[h.rule].name) {
 			a = &format.Accepted{Reason: d.reason, General: d.names == nil}
 		}
 	}

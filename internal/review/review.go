@@ -38,8 +38,9 @@ func Run(ctx context.Context, dir, base string) (*format.Report, error) {
 	}
 	touched := map[key]bool{}
 	report.Functions = slices.DeleteFunc(report.Functions, func(f format.Function) bool {
-		// The doc comment counts, as a //nolint in it decides what is accepted.
-		is := changes[f.File].Touches(f.DocLine, f.LastLine)
+		// The doc comment counts, as a //nolint in it decides what is accepted. One above package did that for all.
+		c := changes[f.File]
+		is := c.Touches(f.DocLine, f.LastLine) || c.LostNolint(f.PackageLine)
 		touched[key{f.File, f.FirstLine, f.Column}] = is
 		return !is
 	})

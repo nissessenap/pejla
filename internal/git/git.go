@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"regexp"
@@ -18,7 +19,8 @@ import (
 type Change struct {
 	all bool
 	// ranges are first and last, with line n as 2n. 2n+1 is between line n and the next, where lines were removed.
-	ranges [][2]int
+	ranges  [][2]int
+	nolints []int // where a //nolint was removed, as in ranges
 }
 
 // Touches says if the change has a line from first to last.
@@ -32,6 +34,11 @@ func (c Change) Touches(first, last int) bool {
 		}
 	}
 	return false
+}
+
+// LostNolint says if a //nolint was removed above the line.
+func (c Change) LostNolint(line int) bool {
+	return slices.ContainsFunc(c.nolints, func(at int) bool { return at < 2*line })
 }
 
 // Changes compares the files on disk with the commit where HEAD left base. It returns the root of the repo,
@@ -72,7 +79,7 @@ func tracked(ctx context.Context, root, commit string) (map[string]Change, error
 	// Each option turns off something in the user's or the repo's config that can run a command, hide a
 	// change or alter the output. --text is for a .gitattributes that calls the code binary.
 	diff := slices.Concat(noFilters, []string{"diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-relative", "--text",
-		"--find-renames", "--submodule=short", "--src-prefix=a/", "--dst-prefix=b/"})
+		"--find-renames", "--ignore-submodules=all", "--src-prefix=a/", "--dst-prefix=b/"})
 	names, err := run(ctx, root, slices.Concat(diff, []string{"--name-only", "-z", "--diff-filter=d", "--end-of-options", commit, "--"})...)
 	if err != nil {
 		return nil, err
@@ -135,6 +142,7 @@ var hunkHeader = regexp.MustCompile(`^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@`)
 type hunk struct {
 	from, to       int // as in Change
 	removed, added int
+	nolint         bool // one was removed
 }
 
 func newHunk(line string) (hunk, error) {
@@ -164,6 +172,9 @@ func (h *hunk) open() bool { return h.removed > 0 || h.added > 0 }
 
 func (c Change) with(h hunk) Change {
 	c.ranges = append(c.ranges, [2]int{h.from, h.to})
+	if h.nolint {
+		c.nolints = append(c.nolints, h.from)
+	}
 	return c
 }
 
@@ -172,16 +183,34 @@ func (h *hunk) read(line string) error {
 	switch {
 	case h.removed > 0 && strings.HasPrefix(line, "-"):
 		h.removed--
-		// A removed comment can be the //nolint of what is on the next line, so that is touched too.
-		if h.removed == 0 && strings.HasPrefix(strings.TrimSpace(line[1:]), "//") {
-			h.to = h.to/2*2 + 2
-		}
+		h.readRemoved(strings.TrimSpace(line[1:]))
 	case h.added > 0 && strings.HasPrefix(line, "+"):
 		h.added--
 	case !strings.HasPrefix(line, `\`): // no newline at end of file
 		return errors.New("git diff: unexpected line in a hunk")
 	}
 	return nil
+}
+
+const endOfFile = math.MaxInt32
+
+var (
+	nolintComment  = regexp.MustCompile(`^/[/ ]*nolint\b`)
+	disableComment = regexp.MustCompile(`^//\s*revive:disable(:|\s|$)`)
+)
+
+// readRemoved looks for comments, as without them something else may no longer be accepted.
+func (h *hunk) readRemoved(line string) {
+	if nolintComment.MatchString(line) {
+		h.nolint = true
+	}
+	// The last line can be the //nolint of what is on the next one.
+	if h.removed == 0 && strings.HasPrefix(line, "//") {
+		h.to = max(h.to, h.to/2*2+2)
+	}
+	if disableComment.MatchString(line) { // it was for the rest of the file
+		h.to = endOfFile
+	}
 }
 
 // parsePatch adds the changed lines to the files in changes.
@@ -244,8 +273,9 @@ func patchName(s string, changes map[string]Change) (string, error) {
 func run(ctx context.Context, dir string, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null"}, args...)...)
 	cmd.Dir = dir
-	// GIT_DIFF_OPTS wins over --unified. Without optional locks, git doesn't write to the index.
-	cmd.Env = append(os.Environ(), "GIT_DIFF_OPTS=", "GIT_OPTIONAL_LOCKS=0", "LC_ALL=C")
+	// GIT_DIFF_OPTS wins over --unified. Without optional locks, git doesn't write to the index. A partial clone
+	// would download what is missing, and pejla makes no network calls.
+	cmd.Env = append(os.Environ(), "GIT_DIFF_OPTS=", "GIT_OPTIONAL_LOCKS=0", "GIT_NO_LAZY_FETCH=1", "LC_ALL=C")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

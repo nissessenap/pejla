@@ -14,7 +14,7 @@ func (s *source) addOwn(tree *ast.File, pos position) {
 		if !sp.declared {
 			continue
 		}
-		at := hit{offset: sp.start, line: sp.firstLine, endLine: sp.firstLine, ours: true}
+		at := hit{offset: sp.start, line: sp.firstLine, endLine: sp.firstLine, last: sp.lastLine, ours: true}
 		if sp.length == 1 { // to get a 1 the limit would have to be 0, which turns the rule off
 			at.rule, at.value = format.Length, 1
 			sp.hits = append(sp.hits, at)
@@ -36,7 +36,7 @@ func (s *source) addConditionals(root ast.Node, pos position) {
 			return true
 		}
 		start := pos(e.Pos())
-		h := hit{rule: format.Conditional, offset: start.Offset, line: start.Line, endLine: start.Line, ours: true}
+		h := hit{rule: format.Conditional, offset: start.Offset, line: start.Line, endLine: start.Line, last: start.Line, ours: true}
 		h.value = s.countLogic(e, pos)
 		sp := s.spanAt(start.Offset)
 		if sp == nil {

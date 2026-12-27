@@ -39,7 +39,7 @@ func text(r *format.Report, shown []format.Problem) string {
 }
 
 func where(p format.Place) string {
-	s := fmt.Sprintf("%s:%d", printable(p.File), p.FirstLine)
+	s := fmt.Sprintf("%s:%d", escape(p.File), p.FirstLine)
 	if p.Function != "" {
 		s += " " + p.Function
 	}
@@ -91,10 +91,15 @@ func count[T any](list []T, is func(T) bool) int {
 	return n
 }
 
-// printable puts quotes around a file name that could change what a terminal shows.
-func printable(name string) string {
-	if quoted := strconv.Quote(name); quoted != `"`+name+`"` {
-		return quoted
+// escape makes characters visible that could change what a terminal or a CI log shows. File names can have them.
+func escape(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if strconv.IsPrint(r) {
+			b.WriteRune(r)
+		} else {
+			b.WriteString(strings.Trim(strconv.QuoteRune(r), "'"))
+		}
 	}
-	return name
+	return b.String()
 }

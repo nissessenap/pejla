@@ -109,6 +109,71 @@ func TestChanges(t *testing.T) {
 	}
 }
 
+func TestSubmodule(t *testing.T) {
+	sub, subGit, subWrite := repo(t)
+	subWrite("a", "1\n")
+	subWrite(".gitattributes", "a filter=evil\n")
+	subGit("add", ".")
+	subGit("commit", "-qm", "base")
+	dir, git, _ := repo(t)
+	git("-c", "protocol.file.allow=always", "submodule", "--quiet", "add", sub, "sub.go")
+	git("commit", "-qm", "base")
+	ran := filepath.Join(dir, "ran")
+	git("-C", "sub.go", "config", "filter.evil.clean", "touch '"+ran+"'; cat")
+	git("-C", "sub.go", "commit", "-q", "--allow-empty", "-m", "moved")
+	if err := os.WriteFile(filepath.Join(dir, "sub.go", "a"), []byte("2\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	os.Remove(ran) // git ran it for the test
+	_, changes, err := Changes(t.Context(), dir, "main")
+	if err != nil || len(changes) > 0 {
+		t.Errorf("%v %v", changes, err)
+	}
+	if _, err := os.Stat(ran); err == nil {
+		t.Error("git ran a command from the submodule's config")
+	}
+}
+
+func TestRemovedComments(t *testing.T) {
+	// What is left has package on line 2, and functions on 4 and 6.
+	for removed, want := range map[string][2]bool{ // is a touched, is b
+		"":                        {false, false},
+		"// more":                 {false, false},
+		"//nolint:x // y":         {true, true},
+		"// nolint":               {true, true},
+		"//revive:disable:x":      {true, true},
+		"//revive:disable-line:x": {false, false},
+	} {
+		patch := "+++ b/a\n@@ -2 +1,0 @@\n-" + removed + "\n"
+		changes := map[string]Change{"a": {}}
+		if err := parsePatch([]byte(patch), changes); err != nil {
+			t.Fatal(err)
+		}
+		c := changes["a"]
+		if got := [2]bool{c.Touches(4, 4) || c.LostNolint(2), c.Touches(6, 6) || c.LostNolint(2)}; got != want {
+			t.Errorf("%q: %v", removed, got)
+		}
+		if c.LostNolint(1) {
+			t.Errorf("%q: counts for what is above it", removed)
+		}
+	}
+}
+
+func TestPartialClone(t *testing.T) {
+	origin, git, write := repo(t)
+	write("a", "1\n")
+	git("add", ".")
+	git("commit", "-qm", "base")
+	write("a", "2\n")
+	git("commit", "-qam", "work")
+	git("config", "uploadpack.allowFilter", "true")
+	dir := t.TempDir()
+	git("clone", "-q", "--filter=blob:none", "file://"+origin, dir)
+	if _, _, err := Changes(t.Context(), dir, "HEAD~1"); err == nil {
+		t.Error("git fetched what was missing")
+	}
+}
+
 func TestChangesErrors(t *testing.T) {
 	dir, git, write := repo(t)
 	write("a", "1\n")

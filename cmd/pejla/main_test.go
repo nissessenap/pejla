@@ -74,6 +74,12 @@ func TestReview(t *testing.T) {
 	}
 }
 
+func TestEscape(t *testing.T) {
+	if got := escape("a\n::error::\x1b[31m\u202e å.go"); got != `a\n::error::\x1b[31m\u202e å.go` {
+		t.Error(got)
+	}
+}
+
 func TestJSON(t *testing.T) {
 	inRepo(t)
 	write(t, "a.go", changed)

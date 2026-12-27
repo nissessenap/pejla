@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/signal"
 	"strings"
 
 	"github.com/NissesSenap/pejla/internal/review"
@@ -30,9 +29,7 @@ Exit code: 0, or 1 for problems with --fail, or 2 when something could not be ch
 `
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
-	os.Exit(run(ctx, os.Args[1:], os.Stdout, os.Stderr))
+	os.Exit(run(context.Background(), os.Args[1:], os.Stdout, os.Stderr))
 }
 
 type options struct {
@@ -77,7 +74,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		problems, err = reviewTo(ctx, stdout, o)
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, "pejla:", err)
+		fmt.Fprintln(stderr, "pejla:", escape(err.Error()))
 		return exitError
 	}
 	if o.fail && problems > 0 {

@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	goversion "github.com/hashicorp/go-version"
 	"github.com/mgechev/revive/lint"
 	"github.com/mgechev/revive/rule"
 
@@ -37,7 +38,8 @@ type hit struct {
 	rule          string
 	value         int
 	offset        int
-	line, endLine int  // what a comment has to cover to accept it
+	line, endLine int  // what a //nolint has to cover to accept it
+	last          int  // the last line, as revive's own comments can be further down
 	ours          bool // not from revive, so its own comments say nothing about it
 }
 
@@ -172,12 +174,15 @@ func nestingRules(first int) ([]lint.Rule, error) {
 		if err := r.Configure(lint.Arguments{int64(level)}); err != nil {
 			return nil, fmt.Errorf("revive: %w", err)
 		}
-		rules = append(rules, r)
+		rules = append(rules, nestingRule{r})
 	}
 	return rules, nil
 }
 
-// lintCopies names the copies by number, so that revive never opens a file itself.
+// goVersion is only here so that revive doesn't look for a go.mod. None of the rules use it.
+var goVersion = goversion.Must(goversion.NewVersion("1.0"))
+
+// lintCopies names the copies by number, and gives revive their content, so that it never opens a file itself.
 func lintCopies(sources []*source, rules []lint.Rule, comments bool) ([]lint.Failure, error) {
 	packages := make([][]string, len(sources))
 	for i := range sources {
@@ -190,7 +195,7 @@ func lintCopies(sources []*source, rules []lint.Rule, comments bool) ([]lint.Fai
 		}
 		return sources[i].copyFor(comments), nil
 	}, 0)
-	found, err := linter.Lint(packages, rules, lint.Config{IgnoreGeneratedHeader: true})
+	found, err := linter.Lint(packages, rules, lint.Config{IgnoreGeneratedHeader: true, GoVersion: goVersion})
 	if err != nil {
 		return nil, fmt.Errorf("revive: %w", err)
 	}
@@ -222,7 +227,7 @@ func addHits(hits [][]hit, failures []lint.Failure, sources []*source, last int)
 
 func readHit(f lint.Failure, s *source) (hit, error) {
 	start := f.Position.Start
-	h := hit{offset: start.Offset, line: start.Line, endLine: start.Line}
+	h := hit{offset: start.Offset, line: start.Line, endLine: start.Line, last: max(start.Line, f.Position.End.Line)}
 	for name, rule := range reviveRules {
 		if m := rule.value.FindStringSubmatch(f.Failure); m != nil && rule.name == f.RuleName {
 			h.rule = name

@@ -84,15 +84,22 @@ func read(root *os.Root, file string) (*source, string, error) {
 		return nil, format.Excluded, nil
 	}
 	info, err := root.Lstat(file)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, "", fmt.Errorf("%s was changed but is not on disk. Is this a sparse checkout?", file)
+	}
 	if err != nil {
 		return nil, "", err
 	}
-	if info.Mode()&fs.ModeSymlink != 0 { // what it points at is measured under its own name, if it's in the repo
+	switch info.Mode().Type() {
+	case fs.ModeSymlink: // what it points at is measured under its own name, if it's in the repo
 		return nil, format.Excluded, nil
+	case 0:
+		return readCode(root, file)
 	}
-	if !info.Mode().IsRegular() {
-		return nil, "", fmt.Errorf("%s is not a regular file", file)
-	}
+	return nil, "", fmt.Errorf("%s is not a regular file", file)
+}
+
+func readCode(root *os.Root, file string) (*source, string, error) {
 	code, err := root.ReadFile(file) // an os.Root doesn't follow links that leave it
 	if err != nil {
 		return nil, "", err
@@ -136,7 +143,7 @@ func (s *source) functions() ([]format.Function, error) {
 		functions = append(functions, format.Function{
 			File: s.file, Name: sp.name, Parameters: sp.parameters,
 			FirstLine: sp.firstLine, Column: sp.column, LastLine: sp.lastLine,
-			Values: values, DocLine: sp.docLine,
+			Values: values, DocLine: sp.docLine, PackageLine: s.packageLine,
 		})
 	}
 	return functions, nil
