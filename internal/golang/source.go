@@ -42,7 +42,7 @@ type span struct {
 	length                               int // lines in the body, as revive counts them
 }
 
-// measured is a source with all its values. Only addRevive makes them, so nothing can look for problems before that.
+// measured is a source with all its values. Make it only with addRevive, as the problems are not complete before that.
 type measured struct {
 	*source
 	hits      map[*span][]hit

@@ -99,7 +99,7 @@ func TestScalaChange(t *testing.T) {
 	change(t, sampleFile, "= a + b + c + d + e", "= a + b + c + d - e")
 	change(t, sampleFile, "if (a > b) a else b", "if (a < b) b else a")
 	out := reviewed(t, exitProblems, sampleFile+":5 Sample.manyArguments\n  arguments 5, should be below 5\n\nProblems: 1. Functions touched: 2.\n")
-	if !strings.Contains(out, "Not checked yet: copied code in Scala, and the length of Scala files.") {
+	if !strings.Contains(out, "Not checked yet: the length of Scala files.") {
 		t.Errorf("doesn't say what is left out:\n%s", out)
 	}
 
@@ -182,4 +182,34 @@ func TestScalaNames(t *testing.T) {
 	write(t, "Odd.scala", "object A {\n  // scalafix:off Pejla.arguments; why\n  def g(a: Int, b: Int, c: Int, d: Int, e: Int) = 1 // scalafix:on Pejla.arguments\n"+
 		"  def `f\x1b[31m`(a: Int, b: Int, c: Int, d: Int, e: Int) = 1\n}\n")
 	reviewed(t, exitProblems, "Odd.scala:4 A.f\\x1b[31m\n  arguments 5, should be below 5\n\nProblems: 1.")
+}
+
+// Two copies that differ in their first line. Comments and a third file in Go make no difference.
+func TestScalaCopies(t *testing.T) {
+	sampleApp(t)
+	code := func(name string) string {
+		return "object " + name + " {\n\n  def total(prices: List[Int], member: Boolean): Int = {\n    var sum = 0\n    // each\n    for (price <- prices) {\n      sum += price\n    }\n" +
+			"    if (member) {\n      sum -= sum / 10\n    }\n    val limit = Map(\"low\" -> 100, \"high\" -> 1000)\n    val fee = if (sum < limit(\"low\")) 49 else 0\n    println(s\"total ${sum + fee}\")\n    sum + fee\n  }\n\n  private def last" + name + " = 1\n}\n"
+	}
+	write(t, "A.scala", code("A"))
+	write(t, "b.go", "package a\n\n/* never ends\n")
+	git(t, "add", ".")
+	git(t, "commit", "-qm", "one")
+	git(t, "branch", "-f", "main")
+
+	write(t, "B.scala", code("B"))
+	reviewed(t, exitProblems, "B.scala:3-16\nA.scala:3-16\n  copy 14, should be below 10\n\nProblems: 1.")
+
+	accepted := func(name string) string {
+		return strings.Replace(code(name), "{\n\n", "{\n// scalafix:off Pejla.copy; twins\n", 1)
+	}
+	write(t, "A.scala", accepted("A"))
+	write(t, "B.scala", accepted("B"))
+	reviewed(t, exitOK, "Accepted problems not shown: 1.")
+
+	git(t, "add", ".")
+	git(t, "commit", "-qm", "accepted")
+	git(t, "branch", "-f", "main")
+	write(t, "A.scala", code("A")) // no line of the copy has changed
+	reviewed(t, exitProblems, "A.scala:3-16\nB.scala:3-16, accepted: \"twins\"\n  copy 14")
 }

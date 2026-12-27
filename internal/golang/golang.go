@@ -30,12 +30,12 @@ func Measure(all []files.File) (report *format.Report, broken map[string]error, 
 	if report.Linters, err = linters(); err != nil {
 		return nil, nil, err
 	}
-	measured, misfits, err := addRevive(sources)
+	complete, misfits, err := addRevive(sources)
 	if err != nil {
 		return nil, nil, err
 	}
 	maps.Copy(broken, misfits)
-	for _, m := range measured {
+	for _, m := range complete {
 		functions, err := m.functions()
 		if err != nil {
 			broken[m.file] = err

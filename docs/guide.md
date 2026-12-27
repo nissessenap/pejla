@@ -5,7 +5,7 @@ What each rule measures, and its limit, is in [the table of rules](format.md#rul
 
 **What doesn't work yet:**
 
-- **Only Go and Scala.** For Scala, copied code and the length of a file are not checked. The output says so each time. Only files that end with `.scala` are checked, so not `build.sbt`.
+- **Only Go and Scala.** For Scala, the length of a file is not checked. The output says so each time. Only files that end with `.scala` are checked, so not `build.sbt`.
 - **There is no server or UI,** and no `pejla report`.
 - **There are no releases.** You build pejla from source, and it doesn't update itself.
 
@@ -87,14 +87,14 @@ func Shipping(orders []Order, home string, free, member bool, limit int) int {
 - **You see all problems in a function you touched,** also those that were there before you. Functions you didn't touch are left out, with
   [a few exceptions](format.md#what-a-review-shows).
 - **0 functions touched** means that no function was checked, not that the code is healthy. Are you on the right branch, with the right `--base`?
-- **Copied code** is listed when you touched one of the copies, see [below](#copied-code). Only in Go.
+- **Copied code** is listed when you touched one of the copies, see [below](#copied-code).
 - **In Go, generated files, `vendor` and `testdata` are skipped.** The output says how many files. In Scala only links are skipped.
 
 `--json` gives [JSON](format.md) for scripts. It always has the [accepted problems](#accept-a-problem) too, so don't just count the problems in it.
 
 ### Copied code
 
-In Go, pejla lists code that is the same in two or more places, from 10 lines and 75 words and signs. Comments and spaces make no difference, but one other name does. The places that you touched come first:
+pejla lists code that is the same in two or more places, from 10 lines and 75 words and signs. Comments and spaces make no difference, but one other name does. The places that you touched come first:
 
 ```console
 $ pejla review --base origin/main
@@ -107,7 +107,7 @@ Problems: 1. Functions touched: 1.
 
 - **The number** is the lines of the longest place. A place can have only a part of the longest one, so look at the lines of each.
 - **A copy can start or end in the middle of a line,** or in the middle of a function.
-- **pejla reads all Go files in the repo for this,** also those you didn't change. So it is an error if one of them is missing, as in a sparse checkout, or has a string or comment that never ends.
+- **pejla reads all files in the same language in the repo for this,** also those you didn't change. So it is an error if one of them is missing, as in a sparse checkout, or has a string or comment that never ends.
 
 What counts as a copy is in [counting rules](reference/counting-rules.md#copied-code).
 
@@ -180,6 +180,8 @@ def price(a: Int, b: Int, c: Int, d: Int, e: Int): Int = a + b + c + d + e // sc
 
 - **The name** is `Pejla.` and then the rule: `Pejla.complexity`, `Pejla.nesting`, `Pejla.arguments`, `Pejla.length` or `Pejla.conditional`. Put a comma between several.
 - **Don't forget the semicolon.** Without it Scalafix reads the reason as names of rules, and the comment does nothing.
+- **For copied code,** use `// scalafix:off Pejla.copy; reason` above each of the copies. You can turn it on again below with `// scalafix:on Pejla.copy`. Only that works, and not `scalafix:ok`. If you also run our rule with Scalafix yourself, it warns that
+  the comment is unused, as it doesn't know about copies. How this works can still change.
 - **For more code,** use `// scalafix:off Pejla.nesting; reason` above it and `// scalafix:on Pejla.nesting` below.
 
 More about where the comment can be is in [the README of the rule](../scalafix/README.md#accept-a-problem).

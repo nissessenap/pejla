@@ -184,7 +184,7 @@ func (c *corpus) simpleRepeats() []repeat {
 			if i > 0 && c.tokens[i-1].id == c.tokens[j-1].id {
 				continue // it starts further up
 			}
-			if r := (repeat{[]int{i, j}, c.equal(i, j)}); c.bigEnough(r) {
+			if r := (repeat{starts: []int{i, j}, length: c.equal(i, j)}); c.bigEnough(r) {
 				found = append(found, r)
 			}
 		}
@@ -237,7 +237,7 @@ func TestGoTokens(t *testing.T) {
 		{`/* a`, nil},
 		{`/*/`, nil},
 	} {
-		got, err := texts(c.code)
+		got, err := texts(Go, c.code)
 		if (err != nil) != (c.want == nil) {
 			t.Errorf("%q: error %v", c.code, err)
 		}
@@ -248,9 +248,9 @@ func TestGoTokens(t *testing.T) {
 }
 
 // texts gives the text of each token.
-func texts(code string) ([]string, error) {
+func texts(language Language, code string) ([]string, error) {
 	c := &corpus{ids: map[string]int{}}
-	if err := c.add(Go, files.File{Name: "a.go", Code: []byte(code)}); err != nil {
+	if err := c.add(language, files.File{Name: "a", Code: []byte(code)}); err != nil {
 		return nil, err
 	}
 	byID := map[int]string{}

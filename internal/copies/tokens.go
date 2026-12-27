@@ -29,6 +29,7 @@ func (c *corpus) add(language Language, file files.File) error {
 	start := len(c.tokens)
 	code := string(file.Code)
 	line, lineStart := 1, 0
+	declared := 0 // where the first words of the last declaration end
 	for at := 0; at < len(code); {
 		length, isToken := language.next(code[at:])
 		if length == unclosed {
@@ -38,7 +39,11 @@ func (c *corpus) add(language Language, file files.File) error {
 		newlines := strings.Count(text, "\n")
 		if isToken {
 			column := at - lineStart + 1
-			declares := language.Declares != nil && language.Declares(text, column)
+			declares := false
+			if at >= declared && language.Declares != nil {
+				declared = at + language.Declares(code[at:], column)
+				declares = declared > at
+			}
 			c.tokens = append(c.tokens, token{c.id(text), line, column, line + newlines, declares})
 		}
 		if newlines > 0 {

@@ -13,7 +13,7 @@ import (
 
 // A copy is a problem from this many lines and tokens. See docs/reference/counting-rules.md.
 const (
-	minLines  = 10
+	MinLines  = 10
 	minTokens = 75
 )
 
@@ -51,8 +51,9 @@ func (s span) mostlyIn(other span) bool { return 2*s.shared(other) >= s.length()
 // repeat is a number of equal tokens that begin at each of the starts, which are in order. At least two of the places
 // don't overlap.
 type repeat struct {
-	starts []int
-	length int
+	starts        []int
+	length        int
+	before, after int // how many equal tokens there are around it, that were left out though they can be a part of it
 }
 
 // repeats gives all code that is in two or more places and has enough tokens and lines. Some are a part of others.
@@ -126,7 +127,7 @@ func (c *corpus) extend(found []repeat, starts []int, length int) []repeat {
 	for length < stop && c.sameAt(starts, length) {
 		length++
 	}
-	if r, ok := c.withoutEnds(repeat{thin(starts, length), length}); ok {
+	if r, ok := c.withoutEnds(repeat{starts: thin(starts, length), length: length}); ok {
 		found = append(found, r)
 	}
 	next := map[int][]int{}
@@ -194,7 +195,7 @@ func (c *corpus) withoutEnds(r repeat) (cut repeat, ok bool) {
 }
 
 // cutEnds leaves out at most so many tokens at each end.
-func (c *corpus) cutEnds(r repeat, most int) repeat {
+func (c *corpus) cutEnds(r repeat, most int) (cut repeat) {
 	start, end := r.starts[0], r.starts[0]+r.length
 	declares := func(t token) bool { return t.declares }
 	if i := slices.IndexFunc(c.tokens[start:end], declares); 0 < i && i <= most {
@@ -210,7 +211,19 @@ func (c *corpus) cutEnds(r repeat, most int) repeat {
 	for _, s := range r.starts {
 		starts = append(starts, s+start-r.starts[0])
 	}
-	return repeat{starts, end - start}
+	cut = repeat{starts: starts, length: end - start}
+	cut.before = c.maybeInside(start, start-r.starts[0])
+	cut.after = c.maybeInside(end, r.starts[0]+r.length-end)
+	return cut
+}
+
+// maybeInside gives how much of what was left out next to a declaration can belong together with it. In the first
+// column nothing is inside something else, but a def further in can be a local one, in the middle of a copy.
+func (c *corpus) maybeInside(declaration, tokens int) int {
+	if c.tokens[declaration].column <= 1 || tokens <= fewTokens {
+		return 0
+	}
+	return tokens
 }
 
 // lastDeclaration gives where the last one after start begins, or start if there is none.
@@ -226,7 +239,7 @@ func (c *corpus) bigEnough(r repeat) bool {
 	if r.length < minTokens || len(apart(r.starts, r.length)) < 2 {
 		return false
 	}
-	return slices.ContainsFunc(r.starts, func(start int) bool { return c.lines(span{start, start + r.length}) >= minLines })
+	return slices.ContainsFunc(r.starts, func(start int) bool { return c.lines(span{start, start + r.length}) >= MinLines })
 }
 
 // lines counts all lines from the first to the last, also blank ones and comments.
@@ -244,7 +257,7 @@ type grouping struct {
 type member struct {
 	span
 	group int
-	near  span // the place, and shorter copies that have most of their code in it. They are not listed
+	near  span // the place, shorter copies that have most of their code in it, and what was left out next to it. They are not listed
 }
 
 // add makes near bigger.
@@ -261,15 +274,16 @@ func (c *corpus) group(repeats []repeat) [][]*member {
 	})
 	g := grouping{byFile: map[int][]*member{}}
 	for _, r := range repeats {
-		var others []span                   // not in a longer copy
+		var others []member                 // not in a longer copy
 		times := make([]int, len(g.groups)) // how many of the places each group has
 		for _, start := range r.starts {
 			place := span{start, start + r.length}
+			near := span{place.start - r.before, place.end + r.after}
 			if m := g.find(c.file(start), place); m != nil {
-				m.add(place)
+				m.add(near)
 				times[m.group]++
 			} else {
-				others = append(others, place)
+				others = append(others, member{span: place, near: near})
 			}
 		}
 		c.addTo(&g, g.most(times), others)
@@ -302,14 +316,14 @@ func (g *grouping) find(file int, place span) *member {
 }
 
 // addTo leaves out places when the group already has a place with more than half of it. That happens in code that repeats itself.
-func (c *corpus) addTo(g *grouping, group int, places []span) {
+func (c *corpus) addTo(g *grouping, group int, places []member) {
 	for _, place := range places {
 		has := func(m *member) bool { return 2*place.shared(m.span) > place.length() }
 		if i := slices.IndexFunc(g.groups[group], has); i >= 0 {
-			g.groups[group][i].add(place)
+			g.groups[group][i].add(place.near)
 			continue
 		}
-		m := &member{span: place, group: group, near: place}
+		m := &member{span: place.span, group: group, near: place.near}
 		g.groups[group] = append(g.groups[group], m)
 		file := c.file(place.start)
 		g.byFile[file] = append(g.byFile[file], m)
@@ -324,7 +338,7 @@ func (c *corpus) file(at int) int {
 
 func (c *corpus) problem(all []files.File, places []*member) format.Problem {
 	slices.SortFunc(places, func(a, b *member) int { return cmp.Compare(a.start, b.start) })
-	p := format.Problem{Rule: format.Copy, Limit: minLines, Linter: "pejla"}
+	p := format.Problem{Rule: format.Copy, Limit: MinLines, Linter: "pejla"}
 	for _, place := range places {
 		first, last := c.tokens[place.start], c.tokens[place.end-1]
 		p.Value = max(p.Value, c.lines(place.span))

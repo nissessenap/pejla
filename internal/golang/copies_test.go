@@ -31,7 +31,11 @@ func TestCopyAccepted(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := "no"
-			if a := NewCopyFile(files.File{Name: "a.go", Code: []byte(c.code)}).Accepted(c.first, c.last); a != nil {
+			accepted, err := AcceptsCopies(files.File{Name: "a.go", Code: []byte(c.code)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if a := accepted(c.first, c.last); a != nil {
 				got = a.Reason
 				if a.General {
 					got = "general " + got
