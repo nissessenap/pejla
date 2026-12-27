@@ -51,7 +51,7 @@ func header(n ast.Node) []ast.Node {
 	case *ast.ForStmt:
 		return []ast.Node{s.Init, s.Cond, s.Post}
 	case *ast.RangeStmt:
-		return []ast.Node{s.X}
+		return []ast.Node{s.Key, s.Value, s.X}
 	case *ast.CaseClause:
 		parts := make([]ast.Node, len(s.List))
 		for i, e := range s.List {

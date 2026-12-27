@@ -41,9 +41,8 @@ type Function struct {
 	LastLine   int            `json:"last_line"`
 	Values     map[string]int `json:"values"`
 
-	// These two are not part of the format. DocLine is where the doc comment starts, or FirstLine without one.
-	DocLine     int `json:"-"`
-	PackageLine int `json:"-"`
+	// DocLine is where the doc comment starts, or FirstLine without one. It is not part of the format.
+	DocLine int `json:"-"`
 }
 
 type Problem struct {

@@ -42,13 +42,15 @@ type span struct {
 	hits []hit
 }
 
+func (sp *span) all(rule string) []hit {
+	return slices.DeleteFunc(slices.Clone(sp.hits), func(h hit) bool { return h.rule != rule })
+}
+
 // value is the highest value for the rule, or 0.
 func (sp *span) value(rule string) int {
 	value := 0
-	for _, h := range sp.hits {
-		if h.rule == rule {
-			value = max(value, h.value)
-		}
+	for _, h := range sp.all(rule) {
+		value = max(value, h.value)
 	}
 	return value
 }
@@ -56,10 +58,7 @@ func (sp *span) value(rule string) int {
 // at gives what comments must accept for the rule to be accepted: everything from the limit. For nesting that is
 // each block at the limit, as what is inside is a part of it.
 func (sp *span) at(rule string, limit int) []hit {
-	return slices.DeleteFunc(slices.Clone(sp.hits), func(h hit) bool {
-		if h.rule != rule {
-			return true
-		}
+	return slices.DeleteFunc(sp.all(rule), func(h hit) bool {
 		if rule == format.Nesting {
 			return h.value != limit
 		}

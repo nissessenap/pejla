@@ -32,18 +32,36 @@ var limits = []struct {
 // Measure reads the files, given as paths from root with /, and gives all their functions and problems.
 // Any file that can't be read, parsed or measured is an error.
 func Measure(root *os.Root, files []string) (*format.Report, error) {
-	report := &format.Report{
-		Format:  format.Version,
-		Linters: []format.Linter{}, Functions: []format.Function{}, Problems: []format.Problem{}, Skipped: []format.Skipped{},
-	}
 	sources, skipped, err := readAll(root, files)
 	if err != nil {
 		return nil, err
 	}
+	report, err := measureAll(sources)
+	if err != nil {
+		return nil, err
+	}
 	report.Skipped = append(report.Skipped, skipped...)
+	return report, nil
+}
+
+// MeasureCode is Measure for a file that is not on disk, such as an older version.
+func MeasureCode(file string, code []byte) (*format.Report, error) {
+	s, err := parse(file, code)
+	if err != nil {
+		return nil, err
+	}
+	return measureAll([]*source{s})
+}
+
+func measureAll(sources []*source) (*format.Report, error) {
+	report := &format.Report{
+		Format:  format.Version,
+		Linters: []format.Linter{}, Functions: []format.Function{}, Problems: []format.Problem{}, Skipped: []format.Skipped{},
+	}
 	if len(sources) == 0 {
 		return report, nil
 	}
+	var err error
 
 	report.Linters, err = linters()
 	if err != nil {
@@ -143,7 +161,7 @@ func (s *source) functions() ([]format.Function, error) {
 		functions = append(functions, format.Function{
 			File: s.file, Name: sp.name, Parameters: sp.parameters,
 			FirstLine: sp.firstLine, Column: sp.column, LastLine: sp.lastLine,
-			Values: values, DocLine: sp.docLine, PackageLine: s.packageLine,
+			Values: values, DocLine: sp.docLine,
 		})
 	}
 	return functions, nil
@@ -163,7 +181,7 @@ func (s *source) problems() []format.Problem {
 				Accepted: s.accepted(sp.at(l.rule, l.limit)),
 			}
 			if l.rule == format.Nesting || l.rule == format.Conditional {
-				place.Line = sp.at(l.rule, value)[0].line
+				place.Line = s.worst(sp, l.rule, l.limit).line
 			}
 			problems = append(problems, format.Problem{
 				Rule: l.rule, Value: value, Limit: l.limit, Linter: linter(l.rule), Places: []format.Place{place},
@@ -172,6 +190,26 @@ func (s *source) problems() []format.Problem {
 	}
 	return problems
 }
+
+// worst finds where to look for a nesting or conditional: the highest value that isn't accepted, or else of all.
+func (s *source) worst(sp *span, rule string, limit int) hit {
+	from := sp.at(rule, limit)
+	open := slices.DeleteFunc(slices.Clone(from), func(h hit) bool { return s.accepted([]hit{h}) != nil })
+	if len(open) > 0 {
+		from = open
+	}
+	var worst hit
+	for _, outer := range from {
+		for _, h := range sp.all(rule) { // for nesting, the deepest is inside a block at the limit
+			if h.value > worst.value && h.inside(outer) {
+				worst = h
+			}
+		}
+	}
+	return worst
+}
+
+func (h hit) inside(outer hit) bool { return outer.offset <= h.offset && h.last <= outer.last }
 
 func linter(rule string) string {
 	if rule == format.Conditional {

@@ -1,6 +1,7 @@
 package golang
 
 import (
+	"bytes"
 	"go/ast"
 	"regexp"
 	"slices"
@@ -28,13 +29,14 @@ type nolint struct {
 type directive struct {
 	colon  int // offset of the : in revive:
 	line   int
+	only   int // the one line it is for, or 0 for the rest of the file
 	names  []string
 	reason string
 }
 
 var (
 	isNolint    = regexp.MustCompile(`^nolint( |:|$)`)
-	isDirective = regexp.MustCompile(`^//\s*revive:disable(?:-(?:line|next-line))?(?::(\S+))?\s*(?: (.+))?$`)
+	isDirective = regexp.MustCompile(`^//\s*revive:disable(?:-(line|next-line))?(?::(\S+))?\s*(?: (.+))?$`)
 	isLineMark  = regexp.MustCompile(`^/[/*]line `)
 )
 
@@ -64,10 +66,16 @@ func parseDirective(c *ast.Comment, pos position) (directive, bool) {
 	d := directive{
 		colon:  pos(c.Pos()).Offset + strings.Index(c.Text, ":"),
 		line:   pos(c.End()).Line,
-		reason: strings.TrimSpace(m[2]),
+		reason: strings.TrimSpace(m[3]),
 	}
-	if m[1] != "" {
-		d.names = strings.Split(m[1], ",")
+	switch m[1] {
+	case "line":
+		d.only = d.line
+	case "next-line":
+		d.only = d.line + 1
+	}
+	if m[2] != "" {
+		d.names = strings.Split(m[2], ",")
 	}
 	return d, true
 }
@@ -93,7 +101,15 @@ func parseNolint(text string) (nolint, bool) {
 	return n, true
 }
 
-func (d directive) covers(rule string) bool { return d.names == nil || slices.Contains(d.names, rule) }
+func (d directive) covers(h hit) bool {
+	if d.names != nil && !slices.Contains(d.names, reviveRules[h.rule].name) {
+		return false
+	}
+	if d.only > 0 {
+		return slices.Contains([]int{h.line, h.last}, d.only)
+	}
+	return d.line <= h.last
+}
 
 // expand lets a comment cover all of what starts on the line below it, in the same column.
 // Like golangci-lint, only the first of several comments in a group counts for that.
@@ -166,9 +182,14 @@ func (s *source) acceptedByRevive(h hit) *format.Accepted {
 	}
 	a := &format.Accepted{General: true}
 	for _, d := range s.directives { // the last one before the end of the problem is the closest
-		if d.line <= h.last && d.covers(reviveRules[h.rule].name) {
+		if d.covers(h) {
 			a = &format.Accepted{Reason: d.reason, General: d.names == nil}
 		}
 	}
 	return a
+}
+
+// CanAccept is a fast check for comments that can accept a problem.
+func CanAccept(code []byte) bool {
+	return bytes.Contains(code, []byte("nolint")) || bytes.Contains(code, []byte("revive:disable"))
 }

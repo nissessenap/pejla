@@ -69,7 +69,7 @@ func TestChanges(t *testing.T) {
 	git("mv", "old", "moved")
 	ran := evilConfig(t, dir, git, write)
 
-	root, changes, err := Changes(t.Context(), dir, "main")
+	root, changes, err := Changes(t.Context(), dir, "main", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,8 @@ func TestChanges(t *testing.T) {
 		{"ett åäö\t.go", 2, 11, false},
 		{"binary", 1, 1, true},
 		{"comment", 1, 1, false},
-		{"comment", 2, 2, true}, // lost the comment above it
+		{"comment", 2, 2, false},
+		{"/dev/null", 1, 1, false},
 		{"moved", 1, 10, false},
 		{"new", 1, 1, true},
 	} {
@@ -124,38 +125,15 @@ func TestSubmodule(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "sub.go", "a"), []byte("2\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	os.Remove(ran) // git ran it for the test
-	_, changes, err := Changes(t.Context(), dir, "main")
+	if err := os.Remove(ran); err != nil { // git ran it for the test
+		t.Fatal(err)
+	}
+	_, changes, err := Changes(t.Context(), dir, "main", "")
 	if err != nil || len(changes) > 0 {
 		t.Errorf("%v %v", changes, err)
 	}
 	if _, err := os.Stat(ran); err == nil {
 		t.Error("git ran a command from the submodule's config")
-	}
-}
-
-func TestRemovedComments(t *testing.T) {
-	// What is left has package on line 2, and functions on 4 and 6.
-	for removed, want := range map[string][2]bool{ // is a touched, is b
-		"":                        {false, false},
-		"// more":                 {false, false},
-		"//nolint:x // y":         {true, true},
-		"// nolint":               {true, true},
-		"//revive:disable:x":      {true, true},
-		"//revive:disable-line:x": {false, false},
-	} {
-		patch := "+++ b/a\n@@ -2 +1,0 @@\n-" + removed + "\n"
-		changes := map[string]Change{"a": {}}
-		if err := parsePatch([]byte(patch), changes); err != nil {
-			t.Fatal(err)
-		}
-		c := changes["a"]
-		if got := [2]bool{c.Touches(4, 4) || c.LostNolint(2), c.Touches(6, 6) || c.LostNolint(2)}; got != want {
-			t.Errorf("%q: %v", removed, got)
-		}
-		if c.LostNolint(1) {
-			t.Errorf("%q: counts for what is above it", removed)
-		}
 	}
 }
 
@@ -169,8 +147,12 @@ func TestPartialClone(t *testing.T) {
 	git("config", "uploadpack.allowFilter", "true")
 	dir := t.TempDir()
 	git("clone", "-q", "--filter=blob:none", "file://"+origin, dir)
-	if _, _, err := Changes(t.Context(), dir, "HEAD~1"); err == nil {
+	if _, _, err := Changes(t.Context(), dir, "HEAD~1", ""); err == nil {
 		t.Error("git fetched what was missing")
+	}
+	t.Setenv("GIT_LITERAL_PATHSPECS", "1")
+	if _, changes, err := Changes(t.Context(), origin, "HEAD~1", "a"); err != nil || len(changes) != 1 {
+		t.Errorf("%v %v", changes, err)
 	}
 }
 
@@ -182,11 +164,11 @@ func TestChangesErrors(t *testing.T) {
 	git("checkout", "-q", "--orphan", "unrelated")
 	git("commit", "-qm", "unrelated")
 	for _, base := range []string{"nope", "--output=x", "", "main"} { // main has no commit in common
-		if _, _, err := Changes(t.Context(), dir, base); err == nil {
+		if _, _, err := Changes(t.Context(), dir, base, ""); err == nil {
 			t.Errorf("base %q gave no error", base)
 		}
 	}
-	if _, _, err := Changes(t.Context(), t.TempDir(), "main"); err == nil {
+	if _, _, err := Changes(t.Context(), t.TempDir(), "main", ""); err == nil {
 		t.Error("no error outside a repo")
 	}
 }

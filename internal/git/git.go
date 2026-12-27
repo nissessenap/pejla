@@ -6,7 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
+	"io"
 	"os"
 	"os/exec"
 	"regexp"
@@ -19,8 +19,9 @@ import (
 type Change struct {
 	all bool
 	// ranges are first and last, with line n as 2n. 2n+1 is between line n and the next, where lines were removed.
-	ranges  [][2]int
-	nolints []int // where a //nolint was removed, as in ranges
+	ranges [][2]int
+	// Old is the git object with the file as it was, or empty for a new file.
+	Old string
 }
 
 // Touches says if the change has a line from first to last.
@@ -36,14 +37,10 @@ func (c Change) Touches(first, last int) bool {
 	return false
 }
 
-// LostNolint says if a //nolint was removed above the line.
-func (c Change) LostNolint(line int) bool {
-	return slices.ContainsFunc(c.nolints, func(at int) bool { return at < 2*line })
-}
-
 // Changes compares the files on disk with the commit where HEAD left base. It returns the root of the repo,
-// and every file that was changed or is new, also those not yet added to git. Deleted files are left out.
-func Changes(ctx context.Context, dir, base string) (string, map[string]Change, error) {
+// and every file with the suffix that was changed or is new, also those not yet added to git. Deleted files are
+// left out.
+func Changes(ctx context.Context, dir, base, suffix string) (string, map[string]Change, error) {
 	top, err := run(ctx, dir, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return "", nil, err
@@ -54,11 +51,11 @@ func Changes(ctx context.Context, dir, base string) (string, map[string]Change, 
 	if err != nil {
 		return "", nil, err
 	}
-	changes, err := tracked(ctx, root, commit)
+	changes, err := tracked(ctx, root, commit, "*"+suffix)
 	if err != nil {
 		return "", nil, err
 	}
-	untracked, err := run(ctx, root, "ls-files", "-z", "--others", "--exclude-standard")
+	untracked, err := run(ctx, root, "ls-files", "-z", "--others", "--exclude-standard", "--", "*"+suffix)
 	if err != nil {
 		return "", nil, err
 	}
@@ -71,7 +68,7 @@ func Changes(ctx context.Context, dir, base string) (string, map[string]Change, 
 }
 
 // tracked gives the files that git knows and that differ from commit.
-func tracked(ctx context.Context, root, commit string) (map[string]Change, error) {
+func tracked(ctx context.Context, root, commit, files string) (map[string]Change, error) {
 	noFilters, err := filtersOff(ctx, root)
 	if err != nil {
 		return nil, err
@@ -80,22 +77,67 @@ func tracked(ctx context.Context, root, commit string) (map[string]Change, error
 	// change or alter the output. --text is for a .gitattributes that calls the code binary.
 	diff := slices.Concat(noFilters, []string{"diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-relative", "--text",
 		"--find-renames", "--ignore-submodules=all", "--src-prefix=a/", "--dst-prefix=b/"})
-	names, err := run(ctx, root, slices.Concat(diff, []string{"--name-only", "-z", "--diff-filter=d", "--end-of-options", commit, "--"})...)
+	raw, err := run(ctx, root, slices.Concat(diff, []string{"--raw", "--no-abbrev", "-z", "--diff-filter=d", "--end-of-options", commit, "--", files})...)
 	if err != nil {
 		return nil, err
 	}
-	changes := map[string]Change{}
-	for name := range strings.SplitSeq(string(names), "\x00") {
-		if name != "" {
-			changes[name] = Change{}
-		}
+	changes, err := parseRaw(string(raw))
+	if err != nil {
+		return nil, err
 	}
-
-	patch, err := run(ctx, root, slices.Concat(diff, []string{"--unified=0", "--inter-hunk-context=0", "--end-of-options", commit, "--"})...)
+	patch, err := run(ctx, root, slices.Concat(diff, []string{"--unified=0", "--inter-hunk-context=0", "--end-of-options", commit, "--", files})...)
 	if err != nil {
 		return nil, err
 	}
 	return changes, parsePatch(patch, changes)
+}
+
+var rawInfo = regexp.MustCompile(`^:\d+ \d+ ([0-9a-f]+) [0-9a-f]+ ([A-Z])\d*$`)
+
+// parseRaw reads the changed files. Each has its modes, objects and status, and then its name, or the old and the
+// new one if it was renamed.
+func parseRaw(raw string) (map[string]Change, error) {
+	changes := map[string]Change{}
+	fields := strings.Split(raw, "\x00")
+	for len(fields) > 1 { // the last one is empty
+		info := rawInfo.FindStringSubmatch(fields[0])
+		if info == nil {
+			return nil, errors.New("git diff: can't read the list of files")
+		}
+		name := 1
+		if info[2] == "R" {
+			name = 2
+		}
+		if len(fields) < name+2 {
+			return nil, errors.New("git diff: the list of files ends too early")
+		}
+		old := info[1]
+		if strings.Trim(old, "0") == "" {
+			old = ""
+		}
+		changes[fields[name]] = Change{Old: old}
+		fields = fields[name+1:]
+	}
+	return changes, nil
+}
+
+// Read gives the content of git objects, in the same order.
+func Read(ctx context.Context, root string, objects []string) ([][]byte, error) {
+	out, err := runWith(ctx, root, strings.NewReader(strings.Join(objects, "\n")+"\n"), "cat-file", "--batch")
+	if err != nil {
+		return nil, err
+	}
+	var contents [][]byte
+	for _, object := range objects {
+		header, rest, _ := bytes.Cut(out, []byte("\n"))
+		var size int
+		if _, err := fmt.Sscanf(string(header), object+" blob %d", &size); err != nil || size >= len(rest) {
+			return nil, fmt.Errorf("git cat-file: can't read %s: %q", object, header)
+		}
+		contents = append(contents, rest[:size])
+		out = rest[size+1:]
+	}
+	return contents, nil
 }
 
 func mergeBase(ctx context.Context, root, base string) (string, error) {
@@ -142,7 +184,6 @@ var hunkHeader = regexp.MustCompile(`^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@`)
 type hunk struct {
 	from, to       int // as in Change
 	removed, added int
-	nolint         bool // one was removed
 }
 
 func newHunk(line string) (hunk, error) {
@@ -172,9 +213,6 @@ func (h *hunk) open() bool { return h.removed > 0 || h.added > 0 }
 
 func (c Change) with(h hunk) Change {
 	c.ranges = append(c.ranges, [2]int{h.from, h.to})
-	if h.nolint {
-		c.nolints = append(c.nolints, h.from)
-	}
 	return c
 }
 
@@ -183,34 +221,12 @@ func (h *hunk) read(line string) error {
 	switch {
 	case h.removed > 0 && strings.HasPrefix(line, "-"):
 		h.removed--
-		h.readRemoved(strings.TrimSpace(line[1:]))
 	case h.added > 0 && strings.HasPrefix(line, "+"):
 		h.added--
 	case !strings.HasPrefix(line, `\`): // no newline at end of file
 		return errors.New("git diff: unexpected line in a hunk")
 	}
 	return nil
-}
-
-const endOfFile = math.MaxInt32
-
-var (
-	nolintComment  = regexp.MustCompile(`^/[/ ]*nolint\b`)
-	disableComment = regexp.MustCompile(`^//\s*revive:disable(:|\s|$)`)
-)
-
-// readRemoved looks for comments, as without them something else may no longer be accepted.
-func (h *hunk) readRemoved(line string) {
-	if nolintComment.MatchString(line) {
-		h.nolint = true
-	}
-	// The last line can be the //nolint of what is on the next one.
-	if h.removed == 0 && strings.HasPrefix(line, "//") {
-		h.to = max(h.to, h.to/2*2+2)
-	}
-	if disableComment.MatchString(line) { // it was for the rest of the file
-		h.to = endOfFile
-	}
 }
 
 // parsePatch adds the changed lines to the files in changes.
@@ -229,6 +245,7 @@ func parsePatch(patch []byte, changes map[string]Change) error {
 			return err
 		}
 	}
+	delete(changes, os.DevNull) // where the lines of deleted files went
 	if h.open() {
 		return errors.New("git diff: the output ends too early")
 	}
@@ -271,11 +288,18 @@ func patchName(s string, changes map[string]Change) (string, error) {
 }
 
 func run(ctx context.Context, dir string, args ...string) ([]byte, error) {
+	return runWith(ctx, dir, nil, args...)
+}
+
+func runWith(ctx context.Context, dir string, stdin io.Reader, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null"}, args...)...)
 	cmd.Dir = dir
+	cmd.Stdin = stdin
 	// GIT_DIFF_OPTS wins over --unified. Without optional locks, git doesn't write to the index. A partial clone
-	// would download what is missing, and pejla makes no network calls.
-	cmd.Env = append(os.Environ(), "GIT_DIFF_OPTS=", "GIT_OPTIONAL_LOCKS=0", "GIT_NO_LAZY_FETCH=1", "LC_ALL=C")
+	// would download what is missing, and pejla makes no network calls. An older git only knows the second of those
+	// settings, which allows no protocol at all. The last two keep * working in a list of files.
+	cmd.Env = append(os.Environ(), "LC_ALL=C", "GIT_DIFF_OPTS=", "GIT_OPTIONAL_LOCKS=0",
+		"GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=none", "GIT_LITERAL_PATHSPECS=0", "GIT_NOGLOB_PATHSPECS=0")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

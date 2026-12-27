@@ -158,13 +158,17 @@ func TestAccepted(t *testing.T) {
 		"empty line":      {"//nolint\n\nfunc f" + five, `f arguments 5`},
 		"on the block":    {"func f() {\n" + strings.Replace(deep, "// inner", "//nolint:nestif // x", 1) + "}\n", `f nesting 4 line 6 accepted "x" false`},
 		"above the block": {"func f() {\n//nolint:nestif // x\n" + deep + "}\n", `f nesting 4 line 7 accepted "x" false`},
-		"one of two":      {"func f() {\n//nolint:nestif // x\n" + deep + deep + "}\n", "f complexity 9\nf nesting 4 line 7"},
+		"one of two":      {"func f() {\n//nolint:nestif // x\n" + deep + deep + "}\n", "f complexity 9\nf nesting 4 line 15"},
 		"revive:disable": {"//revive:disable-next-line:argument-limit it is fine\nfunc f" + five + "func g" + five,
 			"f arguments 5 accepted \"it is fine\" false\ng arguments 5"},
 		"revive:disable for all": {"//revive:disable\nfunc f" + five + "//revive:enable\nfunc g" + five,
 			"f arguments 5 accepted \"\" true\ng arguments 5"},
 		"revive:disable inside": {"func f() {\n//revive:disable:cyclomatic flat\n" + strings.Repeat("if true {}\n", 8) + "}\n",
 			`f complexity 9 accepted "flat" false`},
+		"reason of the right comment": {"//revive:disable:argument-limit legacy\n\n//revive:disable-next-line:argument-limit only g\nfunc g" + five + "func f" + five,
+			"g arguments 5 accepted \"only g\" false\nf arguments 5 accepted \"legacy\" false"},
+		"line that isn't accepted": {"func f() {\n//nolint:nestif\n" + strings.Replace(deep, "// inner\n", "\nfor {\n}\n", 1) + "for {\nfor {\nfor {\nif true {}\n}\n}\n}\n}\n",
+			"f complexity 10\nf nesting 5 line 17"},
 		"revive:disable of another rule": {"//revive:disable:cyclomatic\nfunc f() {\n" + deep + "}\nfunc g(int, int, int, int, int) {}\n",
 			"f nesting 4 line 7\ng arguments 5"},
 	} {
@@ -254,7 +258,7 @@ func TestNestingInHeaders(t *testing.T) {
 	const deep = "g(func() bool {\nfor {\nfor {\nfor {\nfor {\n}\n}\n}\n}\nreturn true })"
 	for _, code := range []string{
 		"if x := " + deep + "; x {}", "if " + deep + " {}", "for x := " + deep + "; ; {}", "for " + deep + " {}",
-		"for ; ; " + deep + " {}", "for range " + deep + " {}", "switch " + deep + " {}", "switch {\ncase " + deep + ":\n}",
+		"for ; ; " + deep + " {}", "for range " + deep + " {}", "for a[" + deep + "] = range b {}", "switch " + deep + " {}", "switch {\ncase " + deep + ":\n}",
 		"select {\ncase <-" + deep + ":\n}", "if h(func() { if " + deep + " {} }) {}",
 	} {
 		if got := mustMeasure(t, "package a\nfunc f() {\n"+code+"\n}\n").Functions[0].Values["nesting"]; got != 4 {
@@ -277,7 +281,7 @@ func TestConditional(t *testing.T) {
 		"var v = func() { _ = a && b && c }":                       "v conditional 2 line 2",
 		"func f() { _ = a && b && c } //nolint // x":               `f conditional 2 line 2 accepted "x" true`,
 		"func f() { _ = a && b && c } //nolint:gocyclo":            "f conditional 2 line 2",
-		"func f() {\n_ = a && b && c //nolint\n_ = a && b && c }":  "f conditional 2 line 3",
+		"func f() {\n_ = a && b && c //nolint\n_ = a && b && c }":  "f conditional 2 line 4",
 		"//revive:disable\nfunc f() { _ = a && b && c }":           "f conditional 2 line 3",
 	} {
 		if got := summary(mustMeasure(t, "package a\n"+code+"\n")); got != want {
