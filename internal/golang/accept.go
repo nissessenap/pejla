@@ -181,10 +181,11 @@ func (s *source) acceptedByRevive(h hit) *format.Accepted {
 	if h.ours || !s.hides(h) {
 		return nil
 	}
-	a := &format.Accepted{General: true}
+	a, line := &format.Accepted{General: true}, 0
 	for _, d := range s.directives { // the last one before the end of the problem is the closest
-		if d.covers(h) && (a.General || d.names != nil) { // one with a name says more than one without
-			a = &format.Accepted{Reason: d.reason, General: d.names == nil}
+		sameGroup := d.line == line // there, one with a name says more than one without
+		if d.covers(h) && (!sameGroup || a.General || d.names != nil) {
+			a, line = &format.Accepted{Reason: d.reason, General: d.names == nil}, d.line
 		}
 	}
 	return a

@@ -3,6 +3,7 @@ package gittest
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -22,7 +23,7 @@ func Isolate(t *testing.T) {
 	for name, value := range map[string]string{
 		"GIT_CONFIG_GLOBAL": os.DevNull, "GIT_CONFIG_NOSYSTEM": "1",
 		"XDG_CONFIG_HOME":         t.TempDir(), // has an ignore file too
-		"GIT_CEILING_DIRECTORIES": os.TempDir(),
+		"GIT_CEILING_DIRECTORIES": filepath.Dir(t.TempDir()),
 		"GIT_AUTHOR_NAME":         "t", "GIT_AUTHOR_EMAIL": "t@example.com",
 		"GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
 	} {

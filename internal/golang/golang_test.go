@@ -204,6 +204,8 @@ func TestAccepted(t *testing.T) {
 			`f arguments 5 accepted "right" false`},
 		"revive:disable with a name, then without": {"//revive:disable-next-line:argument-limit why\n//revive:disable-next-line\nfunc f" + five,
 			`f arguments 5 accepted "why" false`},
+		"revive:disable that was turned off again": {"//revive:disable:argument-limit only g\nfunc g" + five + "\n//revive:enable:argument-limit\n\n//revive:disable-next-line\nfunc f" + five,
+			"g arguments 5 accepted \"only g\" false\nf arguments 5 accepted \"\" true"},
 		"revive:disable above an empty line": {"//revive:disable-next-line:argument-limit x\n// f is.\n\nfunc f" + five, "f arguments 5"},
 		"revive:disable-line": {"func f" + strings.TrimSpace(five) + " //revive:disable-line:argument-limit it is fine\nfunc g" + five,
 			"f arguments 5 accepted \"it is fine\" false\ng arguments 5"},
