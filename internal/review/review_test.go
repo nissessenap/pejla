@@ -6,6 +6,8 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/NissesSenap/pejla/internal/gittest"
 )
 
 // In all of these the function is the same, but its problem is no longer accepted.
@@ -13,33 +15,34 @@ func TestNoLongerAccepted(t *testing.T) {
 	const f = "func f(a, b, c, d, e int) {}\n"
 	const deep = "func() {\nfor {\nfor {\nfor {\nfor {\n}\n}\n}\n}\n}\n"
 	for name, c := range map[string]struct {
-		before, after string
-		touched       int
+		before, after     string
+		touched, problems int
 	}{
-		"removed":                {"package a\n\n//nolint:revive\n" + f, "package a\n\n" + f, 1},
-		"blank line":             {"package a\n\n//nolint:revive\n" + f, "package a\n\n//nolint:revive\n\n" + f, 1},
-		"taken by another":       {"package a\n\n//nolint:revive\n" + f, "package a\n\n//nolint:revive\nfunc g() {}\n\n" + f, 2},
-		"above package":          {"//nolint\npackage a\n\n" + f, "package a\n\n" + f, 1},
-		"above package, renamed": {"//nolint\npackage a\n\n" + f, "package b\n\n" + f, 1},
-		"revive after code":      {"package a\n\nvar x int //revive:disable\n\n" + f, "package a\n\nvar x int\n\n" + f, 1},
-		"revive enabled":         {"package a\n//revive:disable\n\nvar x int\n\n" + f, "package a\n//revive:disable\n\n//revive:enable\nvar x int\n\n" + f, 1},
-		"above a group":          {"package a\n\n//nolint:nestif\nvar (\nx int\nv = " + deep + ")\n", "package a\n\nvar (\nx int\nv = " + deep + ")\n", 1},
-		"old one was broken":     {"package a\n//nolint\n\nfunc {\n\n" + f, "package a\n//nolint\n\n" + f, 1},
-		"func below its name":    {"package a\n\n//nolint:nestif\nvar v =\n" + deep, "package a\n\nvar w =\n" + deep, 1},
-		"still accepted":         {"//nolint\npackage a\n\n" + f, "//nolint // why\npackage a\n\n" + f, 0},
-		"never accepted":         {"package a\n//nolint\n\nvar x int\n\n" + f, "package a\n\nvar x int\n\n" + f, 0},
+		"removed":                {"package a\n\n//nolint:revive\n" + f, "package a\n\n" + f, 1, 1},
+		"blank line":             {"package a\n\n//nolint:revive\n" + f, "package a\n\n//nolint:revive\n\n" + f, 1, 1},
+		"taken by another":       {"package a\n\n//nolint:revive\n" + f, "package a\n\n//nolint:revive\nfunc g() {}\n\n" + f, 2, 1},
+		"after a changed one":    {"package a\n\nfunc g(a, b, c, d, e int) {}\n\n//nolint:revive\n" + f, "package a\n\nfunc g(a, b, c, d, e int) { _ = 1 }\n\n" + f, 2, 2},
+		"above package":          {"//nolint\npackage a\n\n" + f, "package a\n\n" + f, 1, 1},
+		"above package, renamed": {"//nolint\npackage a\n\n" + f, "package b\n\n" + f, 1, 1},
+		"revive after code":      {"package a\n\nvar x int //revive:disable\n\n" + f, "package a\n\nvar x int\n\n" + f, 1, 1},
+		"revive enabled":         {"package a\n//revive:disable\n\nvar x int\n\n" + f, "package a\n//revive:disable\n\n//revive:enable\nvar x int\n\n" + f, 1, 1},
+		"above a group":          {"package a\n\n//nolint:nestif\nvar (\nx int\nv = " + deep + ")\n", "package a\n\nvar (\nx int\nv = " + deep + ")\n", 1, 1},
+		"old one was broken":     {"package a\n//nolint\n\nfunc {\n\n" + f, "package a\n//nolint\n\n" + f, 1, 1},
+		"func below its name":    {"package a\n\n//nolint:nestif\nvar v =\n" + deep, "package a\n\nvar w =\n" + deep, 1, 1},
+		"still accepted":         {"//nolint\npackage a\n\n" + f, "//nolint // why\npackage a\n\n" + f, 0, 0},
+		"never accepted":         {"package a\n//nolint\n\nvar x int\n\n" + f, "package a\n\nvar x int\n\n" + f, 0, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			emptyRepo(t)
 			write(t, c.before)
 			runGit(t, "add .")
-			runGit(t, "-c user.name=t -c user.email=t@example.com commit -qm base")
+			runGit(t, "commit -qm base")
 			write(t, c.after)
 			report, err := Run(t.Context(), ".", "main")
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(report.Functions) != c.touched || len(report.Problems) != min(c.touched, 1) {
+			if len(report.Functions) != c.touched || len(report.Problems) != c.problems {
 				t.Errorf("%+v", report)
 			}
 		})
@@ -60,7 +63,7 @@ func TestAll(t *testing.T) {
 		writeFile(t, name, code)
 	}
 	runGit(t, "add .")
-	runGit(t, "-c user.name=t -c user.email=t@example.com commit -qm base")
+	runGit(t, "commit -qm base")
 	runGit(t, "rm -q removed.go")
 	remove(t, "deleted.go")
 	writeFile(t, "new å.go", f)
@@ -82,7 +85,7 @@ func TestAllReplaced(t *testing.T) {
 	writeFile(t, "d/x.go", f)
 	writeFile(t, "y.go", f)
 	runGit(t, "add .")
-	runGit(t, "-c user.name=t -c user.email=t@example.com commit -qm base")
+	runGit(t, "commit -qm base")
 	runGit(t, "update-index --add --cacheinfo 160000,"+strings.Repeat("1", 40)+",n.go")
 	remove(t, "y.go")
 	if err := errors.Join(os.Rename("d", "real"), os.Symlink("real", "d"), os.Mkdir("y.go", 0o700), os.Mkdir("n.go", 0o700)); err != nil {
@@ -95,8 +98,7 @@ func TestAllReplaced(t *testing.T) {
 
 // Both sides renamed a.go, so git still knows it, but it is not on disk.
 func TestAllRenameConflict(t *testing.T) {
-	const identity = "-c user.name=t -c user.email=t@example.com "
-	const commit = identity + "commit -qm x"
+	const commit = "commit -qm x"
 	emptyRepo(t)
 	write(t, "package a\n\nfunc f(a, b, c, d, e int) {}\n")
 	runGit(t, "add .")
@@ -107,7 +109,7 @@ func TestAllRenameConflict(t *testing.T) {
 	runGit(t, "switch -q main")
 	runGit(t, "mv a.go main.go")
 	runGit(t, commit)
-	merge := exec.Command("git", strings.Fields(identity+"merge other")...)
+	merge := exec.Command("git", "merge", "other")
 	if out, _ := merge.CombinedOutput(); merge.ProcessState.ExitCode() != 1 { // 1 is a conflict
 		t.Fatalf("no conflict: %s", out)
 	}
@@ -158,7 +160,7 @@ func all(t *testing.T, dir string) string {
 func emptyRepo(t *testing.T) {
 	t.Helper()
 	t.Chdir(t.TempDir())
-	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	gittest.Isolate(t)
 	runGit(t, "init -q -b main")
 }
 

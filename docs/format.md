@@ -132,7 +132,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 | | Values | First and last line | Accepted |
 |---|---|---|---|
 | Go | revive, built in, with limit 0, but 1 for `length` and `file-length`, as 0 turns those off. For nesting, one rule for each level | Go's parser | Go's parser finds the comments |
-| Scala | Our own rule. Not `cognitive` or `file-length` yet | Our own rule | Our own rule lists all problems when `PEJLA_LIST` is set, and Scalafix prints only those that aren't accepted. pejla reads the reason from the code |
+| Scala | Our own rule. Not `cognitive` or `file-length` yet | Our own rule | Our own rule [lists all values](../scalafix/README.md#the-list-for-pejla) when `PEJLA_LIST` is set, and Scalafix prints only problems that aren't accepted. pejla reads the reason from the code |
 | Python | ruff with low limits, complexipy | complexipy | ruff `--ignore-noqa` and complexipy `--no-ignore`, compared with a normal run. pejla reads the reason from the line |
 | TypeScript | eslint with limit 0 | `max-lines-per-function` counts every line, so the last line can be worked out | In the output, with the reason |
 
@@ -146,7 +146,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 - **A linter's own ignore comments** hide a problem completely, such as `//revive:disable`. pejla gives the linter a copy of those files where the
   comment does nothing. For Go it then runs revive once more with the comments on, and what disappears is accepted.
   That works only for what revive counts: `conditional`, and `arguments` without names, need a `//nolint`. Scala does it another way, see the table. There `PEJLA_LIST` is the absolute path of a new file for each run, and
-  [can't be used with `--diff` or `--diff-base`](../scalafix/README.md#accept-a-problem).
+  [can't be used with `--diff` or `--diff-base`](../scalafix/README.md#the-list-for-pejla).
 
 **Known gaps:**
 
