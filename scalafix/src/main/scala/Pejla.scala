@@ -202,7 +202,8 @@ class Function(val tree: Tree, name: String, mods: List[Mod], clauses: List[Term
     .flatMap { b =>
       val all = code(b).toList
       val isBlock = b.is[Term.Block] || b.is[Ctor.Block] || b.is[Term.PartialFunction]
-      if (isBlock && all.headOption.exists(_.is[Token.LeftBrace])) all.drop(1).dropRight(1) else all
+      // In Scala 3 a block can have no braces, and start with a part that has.
+      if (isBlock && all.headOption.exists(t => t.is[Token.LeftBrace] && b.children.forall(_.pos.start > t.start))) all.drop(1).dropRight(1) else all
     }
     .flatMap(t => t.pos.startLine to t.pos.endLine)
     .toSet

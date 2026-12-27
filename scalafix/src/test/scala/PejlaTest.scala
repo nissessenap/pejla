@@ -112,6 +112,8 @@ class PejlaTest extends munit.FunSuite {
     check("length", 1, "def f: Int => Int = {\n  case a => a\n}")
     check("length", 4, "def f = {\n  a\n}.g {\n  b }")
     check("length", 0, "def f = {\n}")
+    assertEquals(values("object A:\n  def f =\n    {\n      a\n    }.g\n    b\n", "3.3.6")("A.f")("length"), 4)
+    assertEquals(values("object A:\n  def f = {\n    { a }\n    b\n  }\n", "3.3.6")("A.f")("length"), 2)
     check("length", 0, "def f: Int")
     assertEquals(values("class A(a: Int) {\n def this(\n) = {\n  this(1)\n  b\n }\n}")("A.this")("length"), 2)
     check("length", 2, "def f = {\n  // no\n\n  a /* yes */\n  /* no\n   no */\n  b\n}")
