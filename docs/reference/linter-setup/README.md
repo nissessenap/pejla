@@ -29,7 +29,8 @@ Copied code, all languages: `jscpd --min-lines 5 --min-tokens 50 --similarity 0.
 
 ## Watch out
 
-- **The plan is now to run revive directly,** see [wrapping linters](../wrapping-linters.md#revive-run-directly-2026-12-23). golangci.yml is kept for its revive settings.
+- **jscpd and ast-grep are no longer planned,** see [less to install](../wrapping-linters.md#less-to-install-2026-12-27).
+- **revive is now built into pejla,** and not run through golangci-lint, see [less to install](../wrapping-linters.md#less-to-install-2026-12-27). golangci.yml is kept for its revive settings.
 - **Nesting in Go:** golangci-lint 2.16.0 has revive 1.17.1, which ignores `range` loops. revive 1.18.0 counts them.
 - **The limits are as we tested them,** and not CodeScene's everywhere. gocyclo with 9 reports from 10: use 8 to make 9 a problem.
 - **Bumpy road** in Go gave 626 hits in hugo's 966 files. Too many to use as a limit without tuning.

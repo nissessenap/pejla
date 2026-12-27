@@ -1,14 +1,14 @@
 # The format
 
-**Planned.** Every linter's output is turned into this. The CLI, the server and the UI know only this format, and not the linters.
+**Built for Go,** except `copy`. The rest is planned. Every linter's output is turned into this. The CLI, the server and the UI know only this format, and not the linters.
 
-It has the linters that ran, every function with its values, the problems, and the files that were skipped. This is what `pejla report` sends,
+It has the linters that ran, the functions with their values, the problems, and the files that were skipped. This is what `pejla report` sends,
 together with repo and commit.
 
 ```json
 {
   "format": 1,
-  "linters": [{"name": "revive", "version": "1.18.0"}, {"name": "jscpd", "version": "5.4.4"}],
+  "linters": [{"name": "revive", "version": "1.18.0"}, {"name": "pejla", "version": "0.1.0"}],
   "functions": [
     {
       "file": "server.go", "name": "(*Server).Start", "parameters": ["context.Context", "string"],
@@ -23,7 +23,8 @@ together with repo and commit.
 
 ## Problems
 
-**In a function.** `line` is where to look, when the linter says so:
+**In a function.** `line` is where to look, for `nesting` and `conditional`. If some of the places in the function are accepted, it's the worst of the others,
+while `value` is still the highest of all:
 
 ```json
 {
@@ -57,7 +58,7 @@ together with repo and commit.
 
 ```json
 {
-  "rule": "copy", "value": 19, "limit": 10, "linter": "jscpd",
+  "rule": "copy", "value": 19, "limit": 10, "linter": "pejla",
   "places": [
     {"file": "a.go", "first_line": 3, "column": 9, "last_line": 21, "accepted": {"reason": "generated twin", "general": false}},
     {"file": "b.go", "first_line": 40, "column": 9, "last_line": 58}
@@ -78,7 +79,7 @@ They say what is measured. CodeScene names the problem instead:
 | `length` | 80 | Lines in a function's body, in Go also comments and blank ones | Large Method |
 | `conditional` | 2 | Most `&&` and `\|\|` in one expression | Complex Conditional |
 | `file-length` | 1000 | Lines in a file | Lines of Code in a File |
-| `copy` | 10 | Lines of copied code | Code Duplication. Theirs also looks at which copies are changed together |
+| `copy` | 10 | Lines of copied code, from about 75 tokens (words and signs) | Code Duplication. Theirs also looks at which copies are changed together |
 
 These are limits for Go. The others are in [counting rules](reference/counting-rules.md#limits). Numbers can differ from CodeScene's, as the counting does.
 
@@ -87,7 +88,8 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 
 ## Rules
 
-- **All functions are listed,** also healthy ones. Hotspots, the score and a later comparison with main need their values.
+- **A report lists all functions,** also healthy ones. Hotspots, the score and a later comparison with main need their values. [A review](#what-a-review-shows) only lists those that
+  were touched, so it must not be sent to the server.
 - **0 means measured, and none.** Linters say nothing about a 0, so pejla fills it in when the linter covers the function. A value that nothing measured is left out.
 - **Accepted problems are always included.** The CLI and the UI choose if they are shown.
 - **A problem is accepted when all its places are.** For copied code, that means every copy.
@@ -97,13 +99,19 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 - **Lines and columns start at 1,** and `last_line` is included. Paths are from the root of the repo, with `/`.
 - **A place points to its function** with file, first line and column. Two functions can start on the same line.
 - **Matching a function with an older version** uses file, name and `parameters` (their types). If those are equal, as for two `init` in one Go file, their order decides.
-- **A function without a name has `""`.** No `function` at all means that the place is not in one.
+- **A function without a name has `""`.** No `function` at all means that the place is not in one that is listed.
 - **Skipped files are listed,** with the reason `generated` or `excluded`. A file that can't be read is an error, and gives no report.
 - **No code and no linter messages,** as a message can contain code. The reason for accepting is the only free text. **Decided:** it is sent to the server too,
   so that the UI can show why.
 - **`format` goes up with every change,** also for a new field or rule name. A server reads all older ones, and answers a newer one with "update the server".
 
 ## What a review shows
+
+For `pejla review`, `functions` has only those that the change touched. A changed doc comment counts. So does a change that makes a problem no longer accepted, such as removing a
+`//nolint` above `package`. To see that, pejla also measures the old version of files where it can happen.
+If that one doesn't parse, all problems in the file are shown that aren't accepted.
+
+If git doesn't have the old version of a changed file, as in a partial clone, the review is an error, as pejla never lets git download anything.
 
 - Problems in the functions that a change touched.
 - Problems for a whole file, or outside any function, in the files it touched.
@@ -113,20 +121,28 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 
 | | Values | First and last line | Accepted |
 |---|---|---|---|
-| Go | revive with limit 0, but 1 for `length` and `file-length`, as 0 turns those off. For nesting, one run for each level | Go's parser | Go's parser finds the comments |
-| Scala | Our own rule | Our own rule | Our own rule |
+| Go | revive, built in, with limit 0, but 1 for `length` and `file-length`, as 0 turns those off. For nesting, one rule for each level | Go's parser | Go's parser finds the comments |
+| Scala | Our own rule. Not `cognitive` or `file-length` yet | Our own rule | Our own rule lists all problems, and Scalafix only those that aren't accepted. pejla reads the reason from the code |
 | Python | ruff with low limits, complexipy | complexipy | ruff `--ignore-noqa` and complexipy `--no-ignore`, compared with a normal run. pejla reads the reason from the line |
 | TypeScript | eslint with limit 0 | `max-lines-per-function` counts every line, so the last line can be worked out | In the output, with the reason |
 
-- **`conditional`** comes from ast-grep in Go and Scala: pejla counts the `&&` and `||` in the text it finds. sonarjs does the same for TypeScript. ruff counts
+- **`copy`** will come from pejla's own check, for all languages.
+- **`length` 1, and `arguments` without names,** come from Go's parser. revive can't give a length of 1, and counts `func f(int, string)` as 0 arguments.
+- **`nesting`** in Go also covers functions in the first line of a statement, such as `if err := retry(func() error {...}); err != nil`. revive skips those, so pejla runs revive's rule on them.
+- **`conditional`** is every `&&` and `||` in a whole condition, also in parentheses and in the arguments of a call. A function inside the condition is counted on its own. In Go,
+  pejla counts with Go's parser, and outside any function the place is the whole file, with `line`. In Scala our own rule only looks inside a `def`, and also counts a block, `if`, `match`, `try` and `for`
+  inside the condition on their own. For TypeScript, sonarjs also counts `? :`, and counts the arguments of a call on their own. ruff counts
   the parts and not the signs, so one more, and only looks at `if`.
-- **A linter's own ignore comments** hide a problem completely, such as `//revive:disable` and `jscpd:ignore-start`. pejla gives the linter a copy of those files where the
-  comment is changed so that it does nothing, and marks the problem as accepted.
+- **A linter's own ignore comments** hide a problem completely, such as `//revive:disable`. pejla gives the linter a copy of those files where the
+  comment does nothing. For Go it then runs revive once more with the comments on, and what disappears is accepted.
+  That works only for what revive counts: `conditional`, and `arguments` without names, need a `//nolint`. Scala does it another way, see the table.
 
 **Known gaps:**
 
+- **Files that a review misses in Go:** those marked `assume-unchanged` or `skip-worktree` in git. Removing a `Code generated` header doesn't touch the functions in the file.
 - **Go functions kept in a variable** (`var run = func() {...}`) only get `nesting` and `conditional`, as revive doesn't measure the rest. Functions inside another
-  value, such as `&cobra.Command{Run: func() {...}}`, are not listed.
+  value, such as `&cobra.Command{Run: func() {...}}`, are not listed. Their `nesting` and `conditional` problems are, without `function` and with the lines of the inner one, so
+  a review shows them when anything in the file changed.
 - **Python:** complexipy doesn't list a function inside another, so its problems land on the outer one.
 - **TypeScript:** an arrow function with arguments on several lines gets the wrong lines, as eslint points at the `=>`. A function that is called where it is
   written gets no length.
@@ -160,11 +176,13 @@ revive is general as it has many rules, and most have nothing to do with size. N
 
 On 2026-12-27, with throwaway scripts:
 
-- **Go, on real code.** revive and ast-grep on five repos gave 29,713 functions and 7,871 problems in this format. A separate script checked that every problem points to exactly one function
+- **Go, on real code.** revive run as a program, and ast-grep for `conditional`, on five repos gave 29,713 functions and 7,871 problems in this format. A separate script checked that every problem points to exactly one function
   with the same value. The largest report, prometheus, was 2.9 MB, or 287 KB compressed.
 - **Accepted in Go.** On 13 small cases, `//nolint` gave the same answer as golangci-lint 2.15.0, except where we also count a similar linter (cyclop for gocyclo). One difference in nesting:
   golangci-lint's nestif points at the outer `if`, and revive at the deep one, so a comment at the end of the outer line doesn't count here.
 - **`general` is needed.** All seven accepted problems in prometheus came from comments about something else, such as `//nolint:revive // unexported-return`.
 - **`conditional`** from 2 gave 1,031 problems, 3.5% of the functions. From 3 it would be 312.
-- **Ignore comments:** we changed `//revive:disable` and `jscpd:ignore-start` in a copy, and the problems came back. Marking those as accepted is not tested.
-- **TypeScript:** one small file. **Python, Scala and CPD:** only compared with [saved output](reference/linter-output.md). The Scala rule in our test had no accepted problems.
+- **`conditional` with Go's parser** has unit tests, but the numbers above come from ast-grep and can differ. Our own check for copies has only been
+  [tried in a small test](reference/wrapping-linters.md#less-to-install-2026-12-27).
+- **Ignore comments:** we changed `//revive:disable` and `jscpd:ignore-start` in a copy, and the problems came back. Marking those as accepted is tested on small cases for `//revive:disable`. We no longer plan to use jscpd.
+- **TypeScript:** one small file. **Python, Scala and CPD:** only compared with [saved output](reference/linter-output.md). CPD is no longer planned. The Scala rule in our test had no accepted problems.

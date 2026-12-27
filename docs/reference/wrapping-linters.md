@@ -121,3 +121,25 @@ an `else if`. The rules were then changed to match the old one, so this shows th
 - Tools built on tree-sitter can have the same gaps, such as repowise and qlty.
 - `go/ast` is a library that comes with Go, not a linter. It follows new syntax by itself. Our cognitive count left out recursion, so it was
   1 lower for 163 functions.
+
+## Less to install, 2026-12-27
+
+**Question:** what can pejla carry itself, so that developers have less to install? Throwaway code, on the [test repos](README.md#test-repos).
+
+- **revive 1.18.0 as a library:** with limit 3 for nesting it gave as many problems as the program, 300 in cli and 487 in hugo. We only compared the number. The test
+  program was 7.9 MB.
+- **Copied code:** a check of 105 lines that compares words and signs, against jscpd 5.4.4. Both with at least 75 tokens and 10 lines, and only exact copies:
+
+  | | Lines jscpd found | Of those, ours found | Lines ours found | Time, ours |
+  |---|---|---|---|---|
+  | cobra | 639 | 617 (97%) | 767 | 0.05 s |
+  | gitbucket, Scala files | 1,181 | 1,124 (95%) | 1,139 | 0.2 s |
+  | cli | 56,379 | 47,773 (85%) | 49,191 | 1.4 s |
+
+  We didn't look into the differences. jscpd's `--similarity 0.8` also found 15 near copies in gitbucket's Scala files, which ours can't. jscpd's own program is 54 MB, and it
+  reads a repo's `.jscpd.json` unless it gets another config.
+- **A Scala rule from a file:** Scalafix 0.14.10 with `--rules=file:Probe.scala` compiled and ran a tiny rule on one folder in gitbucket in 3 s.
+- **Long conditions:** Go's parser and ast-grep 0.51.4 found the same 8 conditions in 16 files in cli. ast-grep reported syntax errors in all 16, though they are valid Go.
+- **`else if` in revive:** of 764 functions with nesting 4 or more in the five Go repos, 87 are only that deep because of `else if`. `directive` in caddy gets 8, and would be 3.
+- **Without a rule for nesting,** 99 of the 764 would get no warning for complexity (9) or length (80) either. golangci-lint's `nestif` only looks at `if`, and scores
+  complexity and not depth.
