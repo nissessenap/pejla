@@ -6,6 +6,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/NissesSenap/pejla/internal/files"
 )
 
 // token is a word, a sign or a string.
@@ -22,7 +24,7 @@ type corpus struct {
 	ids    map[string]int
 }
 
-func (c *corpus) add(language Language, file File) error {
+func (c *corpus) add(language Language, file files.File) error {
 	start := len(c.tokens)
 	code := string(file.Code)
 	line, lineStart := 1, 0

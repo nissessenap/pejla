@@ -1,6 +1,6 @@
 # The format
 
-**Built for Go,** except `copy`. The rest is planned. Every linter's output is turned into this. The CLI, the server and the UI know only this format, and not the linters.
+**Built for Go.** The rest is planned. Every linter's output is turned into this. The CLI, the server and the UI know only this format, and not the linters.
 
 It has the linters that ran, the functions with their values, the problems, and the files that were skipped. This is what `pejla report` sends,
 together with repo and commit.
@@ -125,7 +125,8 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 
 - Problems in the functions that a change touched.
 - Problems for a whole file, or outside any function, in the files it touched.
-- Copied code, when a changed line is in one of the places.
+- Copied code, when a changed line is in one of the places, or when a change means that one of them is no longer accepted. The places that the change touched come first. pejla reads all files in the repo for this, so
+  one that is missing or can't be read is an error, also if the change didn't touch it.
 
 ## Where it comes from
 
@@ -136,7 +137,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 | Python | ruff with low limits, complexipy | complexipy | ruff `--ignore-noqa` and complexipy `--no-ignore`, compared with a normal run. pejla reads the reason from the line |
 | TypeScript | eslint with limit 0 | `max-lines-per-function` counts every line, so the last line can be worked out | In the output, with the reason |
 
-- **`copy`** will come from pejla's own check, for all languages.
+- **`copy`** comes from pejla's own check. The rules are in [counting rules](reference/counting-rules.md#copied-code).
 - **`length` 1, and `arguments` without names,** come from Go's parser. revive can't give a length of 1, and counts `func f(int, string)` as 0 arguments.
 - **`nesting`** in Go also covers functions in the first line of a statement, such as `if err := retry(func() error {...}); err != nil`. revive skips those, so pejla runs revive's rule on them.
 - **`conditional`** is every `&&` and `||` in a whole condition, also in parentheses and in the arguments of a call. A function inside the condition is counted on its own. In Go,
@@ -182,6 +183,8 @@ Every golangci-lint linter that measures the same thing counts, whichever one pe
 | `arguments`, `file-length`, `conditional` | None | The same |
 | `copy` | dupl | all, or no name |
 
+A copy can go through several functions, types and so on. Then a place is accepted only when each of them has a comment, so that one for the first function doesn't hide the next.
+
 To accept only `arguments`, use revive's own comment on the line above: `//revive:disable-next-line:argument-limit` and then the reason. Without `next-line` it covers the rest of the file.
 
 revive is general as it has many rules, and most have nothing to do with size. Names of other linters, such as `errcheck`, are fine but accept nothing here.
@@ -196,7 +199,7 @@ On 2026-12-27, with throwaway scripts:
   golangci-lint's nestif points at the outer `if`, and revive at the deep one, so a comment at the end of the outer line doesn't count here.
 - **`general` is needed.** All seven accepted problems in prometheus came from comments about something else, such as `//nolint:revive // unexported-return`.
 - **`conditional`** from 2 gave 1,031 problems, 3.5% of the functions. From 3 it would be 312.
-- **`conditional` with Go's parser** has unit tests, but the numbers above come from ast-grep and can differ. Our own check for copies has only been
-  [tried in a small test](reference/wrapping-linters.md#less-to-install-2026-12-27).
+- **`conditional` with Go's parser** has unit tests, but the numbers above come from ast-grep and can differ.
+- **`copy`** was [compared with jscpd](reference/wrapping-linters.md#our-check-for-copied-code-2026-12-27) on five Go repos.
 - **Ignore comments:** we changed `//revive:disable` and `jscpd:ignore-start` in a copy, and the problems came back. Marking those as accepted is tested on small cases for `//revive:disable`. We no longer plan to use jscpd.
 - **Python, Scala and TypeScript:** [twelve real projects](reference/format-check.md). Functions, their values and the problems in them fit, but some fields were not tried, such as `accepted`.

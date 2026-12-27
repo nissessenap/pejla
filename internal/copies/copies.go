@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
 )
 
@@ -16,25 +17,19 @@ const (
 	minTokens = 75
 )
 
-// File is code to look for copies in.
-type File struct {
-	Name string
-	Code []byte
-}
-
 // Find gives one problem for each group of copies in the files, which are all in the same language. A copy has the
 // same tokens in the same order. Comments, spaces and where the lines break make no difference. No place is accepted
 // yet, as that is up to each language.
-func Find(language Language, files []File) ([]format.Problem, error) {
+func Find(language Language, all []files.File) ([]format.Problem, error) {
 	c := &corpus{ids: map[string]int{}}
-	for _, file := range files {
+	for _, file := range all {
 		if err := c.add(language, file); err != nil {
 			return nil, err
 		}
 	}
 	var problems []format.Problem
 	for _, spans := range c.group(c.repeats()) {
-		problems = append(problems, c.problem(files, spans))
+		problems = append(problems, c.problem(all, spans))
 	}
 	return problems, nil
 }
@@ -272,14 +267,14 @@ func (c *corpus) file(at int) int {
 	return i
 }
 
-func (c *corpus) problem(files []File, places []span) format.Problem {
+func (c *corpus) problem(all []files.File, places []span) format.Problem {
 	slices.SortFunc(places, func(a, b span) int { return cmp.Compare(a.start, b.start) })
 	p := format.Problem{Rule: format.Copy, Limit: minLines, Linter: "pejla"}
 	for _, place := range places {
 		first, last := c.tokens[place.start], c.tokens[place.end-1]
 		p.Value = max(p.Value, c.lines(place))
 		p.Places = append(p.Places, format.Place{
-			File: files[c.file(place.start)].Name, FirstLine: first.firstLine, Column: first.column, LastLine: last.lastLine,
+			File: all[c.file(place.start)].Name, FirstLine: first.firstLine, Column: first.column, LastLine: last.lastLine,
 		})
 	}
 	return p
