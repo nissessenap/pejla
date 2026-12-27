@@ -32,4 +32,28 @@ object Sample {
   // scalafix:on Pejla.arguments
 
   def acceptedOnTheLine(a: Int, b: Int, c: Int, d: Int, e: Int): Int = a + b + c + d + e // scalafix:ok Pejla.arguments; so do these
+
+  // Just below the limits, so nothing is found below here.
+
+  def almostTooManyArguments(a: Int, b: Int, c: Int, d: Int): Int = a + b + c + d
+
+  def almostTooDeep(a: Int): Int =
+    if (a > 1) {
+      if (a > 2) {
+        if (a > 3) 3 else 2
+      } else 1
+    } else 0
+
+  def almostTooComplex(a: Int): String = a match {
+    case 1 => "one"
+    case 2 => "two"
+    case 3 => "three"
+    case 4 => "four"
+    case 5 => "five"
+    case 6 => "six"
+    case 7 => "seven"
+    case _ => "many"
+  }
+
+  def shortCondition(a: Int, b: Int): Boolean = a > 1 && b > 1
 }

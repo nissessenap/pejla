@@ -159,11 +159,27 @@ class PejlaTest extends munit.FunSuite {
     assert(below.head.contains("deepest at line 3"), below)
   }
 
-  test("a value at the limit is a problem, and one below is not") {
-    val at = run(s"object A { $tooMany }")
-    assertEquals(at.ids, List("arguments"))
-    assertEquals(at.errors, Set(ScalafixError.LinterError))
+  test("a limit in the config") {
+    assertEquals(run(s"object A { $tooMany }").ids, List("arguments"))
     assertEquals(run(s"object A { $tooMany }", "Pejla.arguments = 6"), Result(Set.empty, Nil))
+  }
+
+  test("the default limits: just below is healthy, and at the limit is a problem") {
+    def ifs(n: Int) = s"def f = { ${"if (a) b; " * n}}"
+    def nested(n: Int) = s"def f = ${"if (a) { " * n}${"} " * n}"
+    def and(n: Int) = s"def f = a${" && a" * n}"
+    def lines(n: Int) = s"def f = {\n${"a\n" * n}}"
+    def arguments(n: Int) = s"def f(${List.tabulate(n)(i => s"a$i: Int").mkString(", ")}) = 1"
+    for {
+      (metric, limit, code) <- List[(String, Int, Int => String)](
+        ("complexity", 9, n => ifs(n - 1)), ("nesting", 4, nested), ("arguments", 5, arguments), ("length", 70, lines), ("conditional", 2, and))
+    } {
+      assertEquals(run(s"object A {\n${code(limit - 1)}\n}"), Result(Set.empty, Nil), metric)
+      val at = run(s"object A {\n${code(limit)}\n}")
+      assertEquals(at.ids, List(metric))
+      assert(at.messages.head.startsWith(s"$metric $limit, limit $limit, "), at.messages)
+      assertEquals(at.errors, Set(ScalafixError.LinterError))
+    }
   }
 
   // Each has the same problem in `g`, to see that only `f` is suppressed.
