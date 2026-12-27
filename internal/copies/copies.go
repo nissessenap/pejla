@@ -17,6 +17,9 @@ const (
 	minTokens = 75
 )
 
+// fewTokens is about how much two unrelated functions can have in common at the start, such as func (s *Server).
+const fewTokens = 6
+
 // Find gives one problem for each group of copies in the files, which are all in the same language. A copy has the
 // same tokens in the same order. Comments, spaces and where the lines break make no difference. No place is accepted
 // yet, as that is up to each language.
@@ -123,7 +126,7 @@ func (c *corpus) extend(found []repeat, starts []int, length int) []repeat {
 	for length < stop && c.sameAt(starts, length) {
 		length++
 	}
-	if r := c.withoutEnds(repeat{thin(starts, length), length}); c.bigEnough(r) {
+	if r, ok := c.withoutEnds(repeat{thin(starts, length), length}); ok {
 		found = append(found, r)
 	}
 	next := map[int][]int{}
@@ -179,15 +182,26 @@ func nextGap(starts []int, length int) int {
 }
 
 // withoutEnds leaves out the end of the declaration before and the start of the one after, if they are too short to be
-// copies. Two functions in a row that are equal can else reach into the next one, as all start with func.
-func (c *corpus) withoutEnds(r repeat) repeat {
+// copies. Or else a copied function reaches into the next one, as that also starts with func. If too little is left,
+// only a few tokens are left out, as the ends can be a big part of the copy. It is not ok if that is too little too.
+func (c *corpus) withoutEnds(r repeat) (cut repeat, ok bool) {
+	for _, most := range []int{minTokens - 1, fewTokens} {
+		if cut = c.cutEnds(r, most); c.bigEnough(cut) {
+			return cut, true
+		}
+	}
+	return cut, false
+}
+
+// cutEnds leaves out at most so many tokens at each end.
+func (c *corpus) cutEnds(r repeat, most int) repeat {
 	start, end := r.starts[0], r.starts[0]+r.length
 	declares := func(t token) bool { return t.declares }
-	if i := slices.IndexFunc(c.tokens[start:end], declares); 0 < i && i < minTokens {
+	if i := slices.IndexFunc(c.tokens[start:end], declares); 0 < i && i <= most {
 		start += i
 	}
 	if !c.tokens[end].declares { // the last one goes on after the end
-		if last := c.lastDeclaration(start, end); last > start && end-last < minTokens {
+		if last := c.lastDeclaration(start, end); last > start && end-last <= most {
 			end = last
 		}
 	}

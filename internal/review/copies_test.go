@@ -65,6 +65,7 @@ func TestCopies(t *testing.T) {
 		"accepted, and was generated":   {repo{"a.go": a, "b.go": generated + acceptedB}, repo{"b.go": acceptedB}, "b.go:4-18(twin b) a.go:3-17"},
 		"a function after each":         {repo{"a.go": acceptedA + other}, repo{"b.go": acceptedB + "\nfunc other(int) {}\n"}, "b.go:4-18(twin b) a.go:4-18(twin a) accepted"},
 		"a change in the next function": {repo{"a.go": a + other, "b.go": b + "\nfunc other(int) {}\n"}, repo{"b.go": b + "\nfunc another(int) {}\n"}, ""},
+		"other line endings on disk":    {repo{"a.go": acceptedA, "b.go": acceptedB}, repo{"b.go": strings.ReplaceAll(b, "\n", "\r\n")}, "b.go:3-17 a.go:4-18(twin a)"},
 		"another comment is new":        {repo{"a.go": a, "b.go": b}, repo{"b.go": b + "\n//nolint:dupl // x\nvar x int\n"}, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -72,6 +73,7 @@ func TestCopies(t *testing.T) {
 			writeAll(t, c.before)
 			runGit(t, "add .")
 			runGit(t, "commit -qm base")
+			runGit(t, "config core.autocrlf true") // so that git doesn't see other line endings as a change
 			writeAll(t, c.after)
 			report, err := Run(t.Context(), ".", "main")
 			if err != nil {

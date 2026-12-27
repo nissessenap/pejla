@@ -18,49 +18,67 @@ func Generated(code []byte) bool {
 	return tree != nil && ast.IsGenerated(tree)
 }
 
-// AcceptCopy says why the lines, which are a copy of others, are accepted, or gives nil if they aren't. When they go
+// CopyFile answers questions about the copies in a file, and only parses it once.
+type CopyFile struct {
+	source    *source  // nil if nothing in the file can hide a copy, or if it doesn't parse
+	unchecked bool     // it doesn't parse, or it's generated
+	code      []string // its lines
+}
+
+func NewCopyFile(file files.File) *CopyFile {
+	f := &CopyFile{code: strings.Split(strings.ReplaceAll(string(file.Code), "\r\n", "\n"), "\n")}
+	if CanHide(file.Code) {
+		s, err := parse(file.Name, file.Code)
+		f.source, f.unchecked = s, err != nil || s.generated
+	}
+	return f
+}
+
+// Accepted says why the lines, which are a copy of others, are accepted, or gives nil if they aren't. When they go
 // through several declarations, there must be a comment for each. That way a comment for one function doesn't hide the
-// next one.
-func AcceptCopy(file files.File, first, last int) *format.Accepted {
-	if !CanHide(file.Code) {
+// next one. Imports before them don't need any.
+func (f *CopyFile) Accepted(first, last int) *format.Accepted {
+	if f.source == nil {
 		return nil
 	}
-	s, err := parse(file.Name, file.Code)
-	if err != nil {
-		return nil
+	parts := copyIn(f.source.declarations, first, last)
+	if len(parts) == 0 {
+		parts = copyIn(f.source.imports, first, last)
 	}
-	var parts []hit
-	for _, d := range s.declarations {
-		if d.first <= last && first <= d.last {
-			parts = append(parts, hit{rule: format.Copy, line: max(first, d.first), endLine: min(last, d.last)})
-		}
-	}
-	return s.accepted(parts)
+	return f.source.accepted(parts)
 }
 
 // lines are the first and last line of something.
 type lines struct{ first, last int }
 
-// HidCopy says if the old version of a file kept a copy from being listed, though no line in it has changed. now is the
-// file that the copy is in.
-func HidCopy(old, now files.File, at format.Place) bool {
-	was, err := parse(old.Name, old.Code)
-	if err != nil || was.generated {
+// copyIn gives the part of the copy that is in each of the declarations.
+func copyIn(declarations []lines, first, last int) []hit {
+	var parts []hit
+	for _, d := range declarations {
+		if d.first <= last && first <= d.last {
+			parts = append(parts, hit{rule: format.Copy, line: max(first, d.first), endLine: min(last, d.last)})
+		}
+	}
+	return parts
+}
+
+// Hid says if the file, which is an old version, kept a copy from being listed. No line in the copy has changed since. now
+// is the file that it is in.
+func (f *CopyFile) Hid(at format.Place, now *CopyFile) bool {
+	if f.unchecked {
 		return true
 	}
 	if at.Accepted != nil {
 		return false
 	}
-	code := linesOf(now.Code)[at.FirstLine-1 : at.LastLine]
-	before, after := placesOf(code, linesOf(old.Code)), placesOf(code, linesOf(now.Code))
-	accepted := func(first int) bool { return AcceptCopy(old, first, first+len(code)-1) != nil }
+	code := now.code[at.FirstLine-1 : at.LastLine]
+	before, after := placesOf(code, f.code), placesOf(code, now.code)
+	accepted := func(first int) bool { return f.Accepted(first, first+len(code)-1) != nil }
 	if len(before) != len(after) { // it can't be known which one it was, so show too much
-		return slices.ContainsFunc(before, accepted)
+		return len(before) == 0 || slices.ContainsFunc(before, accepted)
 	}
 	return accepted(before[slices.Index(after, at.FirstLine)])
 }
-
-func linesOf(code []byte) []string { return strings.Split(string(code), "\n") }
 
 // placesOf gives the first line of each place that has the code.
 func placesOf(code, all []string) []int {

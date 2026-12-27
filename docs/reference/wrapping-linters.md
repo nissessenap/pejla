@@ -157,17 +157,17 @@ latest on that day, so newer than in [test repos](README.md#test-repos), except 
 | | Lines jscpd found | Of those, ours found | Lines ours found | Pairs in jscpd | Problems in ours | Time, ours |
 |---|---|---|---|---|---|---|
 | cobra `7e347144575b` | 790 | 664 (84%) | 664 | 26 | 17 | 0.05 s |
-| caddy `5d7ae8cad659` | 6,482 | 5,231 (81%) | 5,348 | 191 | 120 | 0.5 s |
+| caddy `5d7ae8cad659` | 6,482 | 5,267 (81%) | 5,384 | 191 | 121 | 0.5 s |
 | hugo `a6bbad429353` | 12,998 | 7,582 (58%) | 7,582 | 338 | 122 | 0.7 s |
-| prometheus `af9983c9b63d` | 51,718 | 44,514 (86%) | 44,655 | 1,686 | 902 | 1.5 s |
-| cli `0c8853fe5d5b` | 57,355 | 45,633 (80%) | 45,730 | 2,206 | 770 | 1.0 s |
+| prometheus `af9983c9b63d` | 51,718 | 44,836 (87%) | 44,977 | 1,686 | 908 | 1.5 s |
+| cli `0c8853fe5d5b` | 57,355 | 45,918 (80%) | 46,015 | 2,206 | 777 | 1.0 s |
 
 - **Why jscpd finds more:** it splits strings into words, and hugo's tests have whole web pages in strings. In four others that we looked at by hand, it had also counted code at the ends that differs
   between the places, and what is equal was fewer than 75 tokens. It also counts the start of the next function, which gave us 2-5% more lines before we left that out.
 - **Fewer problems than pairs,** as all places with the same code are one problem.
 - **Words and signs:** compared with Go's own scanner on all 3,369 Go files in the five repos, also generated ones, 900 of 6.2 million tokens differ. Those are numbers such as `1e-3`, which
   are three tokens here, and signs without a space between them, such as `...*`, which are one.
-- **Most copies are in tests.** 1,599 of the 1,931 problems have only test files.
+- **Most copies are in tests.** 1,602 of the 1,945 problems have only test files.
 - **Copies directly after each other** are the hard part. The first version missed two pairs in prometheus, though its tests passed. Now a test compares with a slow and simple search on random code.
 - **Known gaps, only seen in made-up code:** in code that repeats itself, a copy can be left out when it's next to a longer one in the same problem. After tables with more than 100 equal lines in
   several files, the same copy can be listed in more than one problem.

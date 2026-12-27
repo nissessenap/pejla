@@ -13,10 +13,10 @@ import (
 	"github.com/NissesSenap/pejla/internal/golang"
 )
 
-// copied has the copied code in some files, and the files by name.
+// copied has the copied code in some files, and by name those that it is in.
 type copied struct {
 	problems []format.Problem
-	files    map[string]files.File
+	files    map[string]*golang.CopyFile
 }
 
 // findCopies looks in the files, which are all in one language. Generated files don't count.
@@ -30,16 +30,20 @@ func findCopies(root string, names []string) (*copied, error) {
 	if err != nil {
 		return nil, err
 	}
-	byName := map[string]files.File{}
+	found := &copied{problems, map[string]*golang.CopyFile{}}
+	code := map[string]files.File{}
 	for _, f := range read {
-		byName[f.Name] = f
+		code[f.Name] = f
 	}
 	for _, p := range problems {
 		for i, at := range p.Places {
-			p.Places[i].Accepted = golang.AcceptCopy(byName[at.File], at.FirstLine, at.LastLine)
+			if found.files[at.File] == nil {
+				found.files[at.File] = golang.NewCopyFile(code[at.File])
+			}
+			p.Places[i].Accepted = found.files[at.File].Accepted(at.FirstLine, at.LastLine)
 		}
 	}
-	return &copied{problems, byName}, nil
+	return found, nil
 }
 
 // touchedCopies gives the copies with a place that the change touched, and those places first. Any file
@@ -62,7 +66,7 @@ func touchedCopies(ctx context.Context, dir, root string, changes map[string]git
 			return true
 		}
 		was, ok := old[at.File]
-		return ok && golang.HidCopy(was, found.files[at.File], at)
+		return ok && was.Hid(at, found.files[at.File])
 	}
 	var problems []format.Problem
 	for _, p := range found.problems {
@@ -87,22 +91,20 @@ func split(places []format.Place, by func(format.Place) bool) (yes, no []format.
 }
 
 // oldVersions gives the changed files with copies as they were, if something in them could have hidden a copy.
-func (c *copied) oldVersions(ctx context.Context, root string, changes map[string]git.Change) (map[string]files.File, error) {
-	names := map[string]bool{}
-	for _, p := range c.problems {
-		for _, at := range p.Places {
-			if changes[at.File].Old != "" {
-				names[at.File] = true
-			}
+func (c *copied) oldVersions(ctx context.Context, root string, changes map[string]git.Change) (map[string]*golang.CopyFile, error) {
+	var names []string
+	for _, name := range slices.Sorted(maps.Keys(c.files)) {
+		if changes[name].Old != "" {
+			names = append(names, name)
 		}
 	}
-	old, err := oldVersions(ctx, root, changes, slices.Sorted(maps.Keys(names)))
+	old, err := oldVersions(ctx, root, changes, names)
 	if err != nil {
 		return nil, err
 	}
-	byName := map[string]files.File{}
+	byName := map[string]*golang.CopyFile{}
 	for _, f := range old {
-		byName[f.Name] = f
+		byName[f.Name] = golang.NewCopyFile(f)
 	}
 	return byName, nil
 }

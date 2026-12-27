@@ -22,7 +22,7 @@ type source struct {
 	whole *span   // the file itself
 	spans []*span // functions, in order. None is inside another
 
-	declarations []lines // everything at the top level, also types and imports
+	declarations, imports []lines // everything at the top level
 
 	nolints    []nolint
 	directives []directive
@@ -81,7 +81,12 @@ func parse(file string, code []byte) (*source, error) {
 	s.packageLine, s.lastDeclLine = pos(tree.Package).Line, pos(tree.End()).Line
 	s.whole = &span{firstLine: 1, column: 1, lastLine: lineTotal(code)}
 	for _, decl := range tree.Decls {
-		s.declarations = append(s.declarations, lines{pos(decl.Pos()).Line, pos(decl.End()).Line})
+		at := lines{pos(decl.Pos()).Line, pos(decl.End()).Line}
+		if d, ok := decl.(*ast.GenDecl); ok && d.Tok == token.IMPORT {
+			s.imports = append(s.imports, at)
+		} else {
+			s.declarations = append(s.declarations, at)
+		}
 		switch d := decl.(type) {
 		case *ast.FuncDecl:
 			s.spans = append(s.spans, declaration(d, pos))

@@ -184,7 +184,7 @@ Every golangci-lint linter that measures the same thing counts, whichever one pe
 | `arguments`, `file-length`, `conditional` | None | The same |
 | `copy` | dupl | all, or no name |
 
-A copy can go through several functions, types and so on. Then a place is accepted only when each of them has a comment, so that one for the first function doesn't hide the next.
+A copy can go through several functions, types and so on. Then a place is accepted only when each of them has a comment, so that one for the first function doesn't hide the next. Imports before them don't need one.
 
 To accept only `arguments`, use revive's own comment on the line above: `//revive:disable-next-line:argument-limit` and then the reason. Without `next-line` it covers the rest of the file.
 

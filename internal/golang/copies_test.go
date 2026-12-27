@@ -6,7 +6,7 @@ import (
 	"github.com/NissesSenap/pejla/internal/files"
 )
 
-func TestAcceptCopy(t *testing.T) {
+func TestCopyAccepted(t *testing.T) {
 	const f, g = "func f() {\n_ = 1\n}\n", "\nfunc g() {\n_ = 1\n}\n"
 	for name, c := range map[string]struct {
 		code        string
@@ -24,12 +24,14 @@ func TestAcceptCopy(t *testing.T) {
 		"a comment too far away":  {"package a\n//nolint:dupl // twin\n\n" + f, 4, 6, "no"},
 		"goes into the next one":  {"package a\n//nolint:dupl // twin\n" + f + g, 3, 9, "no"},
 		"a comment for each":      {"package a\n//nolint:dupl // twin\n" + f + "\n//nolint // all" + g, 3, 10, "general twin"},
+		"with an import":          {"package a\nimport \"x\"\n//nolint:dupl // twin\n" + f, 2, 6, "twin"},
+		"only imports":            {"package a\n//nolint:dupl // twin\nimport (\n\"x\"\n)\n", 3, 5, "twin"},
 		"a statement in it":       {"package a\nfunc f() {\n//nolint:dupl // twin\nif x {\n_ = 1\n}\n}\n", 4, 6, "twin"},
 		"more than the statement": {"package a\nfunc f() {\n//nolint:dupl // twin\nif x {\n_ = 1\n}\n}\n", 4, 7, "no"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := "no"
-			if a := AcceptCopy(files.File{Name: "a.go", Code: []byte(c.code)}, c.first, c.last); a != nil {
+			if a := NewCopyFile(files.File{Name: "a.go", Code: []byte(c.code)}).Accepted(c.first, c.last); a != nil {
 				got = a.Reason
 				if a.General {
 					got = "general " + got

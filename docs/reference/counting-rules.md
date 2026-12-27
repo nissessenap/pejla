@@ -71,7 +71,7 @@ The same for every language, apart from what a comment and a string look like, a
 - **A token** is a word, a sign such as `:=` or `{`, or a whole string, however many lines it has. So a long text copied by itself is not copied code. jscpd looks inside strings.
 - **Lines** are counted from the first to the last, also blank ones and comments. The first and last one can be only partly the same, so a copy often starts in the
   middle of a line. `column` says where.
-- **The next function is left out** when only its start is the same, as with the word `func`, unless that part is big enough to be a copy itself. The same goes for the end of the one before. This also
+- **The next function is left out** when only its start is the same, as with the word `func`, unless that part is big enough to be a copy itself, or the rest is too small without it. The same goes for the end of the one before. This also
   counts for `type`, `var`, `const` and `import` in Go, and is the only grammar that the check knows. It needs code formatted with gofmt.
 - **One problem for all places with the same code.** If a third place has only a part of a long copy, it's listed with the long copy, with its own lines. If two long copies share a part, they are still
   two problems, and other places with that part go with one of them.
