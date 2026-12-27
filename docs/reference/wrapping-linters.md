@@ -93,7 +93,7 @@ both on the five Scala repos, on the same files, with all limits at 0. Scalafix 
 - **Same functions:** all 42,722, with the same last line. 155 start later, as the new rule leaves out annotations.
 - **Complexity and nesting:** equal for all of them.
 - **Arguments:** equal for all 30,275 that are not an `override`. The new rule gives no value for those.
-- **Length:** 148 of those 155 are shorter, as their annotations don't count. 22 others differ, all in lila. The old rule skipped blank lines in strings such as `s"""..."""`, but not in plain ones. The new one counts both.
+- **Length** has since changed to the body only, see below. When we compared, 148 of those 155 are shorter, as their annotations don't count. 22 others differ, all in lila. The old rule skipped blank lines in strings such as `s"""..."""`, but not in plain ones. The new one counts both.
 - **Long conditions** are only in the new rule. 716 functions have 2 or more `&&` and `||` in one expression, and 264 have 3. Tested on small cases, and not compared with another tool.
 - **Accepted problems:** the rule can also write a list of everything it found. On the five repos it had the same 201,163 values as Scalafix's
   output, as nobody there accepts anything. In one GitBucket file with a `scalafix:off` added, the four problems it hid were only in the list.
@@ -103,6 +103,10 @@ both on the five Scala repos, on the same files, with all limits at 0. Scalafix 
 
 The first try differed more. It counted the guard of a `case`, and missed `x.match` in Scala 3, `case x @ _`, a function called `&&`, and an `if` inside the condition of
 an `else if`. The rules were then changed to match the old one, so this shows that they agree, not that both are right.
+
+**Length, changed the same day:** the numbers above count the whole `def`, as the old rule did. The rule now counts the body only, as in Go. 23,632 of the 42,722 functions
+got shorter and none longer, and 503 have 70 lines or more, where it was 559. A script that counted lines in the text agreed for 5,463 of 5,467 simple functions. The other 4 have a
+body such as `{ ... }.recover { ... }`, where the braces are not around the whole body and count.
 
 ## Also tried: parsing Go with tree-sitter
 

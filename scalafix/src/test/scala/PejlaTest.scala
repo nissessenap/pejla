@@ -103,8 +103,20 @@ class PejlaTest extends munit.FunSuite {
     assertEquals(found.messages, List("conditional 2, limit 2, lines 2-3, longest at line 3: A.f()"))
   }
 
-  test("length has only lines with code") {
-    check("length", 4, "def f = {\n  // no\n\n  a /* yes */\n  /* no\n   no */\n  b\n}")
+  test("length has only lines with code in the body") {
+    check("length", 1, "def f = a")
+    check("length", 1, "def f(\n  a: Int,\n  b: Int\n): Int =\n  a")
+    check("length", 1, "def f(\n  a: Int\n) = {\n  a\n}")
+    check("length", 2, "def f = {\n  { a }\n  b }")
+    check("length", 3, "def f = xs.map { x =>\n  x\n}")
+    check("length", 1, "def f: Int => Int = {\n  case a => a\n}")
+    check("length", 4, "def f = {\n  a\n}.g {\n  b }")
+    check("length", 0, "def f = {\n}")
+    assertEquals(values("object A:\n  def f =\n    {\n      a\n    }.g\n    b\n", "3.3.6")("A.f")("length"), 4)
+    assertEquals(values("object A:\n  def f = {\n    { a }\n    b\n  }\n", "3.3.6")("A.f")("length"), 2)
+    check("length", 0, "def f: Int")
+    assertEquals(values("class A(a: Int) {\n def this(\n) = {\n  this(1)\n  b\n }\n}")("A.this")("length"), 2)
+    check("length", 2, "def f = {\n  // no\n\n  a /* yes */\n  /* no\n   no */\n  b\n}")
     check("length", 3, "def f = \"\"\"a\n\nb\"\"\"")
   }
 
@@ -117,7 +129,7 @@ class PejlaTest extends munit.FunSuite {
 
   test("Scala 3") {
     val code = "object A:\n  def f(a: Int)(using b: Int): Int =\n    if a > 1 then\n      1\n    else 2\n"
-    assertEquals(values(code, "3.3.6")("A.f"), Map("complexity" -> 2, "nesting" -> 1, "arguments" -> 1, "length" -> 4, "conditional" -> 0))
+    assertEquals(values(code, "3.3.6")("A.f"), Map("complexity" -> 2, "nesting" -> 1, "arguments" -> 1, "length" -> 3, "conditional" -> 0))
     assertEquals(values("object A:\n  def f = a.match\n    case 1 => 2\n", "3.3.6")("A.f")("nesting"), 1)
   }
 
