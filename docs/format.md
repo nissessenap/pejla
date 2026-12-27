@@ -23,7 +23,8 @@ together with repo and commit.
 
 ## Problems
 
-**In a function.** `line` is where to look, for `nesting` and `conditional`. If some of the places in the function are accepted, it's the worst of the others:
+**In a function.** `line` is where to look, for `nesting` and `conditional`. If some of the places in the function are accepted, it's the worst of the others,
+while `value` is still the highest of all:
 
 ```json
 {
@@ -108,6 +109,7 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 
 For `pejla review`, `functions` has only those that the change touched. A changed doc comment counts. So does a change that makes a problem no longer accepted, such as removing a
 `//nolint` above `package`. To see that, pejla also measures the old version of files where it can happen.
+If that one doesn't parse, all problems in the file are shown that aren't accepted. If git doesn't have it, as in a partial clone, that is an error, as pejla never lets git download anything.
 
 - Problems in the functions that a change touched.
 - Problems for a whole file, or outside any function, in the files it touched.
