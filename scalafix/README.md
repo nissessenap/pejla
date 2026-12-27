@@ -12,10 +12,9 @@ extension is for comes first: `extension (a: Int) def isBig` is `isBig(Int)`.
 
 ## Limits
 
-In `.scalafix.conf`. These are the defaults, and a value at the limit is a problem. With 0, every function is reported.
+In the Scalafix config. These are the defaults, and a value at the limit is a problem. With 0, every function is reported.
 
 ```
-rules = [Pejla]
 Pejla { complexity = 9, nesting = 4, arguments = 5, length = 70, conditional = 2 }
 ```
 

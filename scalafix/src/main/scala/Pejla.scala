@@ -194,8 +194,8 @@ class Function(val tree: Tree, name: String, mods: List[Mod], clauses: List[Term
     case _                 => false
   }
 
-  /** The parts of `t` that don't belong to another function. */
-  private def own(t: Tree): List[Tree] = t.children.filter(Function.of(_).isEmpty)
+  /** The parts of `t` that don't belong to another function or an annotation. */
+  private def own(t: Tree): List[Tree] = t.children.filter(c => Function.of(c).isEmpty && !c.is[Mod.Annot])
 
   /** Lines with code, so neither blank ones nor comments. */
   def length: Int = code

@@ -87,6 +87,7 @@ class PejlaTest extends munit.FunSuite {
 
   test("conditional") {
     check("conditional", 0, "def f = if (a) 1 else 2")
+    check("conditional", 0, "@a(b && c) def f = 1")
     check("conditional", 1, "def f = { val x = a && b; c || d }")
     check("conditional", 3, "def f = if (a && !(b || c) && d) 1 else 2")
     check("conditional", 2, "def f = a.&&(b).||(c)")
@@ -209,7 +210,10 @@ class PejlaTest extends munit.FunSuite {
   }
 
   // In build.sbt, as it can only be set from outside.
-  private def listed(): List[String] = Files.readAllLines(Path.of(sys.env("PEJLA_LIST"))).asScala.toList
+  private def listed(): List[String] = {
+    val list = Path.of(sys.env("PEJLA_LIST"))
+    if (Files.exists(list)) Files.readAllLines(list).asScala.toList else Nil
+  }
 
   test("a very long expression") {
     val sum = List.fill(5000)("a").mkString(" + ")
