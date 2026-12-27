@@ -106,8 +106,8 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 
 ## What a review shows
 
-For `pejla review`, `functions` has only those that the change touched. A changed doc comment counts, as it can hold a `//nolint`. When a comment that accepts
-problems is removed, everything it can have covered counts: all functions in the file for a `//nolint` above `package`, and all below it for a `//revive:disable`.
+For `pejla review`, `functions` has only those that the change touched. A changed doc comment counts, as it can hold a `//nolint`. Removing a comment that accepts
+problems can touch more: all functions in the file for a `//nolint` above `package`, and all below it for a `//revive:disable` on a line of its own.
 
 - Problems in the functions that a change touched.
 - Problems for a whole file, or outside any function, in the files it touched.
@@ -125,8 +125,9 @@ problems is removed, everything it can have covered counts: all functions in the
 - **`copy`** comes from pejla's own check, for all languages.
 - **`length` 1, and `arguments` without names,** come from Go's parser. revive can't give a length of 1, and counts `func f(int, string)` as 0 arguments.
 - **`nesting`** in Go also covers functions in the first line of a statement, such as `if err := retry(func() error {...}); err != nil`. revive skips those, so pejla runs revive's rule on them.
-- **`conditional`** is every `&&` and `||` in a whole condition, also in parentheses and in the arguments of a call. A function inside the condition is counted on its own. Outside any
-  function, the place is the whole file, with `line`. pejla counts with Go's parser, and our own rule will do it in Scala. For TypeScript, sonarjs also counts `? :`, and counts the arguments of a call on their own. ruff counts
+- **`conditional`** is every `&&` and `||` in a whole condition, also in parentheses and in the arguments of a call. A function inside the condition is counted on its own. In Go,
+  pejla counts with Go's parser, and outside any function the place is the whole file, with `line`. In Scala our own rule only looks inside a `def`, and also counts a block, `if`, `match`, `try` and `for`
+  inside the condition on their own. For TypeScript, sonarjs also counts `? :`, and counts the arguments of a call on their own. ruff counts
   the parts and not the signs, so one more, and only looks at `if`.
 - **A linter's own ignore comments** hide a problem completely, such as `//revive:disable`. pejla gives the linter a copy of those files where the
   comment does nothing. For Go it then runs revive once more with the comments on, and what disappears is accepted.
@@ -134,6 +135,8 @@ problems is removed, everything it can have covered counts: all functions in the
 
 **Known gaps:**
 
+- **A removed comment in Go** can be missed, so that a review doesn't show the problems it used to accept: a `//revive:disable` at the end of a line with code, and a `//nolint` above a
+  `var (...)` group.
 - **Go functions kept in a variable** (`var run = func() {...}`) only get `nesting` and `conditional`, as revive doesn't measure the rest. Functions inside another
   value, such as `&cobra.Command{Run: func() {...}}`, are not listed. Their `nesting` and `conditional` problems are, without `function` and with the lines of the inner one, so
   a review shows them when anything in the file changed.

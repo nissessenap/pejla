@@ -57,7 +57,7 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | Fail or warn | Warn, with a setting in the CLI to fail. Turning pejla on must not break everyone's CI. An error always fails |
 | Limits | Stay close to [CodeScene's](reference/counting-rules.md#limits), for each language. A different limit needs a reason, written down there |
 | A value at the limit | Is a problem, so complexity 9 is |
-| Installing linters | As little as possible. Go needs nothing but pejla, and Scala needs Java and Scalafix. pejla uses what is on the machine, and gives an error if something it needs is missing |
+| Installing linters | As little as possible. Go needs nothing but pejla and git, and Scala needs Java and Scalafix. pejla uses what is on the machine, and gives an error if something it needs is missing |
 | Accepting a problem | With the linter's own way, such as `//nolint`. pejla has no way of its own. Agents and people may both do it, with a reason |
 | Showing accepted problems | Two modes: with them, or without. The UI gets a filter for it |
 | What a change touched | Whole functions. Go's parser says where they start and end |
