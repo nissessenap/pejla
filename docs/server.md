@@ -32,7 +32,7 @@ flowchart LR
 | 3 | What shows the answer? | **A.** A simple page from the server. **B.** Only the API, and the page later | **A.** Nobody chooses what to fix from JSON, so with B we don't learn if the answer is any good. It moves the first part of the UI from step 4 to step 3 |
 | 4 | Which code comes first? | **A.** Bad code that changes often. **B.** The repo with the lowest score | **A.** It says where bad code costs the most now. Large, busy repos come first. The score is shown next to it |
 | 5 | Do accepted problems lower the score? | **A.** Yes. **B.** No | **A.** 10 then means no exceptions. The lists of what to fix leave them out |
-| 6 | May pejla call GitHub? | **A.** Yes, for OIDC only. **B.** No | **A.** OIDC doesn't work without it, but [CLAUDE.md](../CLAUDE.md) only allows calls to the user's own server and the update check. [The two calls](#how-a-repo-proves-who-it-is) |
+| 6 | May we change the rule in [CLAUDE.md](../CLAUDE.md) about network calls? It only allows the user's own server and the update check | **A.** Yes, to also allow [two calls to GitHub](#how-a-repo-proves-who-it-is) for OIDC. **B.** No | **A.** OIDC doesn't work without them |
 
 1 and 2 are about who gets in, so they matter most before anyone uses it. 3 to 5 can be changed later without losing data.
 
@@ -135,9 +135,9 @@ We'd use [go-oidc](https://github.com/coreos/go-oidc) to check tokens, and not w
 
 | Table | One row for | Has |
 |---|---|---|
-| `repos` | Each repo | GitHub's ID, and the name. If two have the same name, the one that sent last has it, and the other is shown with its ID |
+| `repos` | Each repo | GitHub's ID, and the name. If two have the same name, the one that sent last has it |
 | `reports` | Each repo and commit | `run_id` and `run_attempt`, time, and the whole document as `jsonb` |
-| `files` | Each file in a repo's latest report | If it is a test, number of functions, problems, [cost](#the-score) for each category, and commits for each month |
+| `files` | Each file in a repo's latest report | If it is a test, number of functions, problems, [cost](#the-score) for each category with and without accepted problems, and commits for each month |
 
 - **The whole document is kept.** The rest can be worked out from it again, so the score can change without asking every repo to send again. A later `pejla review` that says new, worse or existing needs the functions too.
 - **`files` only has the latest,** so the page is fast however long the history gets.
@@ -152,7 +152,7 @@ We'd use [go-oidc](https://github.com/coreos/go-oidc) to check tokens, and not w
 | | Who | Answer |
 |---|---|---|
 | `PUT /api/v1/report` | A repo, with its token from GitHub | 204 |
-| `GET /` and `GET /repos/{owner}/{name}` | People, with the password | [The pages](#how-the-answer-is-shown) |
+| `GET /` and `GET /repos/{id}` | People, with the password | [The pages](#how-the-answer-is-shown) |
 | `GET /healthz` | Anyone | 200 if the database answers |
 
 Errors in `/api` are `{"error": "…"}`: 400 for a report that breaks the format, 401 for a bad token, 403 for a repo, branch or event that isn't allowed, and 413 for a report over 64 MB, also when it is that large only after gzip is undone.
@@ -174,7 +174,7 @@ score, the total = 1 + 9 / (1 + P / 20)    with the costs of all categories
 ```
 
 **What counts:** all code except tests, also accepted problems (suggestion A for [decision 5](#decisions)). A test is a file ending in `_test.go` in Go. For Scala it is a file under `src/test`, which is a guess. A copy costs
-once, in the first of its files. A repo without functions gets no score.
+once, in the first of its files that isn't a test. A repo without functions gets no score.
 
 The numbers from 2026-12-27:
 
@@ -202,8 +202,8 @@ One page for each level, made on the server without JavaScript. This is the firs
 
 - **The order** is the same everywhere: the cost of a file's problems times its commits in the last year. For a repo, all its files are added up. Accepted problems are left out, and files that nobody changed get 0.
   A guess: our hotspot test used the complexity of the whole file, and not only of its problems.
-- **Organisation:** the repos, each with the three files to start with. One list of files for all repos doesn't work: prometheus took 18 of the first 20 places in our test.
-- **Repo:** its files with something to fix, with commits and number of problems, so that people see why. Each opens to show its functions and problems, as an agent would see them from `pejla review --all`.
+- **Organisation:** the repos, each with the three files to start with. One list of files for all repos doesn't work: prometheus takes 15 of the first 20 places.
+- **Repo:** its files with something to fix, with commits and number of problems that nobody accepted, so that people see why. Each opens to show its functions and problems, as an agent would see them from `pejla review --all`.
 - **Old numbers** are marked with the date of the commit. A repo that stopped sending must not look fine.
 
 ## Running it
@@ -250,8 +250,8 @@ Built in December 2026 and not merged. It had a token for each repo, `pejla repo
 | Stored | 27 KB | 238 KB | 587 KB |
 
 - **Counting commits in CI is cheap:** it is a part of the times above. That made the plan of sending each commit unnecessary.
-- **The largest repo fills any list** of files for the whole organisation.
-- **Tests filled 7 of the first 20 places.**
+- **The largest repo fills any list** of files for the whole organisation. Prometheus had 18 of the first 20 places, with the order of the first try: commits times the complexity of the file.
+- **Tests filled 7 of the first 20 places,** in the same list.
 - **Reading the commit with git** instead of the files on disk means that generated or changed files in CI can't end up in the numbers.
 - **git understands `<date> - 1 year` as something else** without an error, and counts almost nothing. Work out the date in Go.
 - **Postgres refuses a zero byte in text,** also inside JSON. That must be a 400 and not a 500.

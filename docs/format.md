@@ -111,7 +111,7 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 - **Skipped files are listed,** with the reason `generated` or `excluded`. A file that can't be read is an error, and gives no report.
 - **No code and no linter messages,** as a message can contain code. The reason for accepting is the only free text. **Decided:** it is sent to the server too,
   so that the UI can show why.
-- **`format` goes up with every change,** also for a new field or rule name. A server reads all older ones, and answers a newer one with "update the server".
+- **`format` goes up with every change,** also for a new field or rule name, and for what [`pejla report` sends with it](server.md#what-the-cli-sends-and-when). A server reads all older ones, and answers a newer one with "update the server".
 
 ## What a review shows
 
