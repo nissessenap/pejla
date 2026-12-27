@@ -14,6 +14,7 @@ import (
 type token struct {
 	id                          int // equal for tokens with the same text
 	firstLine, column, lastLine int
+	declares                    bool // it's the first word of a function or something like that
 }
 
 // corpus has the tokens of all files after each other. Each file ends with a token that is equal to no other, so
@@ -36,7 +37,9 @@ func (c *corpus) add(language Language, file files.File) error {
 		text := code[at : at+length]
 		newlines := strings.Count(text, "\n")
 		if isToken {
-			c.tokens = append(c.tokens, token{c.id(text), line, at - lineStart + 1, line + newlines})
+			column := at - lineStart + 1
+			declares := language.Declares != nil && language.Declares(text, column)
+			c.tokens = append(c.tokens, token{c.id(text), line, column, line + newlines, declares})
 		}
 		if newlines > 0 {
 			line += newlines
@@ -45,7 +48,7 @@ func (c *corpus) add(language Language, file files.File) error {
 		at += length
 	}
 	c.files = append(c.files, span{start, len(c.tokens)})
-	c.tokens = append(c.tokens, token{id: -len(c.files)})
+	c.tokens = append(c.tokens, token{id: -len(c.files), declares: true})
 	return nil
 }
 

@@ -1,5 +1,5 @@
-// Package copies finds copied code by comparing words, signs and strings. It knows no grammar, so a new language
-// only needs its own rules for comments and strings.
+// Package copies finds copied code by comparing words, signs and strings. It knows nearly no grammar, so a new language
+// only needs its own rules for comments, strings and which words start a function.
 package copies
 
 import (
@@ -123,7 +123,7 @@ func (c *corpus) extend(found []repeat, starts []int, length int) []repeat {
 	for length < stop && c.sameAt(starts, length) {
 		length++
 	}
-	if r := (repeat{thin(starts, length), length}); c.bigEnough(r) {
+	if r := c.withoutEnds(repeat{thin(starts, length), length}); c.bigEnough(r) {
 		found = append(found, r)
 	}
 	next := map[int][]int{}
@@ -176,6 +176,35 @@ func nextGap(starts []int, length int) int {
 		}
 	}
 	return next
+}
+
+// withoutEnds leaves out the end of the declaration before and the start of the one after, if they are too short to be
+// copies. Two functions in a row that are equal can else reach into the next one, as all start with func.
+func (c *corpus) withoutEnds(r repeat) repeat {
+	start, end := r.starts[0], r.starts[0]+r.length
+	declares := func(t token) bool { return t.declares }
+	if i := slices.IndexFunc(c.tokens[start:end], declares); 0 < i && i < minTokens {
+		start += i
+	}
+	if !c.tokens[end].declares { // the last one goes on after the end
+		if last := c.lastDeclaration(start, end); last > start && end-last < minTokens {
+			end = last
+		}
+	}
+	var starts []int
+	for _, s := range r.starts {
+		starts = append(starts, s+start-r.starts[0])
+	}
+	return repeat{starts, end - start}
+}
+
+// lastDeclaration gives where the last one after start begins, or start if there is none.
+func (c *corpus) lastDeclaration(start, end int) int {
+	last := end - 1
+	for last > start && !c.tokens[last].declares {
+		last--
+	}
+	return last
 }
 
 func (c *corpus) bigEnough(r repeat) bool {

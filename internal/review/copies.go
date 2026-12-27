@@ -53,15 +53,16 @@ func touchedCopies(ctx context.Context, dir, root string, changes map[string]git
 	if err != nil {
 		return nil, err
 	}
-	fewer, err := found.acceptFewer(ctx, root, changes)
+	old, err := found.oldVersions(ctx, root, changes)
 	if err != nil {
 		return nil, err
 	}
 	touched := func(at format.Place) bool {
-		if at.Accepted == nil && fewer[at.File] {
+		if changes[at.File].Touches(at.FirstLine, at.LastLine) {
 			return true
 		}
-		return changes[at.File].Touches(at.FirstLine, at.LastLine)
+		was, ok := old[at.File]
+		return ok && golang.HidCopy(was, found.files[at.File], at)
 	}
 	var problems []format.Problem
 	for _, p := range found.problems {
@@ -85,26 +86,25 @@ func split(places []format.Place, by func(format.Place) bool) (yes, no []format.
 	return yes, no
 }
 
-// acceptFewer gives the files where a copy could be accepted before the change and isn't now, though no line in it
-// changed.
-func (c *copied) acceptFewer(ctx context.Context, root string, changes map[string]git.Change) (map[string]bool, error) {
-	open := map[string]bool{}
+// oldVersions gives the changed files with copies as they were, if something in them could have hidden a copy.
+func (c *copied) oldVersions(ctx context.Context, root string, changes map[string]git.Change) (map[string]files.File, error) {
+	names := map[string]bool{}
 	for _, p := range c.problems {
 		for _, at := range p.Places {
-			if at.Accepted == nil && changes[at.File].Old != "" {
-				open[at.File] = true
+			if changes[at.File].Old != "" {
+				names[at.File] = true
 			}
 		}
 	}
-	old, err := oldVersions(ctx, root, changes, slices.Sorted(maps.Keys(open)))
+	old, err := oldVersions(ctx, root, changes, slices.Sorted(maps.Keys(names)))
 	if err != nil {
 		return nil, err
 	}
-	fewer := map[string]bool{}
+	byName := map[string]files.File{}
 	for _, f := range old {
-		fewer[f.Name] = golang.AcceptsFewerCopies(f, c.files[f.Name])
+		byName[f.Name] = f
 	}
-	return fewer, nil
+	return byName, nil
 }
 
 func readFiles(rootDir string, names []string) ([]files.File, []format.Skipped, error) {

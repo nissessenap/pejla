@@ -105,6 +105,27 @@ func TestFind(t *testing.T) {
 	}
 }
 
+// The copy ends with the function, though the next one also starts with func.
+func TestDeclarations(t *testing.T) {
+	x, long, short := block("x", 10, 75), block("p", 20, 100), block("s", 5, 30)
+	for name, c := range map[string]struct {
+		a, b string
+		want []string
+	}{
+		"func after it":           {"func a() {\n" + x + "}\n\nfunc c() {}\n", "func b() {\n" + x + "}\n\nfunc d() {}\n", []string{"12: a1-12 b1-12"}},
+		"only big enough with it": {"func a\n" + block("x", 9, 74) + "\nfunc c() {}\n", "func b\n" + block("x", 9, 74) + "\nfunc d() {}\n", nil},
+		"the end of one before":   {"func a() {\n1\n" + short + "}\nfunc c() {\n" + long + "}\n", "func b() {\n2\n" + short + "}\nfunc c() {\n" + long + "}\n", []string{"22: a9-30 b9-30"}},
+		"two whole ones":          {"func c() {\n" + short + "}\nfunc d() {\n" + long + "}\n", "\nfunc c() {\n" + short + "}\nfunc d() {\n" + long + "}\n", []string{"29: a1-29 b2-30"}},
+		"most of the next one":    {"func a() {\n" + x + "}\nfunc c() {\n" + long + "1", "func b() {\n" + x + "}\nfunc c() {\n" + long + "2", []string{"33: a1-33 b1-33"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := find(t, c.a, c.b); !slices.Equal(got, c.want) {
+				t.Errorf("got  %q\nwant %q", got, c.want)
+			}
+		})
+	}
+}
+
 // A table with equal lines is a copy of itself from every line. That must not take forever, or give a problem for each.
 func TestEqualLines(t *testing.T) {
 	row := "{0, 0, 0, 0},\n"

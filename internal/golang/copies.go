@@ -41,33 +41,34 @@ func AcceptCopy(file files.File, first, last int) *format.Accepted {
 // lines are the first and last line of something.
 type lines struct{ first, last int }
 
-// AcceptsFewerCopies says if a comment in the old version accepted copies in code that no comment covers now. A change
-// to that code can also be the reason, so it's sometimes true when nothing is lost.
-func AcceptsFewerCopies(old, now files.File) bool {
-	if !CanHide(old.Code) {
-		return false
-	}
+// HidCopy says if the old version of a file kept a copy from being listed, though no line in it has changed. now is the
+// file that the copy is in.
+func HidCopy(old, now files.File, at format.Place) bool {
 	was, err := parse(old.Name, old.Code)
 	if err != nil || was.generated {
 		return true
 	}
-	is, err := parse(now.Name, now.Code)
-	if err != nil {
-		return true
+	if at.Accepted != nil {
+		return false
 	}
-	covered := is.coveredForCopies()
-	return slices.ContainsFunc(was.coveredForCopies(), func(code string) bool { return !slices.Contains(covered, code) })
+	code := linesOf(now.Code)[at.FirstLine-1 : at.LastLine]
+	before, after := placesOf(code, linesOf(old.Code)), placesOf(code, linesOf(now.Code))
+	accepted := func(first int) bool { return AcceptCopy(old, first, first+len(code)-1) != nil }
+	if len(before) != len(after) { // it can't be known which one it was, so show too much
+		return slices.ContainsFunc(before, accepted)
+	}
+	return accepted(before[slices.Index(after, at.FirstLine)])
 }
 
-// coveredForCopies gives the code that each comment accepts copies in, without the comment.
-func (s *source) coveredForCopies() []string {
-	all := strings.SplitAfter(string(s.code), "\n")
-	var covered []string
-	for _, n := range s.nolints {
-		if n.accepts(format.Copy) == nil {
-			continue
+func linesOf(code []byte) []string { return strings.Split(string(code), "\n") }
+
+// placesOf gives the first line of each place that has the code.
+func placesOf(code, all []string) []int {
+	var places []int
+	for i := range len(all) - len(code) + 1 {
+		if slices.Equal(all[i:i+len(code)], code) {
+			places = append(places, i+1)
 		}
-		covered = append(covered, strings.Join(all[n.from-1:min(n.to, len(all))], ""))
 	}
-	return covered
+	return places
 }
