@@ -116,7 +116,7 @@ We didn't look at jscpd, CPD or ast-grep.
 
 1. **Finding the function** takes its first and last line, so that a line can be matched to it. Something must read the code for that. In Go
    that can be Go's own parser. In Scala our rule does it. In Python complexipy lists every function with its lines. TypeScript is open.
-2. **Finding the value** means one pattern for each rule and linter version. Pin versions, and test on a file with known numbers, so that a
+2. **Finding the value** means one pattern for each rule and linter version. Test each supported version on a file with known numbers, so that a
    changed text gives an error and not silence.
 3. **"Over" is counted in two ways:** gocyclo with 9 reports from 10. In our tests, 9 was already a problem.
 4. **revive has no function name, and no value for nesting.** The rest of its values are in the text.
