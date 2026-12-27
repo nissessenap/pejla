@@ -61,8 +61,12 @@ jobs:
           cat "$RUNNER_TEMP/review.txt"
           { echo '```'; cat "$RUNNER_TEMP/review.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           "$RUNNER_TEMP/pejla" review --base HEAD^1 --json > "$RUNNER_TEMP/review.json"
+          # GitHub shows only the first 10 warnings of a step.
           jq -r '
-            def esc: gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A") | gsub(":"; "%3A") | gsub(","; "%2C");
-            .problems[] | select(any(.places[]; .accepted == null)) | .places[0] as $p |
-            "::warning file=\($p.file | esc),line=\($p.first_line),title=pejla::\(.rule) \(.value), should be below \(.limit): \($p.function // $p.file | esc)"
+            def message: gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A");
+            def property: message | gsub(":"; "%3A") | gsub(","; "%2C");
+            [.problems[] | first(.places[] | select(.accepted == null)) as $p |
+              "::warning file=\($p.file | property),line=\($p.line // $p.first_line),title=pejla::" +
+              ("\(.rule) \(.value), should be below \(.limit): \($p.function // $p.file)" | message)] |
+            if length > 10 then .[:9] + ["::warning title=pejla::\(length - 9) more problems, see the job summary"] else . end | .[]
           ' "$RUNNER_TEMP/review.json"
