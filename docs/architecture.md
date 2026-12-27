@@ -180,8 +180,8 @@ Step 3 can start while step 2 is in use, as trends need time to build up.
 - **How does someone accept a copy in Scala, Python and TypeScript?** Our check for copies runs outside their linters. In Go it's `//nolint:dupl`. Suggestion: pejla reads each
   linter's own comment itself for copies, such as `scalafix:off`.
 - **How does pejla support several versions of a linter?** Which versions, and for how long? What happens with one that isn't supported: an error, or a warning and an answer that can be wrong?
-  How do we test them all? A new version can change its texts, and [pejla reads the values from those](reference/linter-output.md#what-this-means-for-the-format). Scalafix also compiles our rule, so each version of it must
-  be able to. Suggestion: test a short list of versions in CI, and give an error for output that pejla can't read.
+  How do we test them all? A new version can change its texts, and [pejla reads the values from those](reference/linter-output.md#what-this-means-for-the-format). In Scala our own rule writes them, but each version of
+  Scalafix must be able to compile it. Suggestion: test a short list of versions in CI. For any other, show the version and say that it isn't tested, and give an error for output that pejla can't read.
 - **Should revive get a setting for `else if`?** A long flat chain looks deep. Suggestion: propose it to them if it's in the way.
 - **Limits we have not tested with agents:** all but complexity, nesting, arguments, function length and copies. Cognitive complexity has no limit
   from CodeScene.
