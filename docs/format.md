@@ -179,6 +179,8 @@ Every golangci-lint linter that measures the same thing counts, whichever one pe
 | `arguments`, `file-length`, `conditional` | None | The same |
 | `copy` | dupl | all, or no name |
 
+To accept only `arguments`, use revive's own comment on the line above: `//revive:disable-next-line:argument-limit` and then the reason. Without `next-line` it covers the rest of the file.
+
 revive is general as it has many rules, and most have nothing to do with size. Names of other linters, such as `errcheck`, are fine but accept nothing here.
 
 ## How well it's tested
