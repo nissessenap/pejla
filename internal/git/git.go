@@ -65,24 +65,53 @@ func Changes(ctx context.Context, dir, base, suffix string) (string, map[string]
 }
 
 // Files gives the root of the repo that dir is in, and every file on disk with the suffix that git doesn't ignore,
-// also those not yet added to git.
+// also those not yet added to git. Submodules are other repos, so they are left out.
 func Files(ctx context.Context, dir, suffix string) (string, []string, error) {
 	root, err := rootOf(ctx, dir)
 	if err != nil {
 		return "", nil, err
 	}
-	files, err := list(ctx, root, suffix, "--cached", "--others", "--exclude-standard")
+	files, err := indexed(ctx, root, suffix)
 	if err != nil {
 		return "", nil, err
 	}
-	deleted, err := list(ctx, root, suffix, "--deleted")
+	untracked, err := list(ctx, root, suffix, "--others", "--exclude-standard")
 	if err != nil {
 		return "", nil, err
 	}
-	for name := range deleted {
+	maps.Copy(files, untracked)
+	// Unlike ls-files --deleted, this also has files in a folder that is now a link to another one.
+	deleted, err := run(ctx, root, "diff-files", "-z", "--name-only", "--diff-filter=D", "--no-ext-diff", "--no-textconv",
+		"--no-relative", "--ignore-submodules=all", "--", "*"+suffix)
+	if err != nil {
+		return "", nil, err
+	}
+	for name := range strings.SplitSeq(string(deleted), "\x00") {
 		delete(files, name)
 	}
 	return root, slices.Sorted(maps.Keys(files)), nil
+}
+
+// submodule is the mode that git gives one.
+const submodule = "160000 "
+
+// indexed gives the files that git knows, without submodules.
+func indexed(ctx context.Context, root, suffix string) (map[string]bool, error) {
+	entries, err := list(ctx, root, suffix, "--cached", "--stage")
+	if err != nil {
+		return nil, err
+	}
+	files := map[string]bool{}
+	for entry := range entries {
+		info, name, _ := strings.Cut(entry, "\t") // mode, object and stage, then the name
+		if name == "" {
+			return nil, fmt.Errorf("git ls-files: can't read %q", entry)
+		}
+		if !strings.HasPrefix(info, submodule) {
+			files[name] = true
+		}
+	}
+	return files, nil
 }
 
 func rootOf(ctx context.Context, dir string) (string, error) {
@@ -90,7 +119,7 @@ func rootOf(ctx context.Context, dir string) (string, error) {
 	return strings.TrimSuffix(string(top), "\n"), err
 }
 
-// list gives the names from git ls-files. A file with a merge conflict is there several times, but once in the set.
+// list gives the entries from git ls-files.
 func list(ctx context.Context, root, suffix string, which ...string) (map[string]bool, error) {
 	out, err := run(ctx, root, slices.Concat([]string{"ls-files", "-z"}, which, []string{"--", "*" + suffix})...)
 	if err != nil {

@@ -61,10 +61,17 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 	if err := flags.Parse(args); err != nil {
 		return o, err
 	}
-	if (o.base == "") != o.all || flags.NArg() > 0 {
+	if given(flags, "base") == o.all || flags.NArg() > 0 {
 		return o, errors.New("review needs either --base <ref> or --all, and no other arguments. See pejla --help")
 	}
 	return o, nil
+}
+
+// given says if the user wrote the flag, also with an empty value.
+func given(flags *flag.FlagSet, name string) bool {
+	found := false
+	flags.Visit(func(f *flag.Flag) { found = found || f.Name == name })
+	return found
 }
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {

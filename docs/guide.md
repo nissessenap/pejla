@@ -73,8 +73,8 @@ To see the problems in all Go code, also what you haven't changed:
 pejla review --all
 ```
 
-It works like `--base`, with the same output and options, and also reads the files on disk. It doesn't need any git history. Files that git ignores are left out.
-A repo without Go files is an error, as nothing was checked.
+It works like `--base`, with the same output and options, and also reads the files on disk. It doesn't need any git history. Files that git ignores are left out, and so is code in submodules.
+It is an error if there are no Go files to check, or if some are missing because of a sparse checkout.
 
 ## Fail instead of warn
 

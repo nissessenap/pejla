@@ -88,7 +88,7 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 
 ## Rules
 
-- **A report lists all functions,** also healthy ones. Hotspots, the score and a later comparison with main need their values. [A review](#what-a-review-shows) only lists those that
+- **A report lists all functions,** also healthy ones. Hotspots, the score and a later comparison with main need their values. [A review](#what-a-review-shows) of a change only lists those that
   were touched, so it must not be sent to the server.
 - **0 means measured, and none.** Linters say nothing about a 0, so pejla fills it in when the linter covers the function. A value that nothing measured is left out.
 - **Accepted problems are always included.** The CLI and the UI choose if they are shown.
@@ -115,7 +115,9 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 
 ## What a review shows
 
-For `pejla review`, `functions` has only those that the change touched. A changed doc comment counts. So does a change that makes a problem no longer accepted, such as removing a
+`pejla review --all` has everything in the repo, as it is on disk.
+
+For `pejla review --base`, `functions` has only those that the change touched. A changed doc comment counts. So does a change that makes a problem no longer accepted, such as removing a
 `//nolint` above `package`. To see that, pejla also measures the old version of files where it can happen.
 If that one doesn't parse, all problems in the file are shown that aren't accepted.
 
@@ -148,7 +150,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 
 **Known gaps:**
 
-- **Files that a review misses in Go:** those marked `assume-unchanged` or `skip-worktree` in git. Removing a `Code generated` header doesn't touch the functions in the file.
+- **Files that `--base` misses in Go:** those marked `assume-unchanged` or `skip-worktree` in git. Removing a `Code generated` header doesn't touch the functions in the file.
 - **Go functions kept in a variable** (`var run = func() {...}`) only get `nesting` and `conditional`, as revive doesn't measure the rest. Functions inside another
   value, such as `&cobra.Command{Run: func() {...}}`, are not listed. Their `nesting` and `conditional` problems are, without `function` and with the lines of the inner one, so
   a review shows them when anything in the file changed.

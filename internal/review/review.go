@@ -27,7 +27,11 @@ func All(ctx context.Context, dir string) (*format.Report, error) {
 		return nil, err
 	}
 	defer root.Close()
-	return golang.Measure(root, files)
+	report, err := golang.Measure(root, files)
+	if err == nil && len(report.Skipped) == len(files) {
+		return nil, errors.New("all Go files are generated or excluded, so nothing was checked")
+	}
+	return report, err
 }
 
 // Run compares the repo that dir is in with the commit where HEAD left base. The report has the functions
