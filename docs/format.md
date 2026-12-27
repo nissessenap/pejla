@@ -154,6 +154,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 
 - **Scala:** a file with a carriage return that has no newline after it is an error, as Scalafix and git count its lines differently. Scalafix must be able to parse every file, and it can't parse some valid Scala. Such a file is an error, also with `--all`.
   Generated files are measured, as Scala has no fixed text that says so. Code directly in a class or object is not measured.
+- **XML in Scala:** when pejla looks for copied code, `//` and `/*` in the text of an XML literal are read as comments. The rest of the line, or all up to the next `*/`, is then not seen, and a `/*` that never ends is an error.
 - **The reason in Scala** is a guess when several comments accept the same problem, as Scalafix doesn't say which one it used.
 - **Files that `--base` misses in Go:** those marked `assume-unchanged` or `skip-worktree` in git.
 - **Files moved out of `vendor` or `testdata`** with `git mv`: `--base` only sees the lines that changed, though none of the file was checked before.
@@ -198,7 +199,7 @@ revive is general as it has many rules, and most have nothing to do with size. N
 
 [Scalafix's own way](../scalafix/README.md#accept-a-problem). `Pejla.nesting` names what it accepts. `Pejla` and `all` are general, as is a comment without names.
 
-For `copy` it's pejla that reads the comments, as Scalafix doesn't know about copies. Only `// scalafix:off Pejla.copy; reason` above the first line works, without a `scalafix:on` before the last one.
+For `copy` it's pejla that reads the comments, as Scalafix doesn't know about copies. Only `// scalafix:off Pejla.copy; reason` works. Most of the copy must be between that and a `scalafix:on`, and what is left must be shorter than 10 lines.
 `scalafix:ok` and `@SuppressWarnings` do nothing for copies. How to accept copies in Scala is [not decided](architecture.md#open).
 
 ## How well it's tested

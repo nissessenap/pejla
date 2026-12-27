@@ -184,7 +184,7 @@ func (c *corpus) simpleRepeats() []repeat {
 			if i > 0 && c.tokens[i-1].id == c.tokens[j-1].id {
 				continue // it starts further up
 			}
-			if r := (repeat{[]int{i, j}, c.equal(i, j)}); c.bigEnough(r) {
+			if r := (repeat{starts: []int{i, j}, length: c.equal(i, j)}); c.bigEnough(r) {
 				found = append(found, r)
 			}
 		}

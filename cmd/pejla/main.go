@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/review"
@@ -35,6 +36,8 @@ Exit code: 0, or 1 for problems with --fail, or 2 when something could not be ch
 func main() {
 	// So that an interrupted run stops Scalafix, and removes its copies of the code.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	// Not everything looks at ctx, so don't wait for long.
+	context.AfterFunc(ctx, func() { time.Sleep(3 * time.Second); os.Exit(exitError) })
 	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
 	stop()
 	os.Exit(code)

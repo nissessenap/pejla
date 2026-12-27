@@ -2,6 +2,7 @@ package scala
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/NissesSenap/pejla/internal/files"
@@ -20,8 +21,10 @@ func TestAcceptsCopies(t *testing.T) {
 		"no comment":         {"\n\n\n" + f, "<nil>"},
 		"for another":        {"\n// scalafix:off Pejla.nesting; deep\n\n" + f, "<nil>"},
 		"on before it":       {"// scalafix:off Pejla.copy; twin\n// scalafix:on Pejla.copy\n\n" + f, "<nil>"},
-		"on in it":           {"\n// scalafix:off Pejla.copy; twin\n\ndef f = {\n// scalafix:on\n}", "<nil>"},
-		"off in it":          {"\n\n\ndef f = {\n// scalafix:off Pejla.copy; twin\n}", "<nil>"},
+		"on near the end":    {"\n// scalafix:off Pejla.copy; twin\n\ndef f = 1\n// scalafix:on\n}", "&{twin false}"},
+		"off at the start":   {"\n\n\n{// scalafix:off Pejla.copy; twin\ndef f =\n1", "&{twin false}"},
+		"on in the middle":   {"\n// scalafix:off Pejla.copy; twin\n\ndef f = { // scalafix:on\n1\n}", "<nil>"},
+		"off in the middle":  {"\n\n\ndef f = {\n// scalafix:off Pejla.copy; twin\n}", "<nil>"},
 		"in a string":        {"\nval a = \"// scalafix:off\"\n\n" + f, "<nil>"},
 		"ok is for Scalafix": {"\n\n\ndef f = { // scalafix:ok Pejla.copy; twin\n1\n}", "<nil>"},
 	} {
@@ -35,5 +38,18 @@ func TestAcceptsCopies(t *testing.T) {
 	}
 	if _, err := AcceptsCopies(files.File{Code: []byte("/* scalafix:off")}); err == nil {
 		t.Error("a comment that never ends is not an error")
+	}
+}
+
+// What is left after the on must be too short to be a copy.
+func TestAcceptsLongCopies(t *testing.T) {
+	accepted, err := AcceptsCopies(files.File{Code: []byte("// scalafix:off Pejla.copy; twin\n" + strings.Repeat("\n", 50) + "// scalafix:on\n")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for last, want := range map[int]string{61: "&{twin false}", 62: "<nil>"} {
+		if got := fmt.Sprint(accepted(2, last)); got != want {
+			t.Errorf("until %d: got %s, want %s", last, got, want)
+		}
 	}
 }

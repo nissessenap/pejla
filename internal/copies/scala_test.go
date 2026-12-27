@@ -2,6 +2,7 @@ package copies
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/NissesSenap/pejla/internal/files"
@@ -34,6 +35,10 @@ func TestScalaTokens(t *testing.T) {
 		{"/* /* */ a", nil},
 		{q3 + "a", nil},
 		{"s" + q3 + "${ a", nil},
+		{`s"${ a`, nil},
+		{strings.Repeat(`s"${ `, 1000), nil},
+		{strings.Repeat(`s"${ `, 1000) + "}\n", nil},
+		{"a // b\rc", []string{"a", "c"}},
 	} {
 		got, err := texts(Scala, c.code)
 		if (err != nil) != (c.want == nil) {
@@ -70,5 +75,20 @@ func TestScalaDeclarations(t *testing.T) {
 		if len(problems) != 1 || problems[0].Places[0].LastLine != 12 {
 			t.Errorf("%s: got %v", next, problems)
 		}
+	}
+}
+
+// The copy is listed from the local function, but a change above that touches it too.
+func TestScalaLocalFunction(t *testing.T) {
+	var all []files.File
+	for _, name := range []string{"a", "b"} {
+		all = append(all, files.File{Name: name, Code: []byte("def " + name + " = {\n" + block("y", 5, 40) + "  def local = {\n" + block("x", 10, 75) + "  }\n}\n")})
+	}
+	problems, err := Find(Scala, all)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if at := problems[0].Places[0]; at.FirstLine != 7 || at.NearFirst != 1 {
+		t.Errorf("from line %d, near %d", at.FirstLine, at.NearFirst)
 	}
 }
