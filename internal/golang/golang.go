@@ -14,9 +14,8 @@ import (
 	"github.com/NissesSenap/pejla/internal/format"
 )
 
-// limits are the first bad values: a value at the limit is a problem. From CodeScene, see
-// docs/reference/counting-rules.md. GUESS, still open: that 9 is a problem, and not only 10. To change
-// that, change the numbers here.
+// limits are the first bad values: a value at the limit is a problem, to stay close to CodeScene, where they
+// come from. See docs/reference/counting-rules.md.
 // Cognitive complexity is measured but has no limit yet.
 var limits = []struct {
 	rule  string
