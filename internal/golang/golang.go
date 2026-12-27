@@ -5,12 +5,12 @@ package golang
 import (
 	"errors"
 	"fmt"
-	"io/fs"
-	"os"
+	"maps"
 	"path"
 	"slices"
 	"strings"
 
+	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
 )
 
@@ -29,111 +29,59 @@ var limits = []struct {
 	{format.FileLength, 1000},
 }
 
-// Measure reads the files, given as paths from root with /, and gives all their functions and problems.
-// Any file that can't be read, parsed or measured is an error.
-func Measure(root *os.Root, files []string) (*format.Report, error) {
-	sources, skipped, err := readAll(root, files)
-	if err != nil {
-		return nil, err
-	}
-	report, err := measureAll(sources)
-	if err != nil {
-		return nil, err
-	}
-	report.Skipped = append(report.Skipped, skipped...)
-	return report, nil
-}
-
-// MeasureCode is Measure for a file that is not on disk, such as an older version.
-func MeasureCode(file string, code []byte) (*format.Report, error) {
-	s, err := parse(file, code)
-	if err != nil {
-		return nil, err
-	}
-	return measureAll([]*source{s})
-}
-
-func measureAll(sources []*source) (*format.Report, error) {
-	report := &format.Report{
+// Measure gives all functions and problems in the files. Generated ones are skipped. A file that can't be parsed or
+// measured is not in the report, but in broken, with the reason.
+func Measure(all []files.File) (report *format.Report, broken map[string]error, err error) {
+	report = &format.Report{
 		Format:  format.Version,
 		Linters: []format.Linter{}, Functions: []format.Function{}, Problems: []format.Problem{}, Skipped: []format.Skipped{},
 	}
+	sources, generated, broken := parseAll(all)
+	report.Skipped = append(report.Skipped, generated...)
 	if len(sources) == 0 {
-		return report, nil
+		return report, broken, nil
 	}
-	var err error
-
-	report.Linters, err = linters()
+	if report.Linters, err = linters(); err != nil {
+		return nil, nil, err
+	}
+	misfits, err := measure(sources)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	if err := measure(sources); err != nil {
-		return nil, err
-	}
+	maps.Copy(broken, misfits)
 	for _, s := range sources {
+		if broken[s.file] != nil {
+			continue
+		}
 		functions, err := s.functions()
 		if err != nil {
-			return nil, err
+			broken[s.file] = err
+			continue
 		}
 		report.Functions = append(report.Functions, functions...)
 		report.Problems = append(report.Problems, s.problems()...)
 	}
-	return report, nil
+	return report, broken, nil
 }
 
-func readAll(root *os.Root, files []string) (sources []*source, skipped []format.Skipped, err error) {
-	for _, file := range files {
-		s, reason, err := read(root, file)
+func parseAll(all []files.File) (sources []*source, generated []format.Skipped, broken map[string]error) {
+	broken = map[string]error{}
+	for _, file := range all {
+		s, err := parse(file.Name, file.Code)
 		switch {
 		case err != nil:
-			return nil, nil, err
-		case reason != "":
-			skipped = append(skipped, format.Skipped{File: file, Reason: reason})
+			broken[file.Name] = err
+		case s.generated:
+			generated = append(generated, format.Skipped{File: file.Name, Reason: format.Generated})
 		default:
 			sources = append(sources, s)
 		}
 	}
-	return sources, skipped, nil
+	return sources, generated, broken
 }
 
-// read parses one file, or gives the reason to skip it.
-func read(root *os.Root, file string) (*source, string, error) {
-	if excluded(file) {
-		return nil, format.Excluded, nil
-	}
-	info, err := root.Lstat(file)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, "", fmt.Errorf("%s is in git but not on disk. Is this a sparse checkout?", file)
-	}
-	if err != nil {
-		return nil, "", err
-	}
-	switch info.Mode().Type() {
-	case fs.ModeSymlink: // what it points at is measured under its own name, if it's in the repo
-		return nil, format.Excluded, nil
-	case 0:
-		return readCode(root, file)
-	}
-	return nil, "", fmt.Errorf("%s is not a regular file", file)
-}
-
-func readCode(root *os.Root, file string) (*source, string, error) {
-	code, err := root.ReadFile(file) // an os.Root doesn't follow links that leave it
-	if err != nil {
-		return nil, "", err
-	}
-	s, err := parse(file, code)
-	if err != nil {
-		return nil, "", err
-	}
-	if s.generated {
-		return nil, format.Generated, nil
-	}
-	return s, "", nil
-}
-
-// excluded is for what the go command ignores too, and vendor.
-func excluded(file string) bool {
+// Excluded is for what the go command ignores too, and vendor.
+func Excluded(file string) bool {
 	return slices.ContainsFunc(strings.Split(path.Clean(file), "/"), func(part string) bool {
 		return slices.Contains([]string{"vendor", "testdata"}, part) || strings.ContainsAny(part[:min(1, len(part))], "._")
 	})
