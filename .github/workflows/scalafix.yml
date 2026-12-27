@@ -42,7 +42,9 @@ jobs:
       - uses: coursier/setup-action@v3.1.1
         with:
           apps: ''
-      - run: cs install "scalafix:$(sed -n 's/^val scalafixVersion = "\(.*\)"$/\1/p' scalafix/build.sbt)" # the version that the rule is built for
+      - run: | # the version that the rule is built for
+          cs install --install-dir "$RUNNER_TEMP/apps" "scalafix:$(sed -n 's/^val scalafixVersion = "\(.*\)"$/\1/p' scalafix/build.sbt)"
+          echo "$RUNNER_TEMP/apps" >> "$GITHUB_PATH"
       - run: gradle compileScala # that the project is real code. The runner has Gradle
         working-directory: scalafix/sample
       - run: go test -v -run Scala ./cmd/pejla
