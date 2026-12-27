@@ -136,7 +136,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 - **A linter's own ignore comments** hide a problem completely, such as `//revive:disable`. pejla gives the linter a copy of those files where the
   comment does nothing. For Go it then runs revive once more with the comments on, and what disappears is accepted.
   That works only for what revive counts: `conditional`, and `arguments` without names, need a `//nolint`. Scala does it another way, see the table. There `PEJLA_LIST` is the absolute path of a new file for each run, and
-  [can't be used with `--diff`](../scalafix/README.md#accept-a-problem).
+  [can't be used with `--diff` or `--diff-base`](../scalafix/README.md#accept-a-problem).
 
 **Known gaps:**
 

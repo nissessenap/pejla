@@ -75,7 +75,7 @@ What follows from this:
 - For Go, the version of pejla decides the answer. A new revive, or new syntax in Go, needs a new release of pejla.
 - For the other languages, two machines can have different linter versions and get different answers. pejla should show the versions, and
   say which ones it is tested with.
-- pejla will run Scalafix's own command line. It only reads files, so it makes no difference if a project is built with sbt or Gradle.
+- **Planned:** pejla runs Scalafix's own command line. It only reads files, so it makes no difference if a project is built with sbt or Gradle.
 - We need good instructions for installing Java and that command line, also for projects that have Scalafix as a plugin in their build, as the plugin doesn't come with it.
 - Near copies are not found. Reviewers missed those most in [our trials](reference/agent-trials.md#scala-three-files-from-gitbucket), so the skill still tells agents to look for them.
 
