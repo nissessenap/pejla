@@ -165,6 +165,18 @@ func (n *Node) CodeLines(lines map[int]bool) {
 	}
 }
 
+// Lines is for the root. It gives the lines that have comments, and those that have code.
+func (n *Node) Lines() (comments, code map[int]bool) {
+	comments, code = map[int]bool{}, map[int]bool{}
+	for _, c := range n.Comments {
+		for line := c.FirstLine; line <= c.LastLine; line++ {
+			comments[line] = true
+		}
+	}
+	n.CodeLines(code)
+	return comments, code
+}
+
 // Get gives the first child with the field name, or nil.
 func (n *Node) Get(field string) *Node {
 	return n.first(func(c *Node) bool { return c.Field == field })

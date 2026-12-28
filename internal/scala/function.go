@@ -5,8 +5,25 @@ import (
 	"strings"
 
 	"github.com/NissesSenap/pejla/internal/format"
+	"github.com/NissesSenap/pejla/internal/measure"
 	"github.com/NissesSenap/pejla/internal/syntax"
 )
+
+func functions(root *syntax.Node) []measure.Function {
+	var all []measure.Function
+	for _, f := range functionsIn(root) {
+		values, lines := f.measure()
+		all = append(all, measure.Function{
+			Function: format.Function{
+				Name: f.name(), Parameters: f.parameters(),
+				FirstLine: f.start().FirstLine, Column: f.start().Column(), LastLine: f.lastLine(),
+				Values: values, DocLine: f.FirstLine,
+			},
+			Lines: lines,
+		})
+	}
+	return all
+}
 
 // function is a def, also one without a body or inside another.
 type function struct {
