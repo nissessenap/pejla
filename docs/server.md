@@ -17,7 +17,7 @@ We built a throwaway version first, with tokens instead of OIDC, and ran it on c
 
 1. **GitHub gives the job a signed token.** It says "this is repo X, on main".
 2. **`pejla report` sends the numbers and the token.** The login proxy lets reports pass without a login, as no person is there to log in. pejla checks the token instead.
-3. **pejla gets GitHub's public keys,** to check that GitHub really signed the token. So nobody can send numbers for a repo that isn't theirs. The keys are public, and they are kept for a while, not fetched for each report.
+3. **pejla gets GitHub's public keys,** to check that GitHub really signed the token. So nobody can send numbers for a repo that isn't theirs. The keys are public, and pejla keeps them, so it doesn't ask for each report.
 4. **pejla saves the report in Postgres.**
 5. **You open the page in your browser.** The login proxy sends you to GitHub to log in, and lets you through to pejla if you belong to the organisation. pejla stores nothing about you.
 
@@ -66,7 +66,7 @@ again when main is rewritten. git keeps the history, so we can send more of it t
 
 - the clone is shallow, as the counts would be too low. In GitHub's checkout, set `fetch-depth: 0`
 - there is no code in a language that pejla measures, as an empty report would look healthy
-- a file can't be parsed, or git fails
+- a file can't be parsed, or git fails. So one such file keeps the whole repo's numbers old until it is fixed
 - it doesn't run in GitHub Actions with `id-token: write`
 
 If the server doesn't answer, or refuses the report, that is an error too. A few tries are made first. The next push sends everything again, so a lost report only leaves a gap in the trend.
@@ -140,6 +140,8 @@ which has [GitHub login and a check of the organisation](https://oauth2-proxy.gi
 - **Only two addresses pass without a login:** `PUT /api/v1/report`, which has its own token, and `GET /healthz`. List those two and nothing else, so that a new page is behind the login from the start.
 - **The proxy must be the only way in.** pejla can't tell who is asking, so anyone who reaches it directly can read everything. `pejla serve` therefore listens only on `127.0.0.1` unless a setting says otherwise.
   If the proxy runs somewhere else, the network must stop everyone but the proxy.
+- **Don't turn on the proxy's `--reverse-proxy` setting,** which is common with a load balancer in front. The proxy then believes a header that says which page is asked for, so anyone can skip the login. We tried it, and it's true.
+  If you must have it, set `--trusted-proxy-ip` and let the load balancer remove `X-Forwarded-Uri` from what comes in.
 - **Someone who leaves the organisation gets in until their login expires.** The proxy checks membership only at login, and a login lasts 7 days unless you change it. Set it to 12 hours.
 - **More than one organisation:** the proxy takes one, or a list of teams from several.
 
@@ -150,7 +152,7 @@ oauth2-proxy --provider=github --github-org=acme --email-domain='*' \
   --skip-auth-route='PUT=^/api/v1/report$' --skip-auth-route='GET=^/healthz$'
 ```
 
-`--github-org` must be written exactly as on GitHub. `--email-domain='*'` is there because the organisation decides who gets in, and not the email address.
+This listens without HTTPS, so it also needs a certificate, or a load balancer in front that has one. `--github-org` must be written exactly as on GitHub. `--email-domain='*'` is there because the organisation decides who gets in, and not the email address.
 
 It also needs a client ID and a client secret from an OAuth app on GitHub, and a random secret for its cookies. Let the organisation own the app, as GitHub can
 [block apps that others own](https://docs.github.com/en/organizations/managing-oauth-access-to-your-organizations-data/about-oauth-app-access-restrictions) until an owner approves them.
@@ -188,7 +190,7 @@ A guess: a GitHub App that may only read metadata is enough. pejla would then ca
 Errors in `/api` are `{"error": "…"}`: 400 for a report that breaks the format, 401 for a bad token, 403 for a repo, branch or event that isn't allowed, and 413 for a report over 64 MB, also when it is that large only after gzip is undone.
 The token is checked before the report is read.
 
-**The server checks the whole document.** Unknown fields, rules and reasons for skipping a file are refused, so that code isn't sent by mistake. If a place names a function, that one must be in the list. Names, and the reasons for accepting, can be any text.
+**The server checks the whole document.** Unknown fields, rules and reasons for skipping a file are refused, so that code isn't sent by mistake. A report with a [`broken`](format.md) file is refused too, as it isn't complete. If a place names a function, that one must be in the list. Names, and the reasons for accepting, can be any text.
 
 There is no JSON for reading yet. The page comes first, and an API for scripts or an MCP server can use the same queries later.
 
@@ -204,9 +206,9 @@ score, the total = 1 + 9 / (1 + P / 20)    with the costs of all categories
 ```
 
 **What counts:** all code except tests, also accepted problems (suggestion A for [decision 5](#decisions)). A test is a file ending in `_test.go` in Go. For Scala it is a file under `src/test`, which is a guess. A copy costs
-once, in the first of its files that isn't a test. A repo without functions gets no score.
+once, in the first of its files that isn't a test. A repo without functions gets no score, and neither does a category that pejla doesn't measure in that language, such as file length in Scala.
 
-The numbers from 2026-12-27:
+The numbers from 2026-12-27, before pejla could find copies. With those the totals will be lower:
 
 | Repo | Total | Complexity | Nesting | Arguments | Length | Conditional | File length |
 |---|---|---|---|---|---|---|---|
@@ -231,6 +233,7 @@ One page for each level, made on the server without JavaScript. This is the firs
 > | spf13/cobra | 5.5 | Complexity 6.0 | completions.go |
 
 - **The order** is the same everywhere: the cost of a file's problems times its commits in the last year. For a repo, all its files are added up. Accepted problems are left out, and files that nobody changed get 0.
+  A copy counts here for the file among its places that changed most, so that it isn't hidden by one that nobody touches.
   A guess: our hotspot test used the complexity of the whole file, and not only of its problems.
 - **Organisation:** the repos, each with the three files to start with. One list of files for all repos doesn't work: prometheus takes 15 of the first 20 places.
 - **Repo:** its files with something to fix, with commits and number of problems that nobody accepted, so that people see why. Each opens to show its functions and problems, as an agent would see them from `pejla review --all`.
@@ -242,6 +245,7 @@ One page for each level, made on the server without JavaScript. This is the firs
 - **Settings** come from the environment: the database, the server's own address, the owners' IDs, the branch if it isn't `main`, and where to listen if it isn't `127.0.0.1`.
   The server doesn't start if one of the first three is missing. The proxy has its own settings, and pejla never sees its secrets.
 - **GitHub's runners must reach it.** Unless you have your own runners inside the network, `/api/v1/report` has to be open to the internet. The rest doesn't, so a firewall or load balancer can keep it inside.
+- **Limit how often one address can call `/api/v1/report`,** in the load balancer. Anyone can send it a made-up token, and go-oidc then asks GitHub for the keys again.
 - **HTTPS** is done by the login proxy, or a load balancer in front of it. The CLI refuses to send to an address without it.
 - **Logs** go to stdout, with one line for each report: repo, commit, size and time. Never the document, a token or a reason.
   The login proxy has its own logs, with names and email addresses of those who log in.
@@ -256,7 +260,7 @@ One page for each level, made on the server without JavaScript. This is the firs
 - **Names and reasons are shown as plain text** on the page, as a repo could put HTML in them.
 - **Everyone who gets in sees all repos** in the first version. If a repo is secret inside the company, don't connect it.
 - **Who reads is not stored** by pejla. The login proxy knows it, and puts names and email addresses in its logs.
-- **Removing a repo** deletes everything about it. In the first version that is an SQL command in the docs.
+- **Removing a repo** deletes everything about it. In the first version that is an SQL command in the docs. Remove its workflow first, or the next push adds it again.
 - The server sends nothing anywhere. The login proxy asks GitHub who you are and which organisations and teams you belong to.
 
 ## Not in the first version
