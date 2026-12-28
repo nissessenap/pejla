@@ -1,21 +1,21 @@
 {{define "map"}}<h2 id="map">Where the code changes</h2>
-<p class="intro">Each circle is a file, and a larger one has more lines. The colour says how many {{.By}} it {{if eq .By "commits"}}had in 12 months{{else}}has that nobody accepted{{end}}. The thick outlines are the first files in <a href="#fix">What to fix first</a>. Click a folder to look inside it, or a file to see its problems and its trend.</p>
+<p class="intro">Each circle is a file, and a larger one has more lines. The colour says {{.Says}}. The thick outlines are the first files in <a href="#fix">What to fix first</a>. Click a folder to look inside it, or a file to see its problems and its trend.</p>
 <div class="map">
 <nav aria-label="What the colours show">{{range .Choices}}{{if .To}}<a href="{{.To}}">{{.Name}}</a>{{else}}<strong aria-current="true">{{.Name}}</strong>{{end}}{{end}}</nav>
 {{with .Path}}<nav aria-label="Folder">{{range $i, $folder := .}}{{if $i}}<span>/</span>{{end}}{{if .To}}<a href="{{.To}}">{{.Name}}</a>{{else}}<strong aria-current="true">{{.Name}}</strong>{{end}}{{end}}</nav>
 {{end}}<svg viewBox="0 {{.Top}} {{.Width}} {{.Height}}" role="group" aria-label="Map of the files. The table below has the same numbers.">
 {{range .Folders}}<a href="{{.To}}"><circle class="folder" cx="{{.X}}" cy="{{.Y}}" r="{{.R}}"><title>{{.Name}}/</title></circle></a>
-{{end}}{{range .Files}}<a href="{{.To}}" tabindex="-1"><circle class="file level-{{.Level}}{{if .First}} first{{end}}" cx="{{.X}}" cy="{{.Y}}" r="{{.R}}"><title>{{.Name}}: {{template "counts" .}}, {{.Lines}} lines</title></circle></a>
+{{end}}{{range .Files}}<a href="{{.To}}" tabindex="-1"><circle class="file level-{{.Level}}{{if .First}} first{{end}}" cx="{{.X}}" cy="{{.Y}}" r="{{.R}}"><title>{{.Name}}: {{template "counts" .}}, {{.Lines}} lines{{if $.People}}, changed by {{.People}} {{if eq .People 1}}person{{else}}people{{end}}{{end}}</title></circle></a>
 {{end}}{{range .Folders}}{{template "name" .}}{{end}}{{range .Files}}{{template "name" .}}{{end}}</svg>
 <ul class="legend" aria-label="{{range .Choices}}{{if not .To}}{{.Name}}{{end}}{{end}} for each colour">{{range $level, $text := .Legend}}<li><span class="swatch level-{{$level}}"></span>{{$text}}</li>{{end}}</ul>
 </div>
-{{if .Hidden}}<p class="intro">There is only room for {{len .Files}} files, those to fix first and those with the most {{.By}}. {{.Hidden}} more are left out{{if .Direct}}, {{.Direct}} of them directly in this folder{{end}}{{with .Others}}{{if $.Direct}} and the rest in {{else}}, in {{end}}{{range $i, $folder := .}}{{if $i}}, {{end}}<a href="{{.To}}"><code>{{.Name}}</code></a>{{end}}{{end}}.</p>{{end}}
+{{if .Hidden}}<p class="intro">There is only room for {{len .Files}} files, those to fix first and those with the strongest colours. {{.Hidden}} more are left out{{if .Direct}}, {{.Direct}} of them directly in this folder{{end}}{{with .Others}}{{if $.Direct}} and the rest in {{else}}, in {{end}}{{range $i, $folder := .}}{{if $i}}, {{end}}<a href="{{.To}}"><code>{{.Name}}</code></a>{{end}}{{end}}.</p>{{end}}
 <details>
 <summary>The same as a table</summary>
 <div class="wide"><table>
-<thead><tr><th scope="col">File</th><th scope="col" class="number">Commits</th><th scope="col" class="number">Problems</th><th scope="col" class="number">Lines</th></tr></thead>
+<thead><tr><th scope="col">File</th><th scope="col" class="number">Commits</th><th scope="col" class="number">Problems</th><th scope="col" class="number">Lines</th>{{if .People}}<th scope="col" class="number">People</th>{{end}}</tr></thead>
 <tbody>
-{{range .Files}}<tr><td><a href="{{.To}}"><code>{{.Name}}</code></a></td><td class="number">{{.Commits}}</td><td class="number">{{.Problems}}</td><td class="number">{{.Lines}}</td></tr>
+{{range .Files}}<tr><td><a href="{{.To}}"><code>{{.Name}}</code></a></td><td class="number">{{.Commits}}</td><td class="number">{{.Problems}}</td><td class="number">{{.Lines}}</td>{{if $.People}}<td class="number">{{.People}}</td>{{end}}</tr>
 {{end}}</tbody>
 </table></div>
 </details>{{end}}

@@ -9,7 +9,7 @@ import (
 )
 
 // Version goes up with every change to the types here, also a new field or rule name.
-const Version = 2
+const Version = 3
 
 const (
 	Complexity  = "complexity"
@@ -36,10 +36,17 @@ type Document struct {
 	Time   time.Time `json:"time"` // the commit's committer date
 	Report *Report   `json:"report"`
 	Churn  []Churn   `json:"churn"`
+	People []People  `json:"people,omitempty"` // missing before version 3
 }
 
 // Churn is how many commits touched a file, by month, such as 2026-12. Files and months without any are left out.
 type Churn struct {
+	File    string         `json:"file"`
+	Commits map[string]int `json:"commits"`
+}
+
+// People is how many commits each person made to a file, by name, in the same months as Churn.
+type People struct {
 	File    string         `json:"file"`
 	Commits map[string]int `json:"commits"`
 }

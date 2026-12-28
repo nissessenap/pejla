@@ -25,7 +25,7 @@ func TestLevels(t *testing.T) {
 
 // describe gives what the map says about each file, without where it is.
 func describe(m *fileMap) string {
-	text := m.By
+	text := m.by
 	for _, f := range m.Files {
 		text += fmt.Sprintf("\n%s level %d, %d problems, first %t, to %q", f.Name, f.Level, f.Problems, f.First, f.To)
 	}
@@ -45,7 +45,7 @@ ab/quiet.go level 0, 1 problems, first false, to "/repos/7/file?path=ab%2Fquiet.
 a/busy.go level 1, 1 problems, first false, to "/repos/7/file?path=a%2Fbusy.go"
 a/b/bad.go level 3, 6 problems, first true, to "/repos/7/file?path=a%2Fb%2Fbad.go"`},
 	} {
-		if got := describe(mapOf(files, toFix, view{7, c.folder, c.by})); got != c.want {
+		if got := describe(mapOf(files, toFix, view{Repo: 7, Folder: c.folder, By: c.by})); got != c.want {
 			t.Errorf("%q: got %s", c.folder, got)
 		}
 	}
@@ -81,7 +81,7 @@ func TestMapOfTooManyFiles(t *testing.T) {
 		{"x", "commits", []string{"x/fix/me.go", "x/hot/0.go"}, []link{hot, old}},
 		{"", "problems", []string{"x/fix/me.go", "x/old/bad.go"}, []link{{"x", mapLink("x", "problems")}}},
 	} {
-		m := mapOf(files, toFix, view{7, c.folder, c.by})
+		m := mapOf(files, toFix, view{Repo: 7, Folder: c.folder, By: c.by})
 		if got := []string{m.Files[0].Name, m.Files[1].Name}; !slices.Equal(got, c.first) {
 			t.Errorf("%s: %v come first", c.by, got)
 		}
@@ -133,11 +133,27 @@ func TestMapOnPage(t *testing.T) {
 	f := newFixture(t)
 	f.save(t, identity.Run{RepoID: 7, Repo: "acme/shop", ID: 1, Attempt: 1}, time.Now())
 	f.look(t, "/repos/7", []string{
-		`<title>shop/a#b?.go: 3 problems, 7 commits in 12 months, 90 lines</title>`, `class="file level-2 first"`, `href="/repos/7/file?path=shop%2Fa%23b%3F.go"`,
+		`<title>shop/a#b?.go: 3 problems, 7 commits in 12 months, 90 lines, changed by 2 people</title>`, `class="file level-2 first"`, `href="/repos/7/file?path=shop%2Fa%23b%3F.go"`,
 		`href="?by=commits&amp;in=shop#map"`, `<strong aria-current="true">Commits</strong>`, "<title>b.go: 1 problem, 0 commits",
 	}, []string{`aria-label="Folder"`, `style="`})
 	f.look(t, "/repos/7?in=shop&by=problems", []string{`class="file level-2 first"`, `<strong aria-current="true">shop</strong>`}, []string{"<title>b.go"})
 	if status, _ := f.ask("GET", "/repos/7?in=%3Cscript%3E", "", nil); status != 404 {
 		t.Errorf("a folder that isn't there: %d", status)
+	}
+}
+
+func TestMapOfPeople(t *testing.T) {
+	files := []score.Measured{{Name: "nobody.go", Lines: 1}, {Name: "one.go", Lines: 1}, {Name: "two.go", Lines: 1}, {Name: "many.go", Lines: 1}}
+	people := map[string]map[string]int{"one.go": {"Ada": 9}, "two.go": {"Ada": 1, "Bo": 1}, "many.go": {"Ada": 1, "Bo": 1, "Cy": 1, "Di": 1, "Ed": 1}}
+	m := mapOf(files, nil, view{By: "people", People: people, Names: true})
+	got := ""
+	for _, f := range m.Files {
+		got += fmt.Sprintf("%s %d %s, ", f.Name, f.People, m.Legend[f.Level])
+	}
+	if want := "nobody.go 0 Nobody, one.go 1 Only 1, two.go 2 2, many.go 5 4 or more, "; got != want {
+		t.Errorf("got %s", got)
+	}
+	if m := mapOf(files, nil, view{By: "people"}); m.by != "commits" || len(m.Choices) != 2 {
+		t.Errorf("without names: %s %v", m.by, m.Choices)
 	}
 }

@@ -27,12 +27,35 @@ const (
 // two maps can be compared.
 type scale struct {
 	By, Name string // By is what the address says
+	Says     string // about the colour of a file
 	Lowest   []int
+	Value    func(spot) int
+	Legend   []string // if the numbers don't say enough
 }
 
 var scales = []scale{
-	{"commits", "Commits", []int{1, 4, 12, 26, 52}}, // 12 is once a month, and 52 once a week
-	{"problems", "Problems", []int{1, 2, 5, 10, 20}},
+	{
+		By: "commits", Name: "Commits", Says: "how many commits it had in 12 months",
+		Lowest: []int{1, 4, 12, 26, 52}, Value: func(s spot) int { return s.Commits }, // 12 is once a month, and 52 once a week
+	},
+	{
+		By: "problems", Name: "Problems", Says: "how many problems it has that nobody accepted",
+		Lowest: []int{1, 2, 5, 10, 20}, Value: func(s spot) int { return s.Problems },
+	},
+	{
+		By: byPeople, Name: "People", Says: "how many people changed it in 12 months, and is strongest if only one did",
+		Lowest: []int{1, 2, 3, 4}, Value: func(s spot) int { return fewness(s.People) }, Legend: []string{"Nobody", "4 or more", "3", "2", "Only 1"},
+	},
+}
+
+const byPeople = "people"
+
+// fewness is highest for one person, and 0 for nobody.
+func fewness(people int) int {
+	if people == 0 {
+		return 0
+	}
+	return max(1, 5-people)
 }
 
 func (s scale) level(n int) int {
@@ -46,7 +69,9 @@ func (s scale) level(n int) int {
 // fileMap shows the files of a repo, or of one of its folders, as circles.
 type fileMap struct {
 	frame
-	By      string
+	by      string
+	Says    string
+	People  bool     // if the report could have names
 	Choices []link   // of scales
 	Path    []link   // to the folders that this one is in, and itself
 	Legend  []string // what each colour means
@@ -68,13 +93,21 @@ type spot struct {
 	Level                    int  // of the colour
 	First                    bool // one of those to fix first
 	Lines, Commits, Problems int  // of a file
-	value                    int  // Commits or Problems, whichever the colour shows
+	People                   int
+	value                    int // what the colour shows
 }
 
-// view is what the address of a map says.
+// view is what the address of a map says, and who changed the files.
 type view struct {
 	Repo       int64
 	Folder, By string
+	People     map[string]map[string]int // from store.People
+	Names      bool                      // if the report could have any
+}
+
+// scales gives those that the report has numbers for.
+func (v view) scales() []scale {
+	return slices.DeleteFunc(slices.Clone(scales), func(s scale) bool { return s.By == byPeople && !v.Names })
 }
 
 // mapOf gives nil if there are no files in the folder.
@@ -85,22 +118,25 @@ func mapOf(files []score.Measured, toFix []score.File, v view) *fileMap {
 		return nil
 	}
 	chosen := scales[0]
-	for _, s := range scales {
+	for _, s := range v.scales() {
 		if s.By == v.By {
 			chosen = s
 		}
 	}
-	m := &fileMap{By: chosen.By, Path: pathTo(folder, chosen.By), Legend: chosen.legend(), Hidden: max(0, len(files)-mostOnMap)}
-	for _, s := range scales {
+	m := &fileMap{by: chosen.By, Says: chosen.Says, People: v.Names, Path: pathTo(folder, chosen.By), Legend: chosen.legend(), Hidden: max(0, len(files)-mostOnMap)}
+	for _, s := range v.scales() {
 		choice := link{Name: s.Name}
 		if s.By != chosen.By {
 			choice.To = mapLink(folder, s.By)
 		}
 		m.Choices = append(m.Choices, choice)
 	}
-	m.Files = spotsOf(files, toFix, chosen)
-	for i, f := range m.Files {
-		m.Files[i].To = fileLink(v.Repo, f.Name)
+	m.Files = spotsOf(files, toFix)
+	for i := range m.Files {
+		f := &m.Files[i]
+		f.To, f.People = fileLink(v.Repo, f.Name), len(v.People[f.Name])
+		f.value = chosen.Value(*f)
+		f.Level = chosen.level(f.value)
 	}
 	m.hide(folder)
 	m.draw()
@@ -127,7 +163,7 @@ func (m *fileMap) hide(folder string) {
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(folders)) {
-		m.Others = append(m.Others, link{name, mapLink(name, m.By)})
+		m.Others = append(m.Others, link{name, mapLink(name, m.by)})
 	}
 	m.Files = m.Files[:mostOnMap]
 }
@@ -153,18 +189,14 @@ func within(files []score.Measured, folder string) []score.Measured {
 }
 
 // spotsOf gives the files, without their places on the map.
-func spotsOf(files []score.Measured, toFix []score.File, colours scale) []spot {
+func spotsOf(files []score.Measured, toFix []score.File) []spot {
 	most := map[string]bool{}
 	for _, f := range toFix[:min(outlined, len(toFix))] {
 		most[f.Name] = f.Commits > 0
 	}
 	spots := make([]spot, 0, len(files))
 	for _, f := range files {
-		s := spot{Name: f.Name, First: most[f.Name], Lines: f.Lines, Commits: f.Commits, Problems: f.Problems, value: f.Commits}
-		if colours.By == "problems" {
-			s.value = f.Problems
-		}
-		s.Level = colours.level(s.value)
+		s := spot{Name: f.Name, First: most[f.Name], Lines: f.Lines, Commits: f.Commits, Problems: f.Problems}
 		spots = append(spots, s)
 	}
 	return spots
@@ -186,7 +218,7 @@ func (m *fileMap) draw() {
 			f.label(b.Y, labelWidth)
 			continue
 		}
-		s := spot{Circle: rounded(b.Circle), Name: b.Path, To: mapLink(b.Path, m.By)}
+		s := spot{Circle: rounded(b.Circle), Name: b.Path, To: mapLink(b.Path, m.by)}
 		if len(b.Inside) > 1 { // otherwise the name of the file says enough
 			s.label(b.Y-b.R, labelWidth)
 		}
@@ -227,6 +259,9 @@ func shortened(name string, most int) string {
 }
 
 func (s scale) legend() []string {
+	if s.Legend != nil {
+		return s.Legend
+	}
 	legend := []string{"0"}
 	for i, from := range s.Lowest {
 		switch {

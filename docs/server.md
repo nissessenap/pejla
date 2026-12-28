@@ -50,8 +50,9 @@ These are planned:
 {
   "commit": "2182cfd0c5b0ad5a3c0f1f0c7f3b1f0f9a1d2e3f",
   "time": "2026-12-27T20:43:51Z",
-  "report": {"format": 2, "linters": [], "functions": [], "problems": [], "skipped": []},
-  "churn": [{"file": "server.go", "commits": {"2026-11": 9, "2026-12": 4}}]
+  "report": {"format": 3, "linters": [], "functions": [], "problems": [], "skipped": []},
+  "churn": [{"file": "server.go", "commits": {"2026-11": 9, "2026-12": 4}}],
+  "people": [{"file": "server.go", "commits": {"Ada Lovelace": 11, "Bo Ek": 3}}]
 }
 ```
 
@@ -60,6 +61,8 @@ These are planned:
 - **`churn`** is how many commits on main touched a file, for each of the last 12 months. A merged branch counts once, and a renamed file keeps its count, unless one commit moved and edited more than 10,000 files. It has only files that are in `report`.
   Months are in UTC. A commit dated in the future counts for this month.
   The server adds up this month and the 11 before it, counted from today. So the numbers go down over time in a repo that nobody touches.
+- **`people`** is who made the commits to each file in the same months, by the author's name in git. It has no email addresses, and doesn't say when. If someone's name in git is an address, only what is before the @ is sent, and the server refuses names with an address in them. Email addresses are only used in CI, to see that two names are one person.
+  Each commit inside a merged branch counts, as the one who merges may not have written it. Names that end with `[bot]` are left out. A repo can correct its names with git's [`.mailmap`](https://git-scm.com/docs/gitmailmap).
 - `format` covers the whole document. A server that gets a newer one than it knows answers "update the server", so **update the server before the CLI**.
 
 **Changed from the earlier plan:** CI counts the commits, and the history isn't sent. Before, it would send which files each commit changed, and how many lines, and the server would count. That needs a way to ask for the last commit, and an import
@@ -172,9 +175,10 @@ A guess: a GitHub App that may only read metadata is enough. pejla would then ca
 |---|---|---|
 | `repos` | Each repo | GitHub's ID, and the name. If two have the same name, the one that sent last has it. Also the number of functions and the [cost](#the-score) for each category, from the latest report |
 | `reports` | Each repo and commit | `run_id` and `run_attempt`, time, and the whole document as `jsonb`. Also the number of functions, the cost for each category, and the versions of the linters, for [the trend](#the-trend) |
+| `people` | Each person and file in a repo's latest report | The name, and the number of commits |
 | `files` | Each file with something to fix in a repo's latest report, without tests | The cost of the problems that nobody accepted, and commits for each month. A copy is in [one of its files](#how-the-answer-is-shown) |
 
-- **The whole document is kept.** The rest can be worked out from it again, so the score can change without asking every repo to send again. The server does that by itself when it starts with a new formula, and answers when it is done. A later `pejla review` that says new, worse or existing needs the functions too.
+- **The whole document is kept, but without names of people.** The rest can be worked out from it again, so the score can change without asking every repo to send again. The server does that by itself when it starts with a new formula, and answers when it is done. A later `pejla review` that says new, worse or existing needs the functions too.
 - **`repos` and `files` only have the latest,** so the first page is fast however long the history gets. The page for a repo comes from its latest report.
 - **The same commit again** replaces the first one, as a newer pejla can measure something else. A run with a lower `run_id` or `run_attempt` never replaces a higher one.
 - **One report is stored completely or not at all,** and one at a time for each repo.
@@ -254,6 +258,7 @@ Each file is a circle, inside the circles of its folders, as on CodeScene's map 
   12 commits is one a month, and 52 is one a week. They are guesses.
 - **A thick outline** is for the first 5 files in the list of what to fix, if anyone changes them.
 - **Tests are left out,** and so are files without functions or problems, as the report doesn't have them.
+- **People** is a third choice, when the latest report has names. The strongest colour is then for files that only one person changed.
 - **A copy counts as a problem in all of its files,** but the list of what to fix has it only once.
 - **At most 1,000 files are shown:** the outlined ones, and those with the most commits or problems. A folder shows its own 1,000, and the page links to the folders that have more. It also says how many files directly in a folder there is no room for.
 - **The server works out where the circles go** each time. The page needs no JavaScript for it, and has the same numbers in a table.
@@ -266,7 +271,8 @@ Each file has a page, with its problems, lines, commits and the trend of its sco
 
 - **The score** is [the one for a file](reference/hotspots-and-score.md#the-score-for-one-file): `1 + 9 / (1 + costs / 4)`. The size of the file doesn't matter, so it can't be compared with a repo's score.
 - **The trend** follows the same rules as [that of a repo](#the-trend), but starts with the first report that has the file, and has at most 60 commits, as the server reads the whole report for each. With 37 reports of 10,000 functions the page took about half a second.
-- **A renamed file starts over,** as reports don't say what it was called before.
+- **Who has changed it** is a list of names and commits. It counts commits and not lines, and only from the last 12 months. So someone who knows a file well, but wrote it earlier, isn't there.
+- **In the trend, a renamed file starts over,** as reports don't say what it was called before.
 
 ### The trend
 
@@ -351,8 +357,10 @@ git worktree remove "$old"
 
 ## Privacy
 
-- **Sent:** names of files and functions, the types of parameters as they are written in the code, numbers, and the reasons for accepting problems. For a private repo that can still say something about the business, so treat the database like the code's own names.
-- **Never sent:** code, linter messages, commit messages, or who wrote what.
+- **Sent:** names of files and functions, the types of parameters as they are written in the code, numbers, and the reasons for accepting problems, and [who changed each file](#what-the-cli-sends-and-when). For a private repo that can still say something about the business, so treat the database like the code's own names.
+- **Never sent:** code, linter messages, commit messages, email addresses, or who wrote which line.
+- **Names of people** are personal data, so tell those who work in the repos that they are sent. Only those from each repo's latest report are kept, and they are gone when a report no longer has them.
+  Everyone who can open the pages sees them. They say who to ask about a file, and are not a measure of anyone's work. A backup can have older ones.
 - **The reasons are the only free text.** People can write anything there, so tell them that it is sent.
 - **Names and reasons are shown as plain text** on the page, as a repo could put HTML in them. The browser is also told to run no scripts there.
 - **Everyone who gets in sees all repos** in the first version. If a repo is secret inside the company, don't connect it.
@@ -366,7 +374,7 @@ git worktree remove "$old"
 - **Other CI than GitHub Actions,** and more than one GitHub.
 - **Different rights for different people.** That comes with [login in pejla](#how-people-log-in).
 - **New, worse or existing** in `pejla review`. It needs a way for laptops to read main's numbers.
-- **Files that change together,** and who knows a file.
+- **Files that change together.**
 - **An official GitHub Action.** The workflow above is enough to start.
 
 ## What the first try taught us

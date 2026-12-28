@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -105,46 +106,114 @@ func hasSuffix(name string, suffixes []string) bool {
 // months is how many Churn counts, with the one that now is in.
 const months = 12
 
+// start is the first moment that counts. git reads "<date> - 1 year" as something else, so the date is worked out here.
+func start(now time.Time) time.Time {
+	return time.Date(now.Year(), now.Month()-(months-1), 1, 0, 0, 0, 0, time.UTC)
+}
+
 // Churn gives how many commits touched each of the files, for each month. A merged branch counts as one commit, and a renamed
 // file keeps its count, unless one commit moved and edited more than 10,000 files. Months are in UTC, and those without commits
 // are left out.
 func (c *Commit) Churn(ctx context.Context, files []string, now time.Time) (map[string]map[string]int, error) {
 	now = now.UTC()
-	// git reads "<date> - 1 year" as something else, so the date is worked out here.
-	start := time.Date(now.Year(), now.Month()-(months-1), 1, 0, 0, 0, 0, time.UTC)
-	// --since stops at the first older commit, also when newer ones come after it, as dates can be in any order.
-	out, err := run(ctx, c.Root, "-c", "log.showRoot=true", "log", "-z", "--first-parent", "--diff-merges=first-parent",
-		"--since-as-filter="+start.Format(time.RFC3339), "--name-status", "--find-renames", "-l10000", "--format=format:%x00%ct",
-		"--no-show-signature", "--no-color", "--no-notes", "--no-ext-diff", "--no-textconv", "--no-relative", "--ignore-submodules=all",
-		"--end-of-options", c.ID)
+	commits, err := c.log(ctx, now, "--first-parent", "--diff-merges=first-parent")
 	if err != nil {
 		return nil, err
 	}
-	commits, err := parseLog(string(out))
+	counts := map[string]map[string]int{}
+	follow(commits, files, nil, func(file string, commit logged) {
+		month := commit.time
+		if month.After(now) { // from a computer with the wrong time
+			month = now
+		}
+		count(counts, file, month.Format("2006-01"))
+	})
+	return counts, nil
+}
+
+// People gives how many commits each person made to each of the files, in the same months as Churn, by the author's name. Each
+// commit inside a merged branch counts, as the one who merged it may not have written it. Bots are left out. The same email
+// address is one person, who gets the name of the latest commit. git takes names from .mailmap, but the one on disk.
+func (c *Commit) People(ctx context.Context, files []string, now time.Time) (map[string]map[string]int, error) {
+	commits, err := c.log(ctx, now.UTC(), "--no-merges", "--topo-order")
 	if err != nil {
 		return nil, err
 	}
-	return countCommits(commits, files, now), nil
+	names := latestNames(commits)
+	// A branch can change a file by its old name after it was renamed on main, so all old names must be known first.
+	old := follow(commits, files, nil, func(string, logged) {})
+	counts := map[string]map[string]int{}
+	follow(commits, files, old, func(file string, commit logged) {
+		if commit.isPerson() {
+			count(counts, file, names[commit.who()])
+		}
+	})
+	return counts, nil
+}
+
+func (l logged) isPerson() bool {
+	return l.name != "" && !strings.HasSuffix(l.name, "[bot]")
+}
+
+// who is the same for all commits by one person.
+func (l logged) who() string {
+	if l.email == "" {
+		return l.name
+	}
+	return "<" + l.email // which no name has in it
+}
+
+func latestNames(commits []logged) map[string]string {
+	names, latest := map[string]string{}, map[string]time.Time{}
+	for _, c := range commits {
+		if who := c.who(); c.isPerson() && c.time.After(latest[who]) {
+			names[who], latest[who] = c.name, c.time
+		}
+	}
+	return names
+}
+
+func count(counts map[string]map[string]int, file, by string) {
+	if counts[file] == nil {
+		counts[file] = map[string]int{}
+	}
+	counts[file][by]++
+}
+
+// log gives the commits since the start, with the newest first.
+func (c *Commit) log(ctx context.Context, now time.Time, which ...string) ([]logged, error) {
+	args := append([]string{"-c", "log.showRoot=true", "log", "-z"}, which...)
+	out, err := run(ctx, c.Root, append(args,
+		// --since stops at the first older commit, also when newer ones come after it, as dates can be in any order.
+		"--since-as-filter="+start(now).Format(time.RFC3339), "--name-status", "--find-renames", "-l10000", "--format=format:%x00%ct<%aN<%aE",
+		"--encoding=UTF-8", "--no-show-signature", "--no-color", "--no-notes", "--no-ext-diff", "--no-textconv", "--no-relative", "--ignore-submodules=all",
+		"--end-of-options", c.ID)...)
+	if err != nil {
+		return nil, err
+	}
+	return parseLog(string(out))
 }
 
 // logged is a commit with the files that it touched. Those that it renamed have their new name as the key and the old one as
 // the value. For the others both are the same.
 type logged struct {
 	time  time.Time
+	email string // of the author. It never leaves this package
+	name  string
 	files map[string]string
 }
 
-// parseLog reads the time of each commit, and then a status and a name for each file, or two names if it was renamed.
-// The time and the first status are in one field, with a newline between them. There are empty fields between commits.
+// parseLog reads the time and the author of each commit, and then a status and a name for each file, or two names if it was renamed.
+// The author and the first status are in one field, with a newline between them. There are empty fields between commits.
 func parseLog(out string) ([]logged, error) {
 	var commits []logged
 	fields := strings.Split(out, "\x00")
 	for len(fields) > 0 {
 		field := fields[0]
 		fields = fields[1:]
-		seconds, status, _ := strings.Cut(field, "\n")
-		if unix, err := strconv.ParseInt(seconds, 10, 64); err == nil {
-			commits = append(commits, logged{time.Unix(unix, 0).UTC(), map[string]string{}})
+		head, status, _ := strings.Cut(field, "\n")
+		if commit, ok := parseHead(head); ok {
+			commits = append(commits, commit)
 			field = status
 		}
 		if field == "" {
@@ -166,6 +235,25 @@ func parseLog(out string) ([]logged, error) {
 	return commits, nil
 }
 
+// address is what looks like an email address.
+var address = regexp.MustCompile(`([^\s@]+)@\S+`)
+
+// parseHead reads the time, name and email address. Only the last can have a < in it. Some have an address as their name, and
+// then only what is before the @ is kept.
+func parseHead(head string) (logged, bool) {
+	parts := strings.SplitN(head, "<", 3)
+	unix, err := strconv.ParseInt(parts[0], 10, 64)
+	if err != nil || len(parts) < 3 {
+		return logged{}, false
+	}
+	name := address.ReplaceAllString(strings.ToValidUTF8(parts[1], ""), "$1")
+	name = strings.TrimSpace(strings.ToValidUTF8(name[:min(len(name), 200)], "")) // the most that the format allows
+	if name == "%aN" {                                                            // git writes that when the commit is broken
+		name = ""
+	}
+	return logged{time: time.Unix(unix, 0).UTC(), email: strings.ToLower(parts[2]), name: name, files: map[string]string{}}, true
+}
+
 // namesAfter gives how many names come after a status, or 0 for one that we don't know.
 func namesAfter(status string) int {
 	switch status[0] {
@@ -177,33 +265,32 @@ func namesAfter(status string) int {
 	return 0
 }
 
-// countCommits goes from the newest commit to the oldest, and follows each file back to the names it had.
-func countCommits(commits []logged, files []string, now time.Time) map[string]map[string]int {
-	counts := map[string]map[string]int{}
+// follow goes from the newest commit to the oldest, and follows each file back to the names it had. It calls touched with the
+// name now. A name that no file had at that time is looked for in old. All names that they had before are returned.
+func follow(commits []logged, files []string, old map[string]string, touched func(file string, commit logged)) map[string]string {
+	all := map[string]string{}
 	current := map[string]string{} // from the name at that time to the name now
 	for _, name := range files {
-		counts[name] = map[string]int{}
 		current[name] = name
 	}
 	for _, commit := range commits {
-		month := commit.time
-		if month.After(now) { // from a computer with the wrong time
-			month = now
-		}
 		before := map[string]string{}
-		for name, old := range commit.files {
+		for name, was := range commit.files {
 			file, ours := current[name]
+			if !ours {
+				file, ours = old[name]
+			}
 			if !ours {
 				continue
 			}
-			counts[file][month.Format("2006-01")]++
-			if old != name {
+			touched(file, commit)
+			if was != name {
 				delete(current, name)
-				before[old] = file
+				before[was] = file
 			}
 		}
 		maps.Copy(current, before)
+		maps.Copy(all, before)
 	}
-	maps.DeleteFunc(counts, func(_ string, byMonth map[string]int) bool { return len(byMonth) == 0 })
-	return counts
+	return all
 }

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/identity"
 	"github.com/NissesSenap/pejla/internal/store"
 )
@@ -22,12 +23,24 @@ func TestFilePage(t *testing.T) {
 
 	f.saveCommit(t, identity.Run{RepoID: 7, Repo: "acme/shop", ID: 2, Attempt: 1}, strings.Repeat("b", 40), now)
 	f.look(t, page, []string{"<svg", "No change", ">Lines</th>", "commit aaaaaaaaaaaa</title>"}, []string{"A trend needs", `style="`})
-	f.look(t, "/repos/7/file?path=b.go", []string{"b.go:1-12", "accepted: hidden"}, nil) // accepted problems lower the score, so they are here
+	f.look(t, page, []string{`<tr><td>&lt;script&gt;alert(1)&lt;/script&gt;</td><td class="number">5</td></tr>
+<tr><td>Ada</td><td class="number">2</td></tr>`}, nil)
+	f.look(t, "/repos/7/file?path=b.go", []string{"Nobody in the 12 months", "b.go:1-12", "accepted: hidden"}, nil) // accepted problems lower the score, so they are here
 
 	f.save(t, identity.Run{RepoID: 8, Repo: "acme/old", ID: 1, Attempt: 1}, now.AddDate(0, 0, -31))
 	f.look(t, "/repos/8/file?path=b.go", []string{"Has the repo stopped sending?"}, nil)
 
-	for _, path := range []string{"/repos/7/file", "/repos/7/file?path=nope.go", "/repos/9/file?path=b.go", "/repos/x/file?path=b.go"} {
+	document, err := format.Parse([]byte(valid)) // format 2
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.store.Save(t.Context(), &identity.Run{RepoID: 9, Repo: "acme/older", ID: 1, Attempt: 1}, document); err != nil {
+		t.Fatal(err)
+	}
+	f.look(t, "/repos/9/file?path=a.go", []string{"has no names"}, []string{"Nobody"})
+	f.look(t, "/repos/9", nil, []string{">People<", "changed by"})
+
+	for _, path := range []string{"/repos/7/file", "/repos/7/file?path=nope.go", "/repos/10/file?path=b.go", "/repos/x/file?path=b.go"} {
 		if status, _ := f.ask("GET", path, "", nil); status != http.StatusNotFound {
 			t.Errorf("%s: %d", path, status)
 		}
