@@ -5,7 +5,7 @@ What each rule measures, and its limit, is in [the table of rules](format.md#rul
 
 **What doesn't work yet:**
 
-- **Only Go, Python, Scala and TypeScript.** What works in each, and what doesn't, is in [languages](languages.md). In short: for Python and Scala, the length of a file is not checked, and pejla can't read a few files with unusual syntax. It always says which. Only files that end with `.py` or `.scala` are checked, so not `.pyi` or `build.sbt`. For TypeScript it's `.ts`, `.tsx`, `.mts` and `.cts`, so not JavaScript.
+- **Only Go, Python, Scala and TypeScript.** What works in each, and what doesn't, is in [languages](languages.md). In short: for Scala, the length of a file is not checked, and for Python and Scala pejla can't read a few files with unusual syntax. It always says which. Only files that end with `.py` or `.scala` are checked, so not `.pyi` or `build.sbt`. For TypeScript it's `.ts`, `.tsx`, `.mts` and `.cts`, so not JavaScript.
 - **[The server](server.md) is new,** and not tried with real tokens and logins from GitHub.
 - **pejla doesn't update itself.** [Install](#install) a newer release over the old one.
 
@@ -181,10 +181,10 @@ pejla does all the counting itself, so every rule has pejla's own comment. It go
 def price(a: Int, b: Int, c: Int, d: Int, e: Int): Int = a + b + c + d + e
 ```
 
-- **The names** are the rules in the output: `complexity`, `nesting`, `arguments`, `length`, `conditional`, `copy` and, in TypeScript, `file-length`. Put a comma between several.
+- **The names** are the rules in the output: `complexity`, `nesting`, `arguments`, `length`, `conditional`, `copy` and, in Python and TypeScript, `file-length`. Put a comma between several.
 - **Don't forget the semicolon.** Without it the comment does nothing if there is a reason.
 - **It covers the function, class or object below it,** and everything in that. Annotations and other comments can be between them. At the end of a line with code it does nothing.
-- **For `file-length`** the comment is above all code in the file.
+- **For `file-length`** the comment is above all code in the file, in Python also above the docstring.
 - **In Python it starts with `#`,** as in `# pejla:accept arguments; reason`, and goes above the decorators or between them and `def`. `# noqa` does nothing, so if you also run ruff, that needs its own comment.
 - **In TypeScript, only pejla's own comment counts.** `eslint-disable` does nothing here, so if you run ESLint with similar rules, you need that too.
 - **Did you use `scalafix:ok Pejla.nesting` before?** pejla no longer reads Scalafix's comments, nor `@SuppressWarnings`, so write `pejla:accept nesting; reason` instead.

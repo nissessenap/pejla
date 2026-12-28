@@ -139,7 +139,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 |---|---|---|---|
 | Go | revive, built in, with limit 0, but 1 for `length` and `file-length`, as 0 turns those off. For nesting, one rule for each level | Go's parser | Go's parser finds the comments |
 | Scala | pejla, from the tree that tree-sitter-scala gives. Not `cognitive` or `file-length` yet | The same tree | pejla's own comment, for all rules |
-| Python | pejla, from the tree that tree-sitter-python gives. Not `cognitive` or `file-length` yet | The same tree | pejla's own comment, for all rules |
+| Python | pejla, from the tree that tree-sitter-python gives. Not `cognitive` yet | The same tree | pejla's own comment, for all rules |
 | TypeScript | pejla, from the tree that Microsoft's own parser gives. Not `cognitive` yet | The same tree | pejla's own comment, for all rules |
 
 - **`copy`** comes from pejla's own check. The rules are in [counting rules](reference/counting-rules.md#copied-code).
@@ -205,7 +205,7 @@ With pejla's own comment for every rule, as pejla does all the counting: `// pej
   is indented more than what comes after it, it does nothing. With tabs and spaces mixed, it can go wrong.
 - **A function is accepted when its first line is covered.** A place with a copy is when most of it is, and what is left is shorter than 10 lines, as a copy can start or end a bit outside the function. So in one that goes through several functions, each long one needs the comment.
 - **Without the semicolon** before the reason, the comment does nothing if there is a reason.
-- **`file-length`** is only accepted by a comment above all code in the file, and is only in TypeScript.
+- **`file-length`** is only accepted by a comment above all code in the file, and is only in Python and TypeScript.
 
 ## How well it's tested
 

@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/NissesSenap/pejla/internal/format"
-	"github.com/NissesSenap/pejla/internal/python"
 	"github.com/NissesSenap/pejla/internal/scala"
 )
 
@@ -106,15 +105,12 @@ func leftOut(r *format.Report, shown int) string {
 		fmt.Fprintf(&b, "Measured with %s.\n", strings.Join(linters, " and "))
 	}
 	for _, l := range r.Linters {
-		if name := withoutFileLength[l.Name]; name != "" {
-			fmt.Fprintf(&b, "Not checked yet: the length of %s files.\n", name)
+		if l.Name == scala.Language.Parser {
+			fmt.Fprintln(&b, "Not checked yet: the length of Scala files.")
 		}
 	}
 	return b.String()
 }
-
-// withoutFileLength has the languages where that isn't measured, by what reads them.
-var withoutFileLength = map[string]string{python.Language.Parser: "Python", scala.Language.Parser: "Scala"}
 
 // brokenFiles names them here too, as the errors are not in the job summary on GitHub.
 func brokenFiles(skipped []format.Skipped) string {

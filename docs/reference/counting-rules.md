@@ -70,6 +70,7 @@ In Scala, copies of 50-75 tokens were mostly argument lists. From 75 they were b
 - **Arguments:** all but the `self` or `cls` of a method, also `*args` and `**kwargs`. Functions with `@override` or `@overload` are left out, as another function decides their arguments. ruff does the same.
 - **Length:** lines with code in the body. Comments and docstrings don't count, or deleting them would be a "fix". Every line of other strings does. `def f(): return a` is 1.
 - **Conditional:** every `and` and `or` in one expression, also in parentheses and in the arguments of a call. A `lambda`, a comprehension and `a if b else c` inside it are counted on their own.
+- **Length of a file:** every line, as in Go, also blank ones, comments and docstrings. From 600 it is a problem.
 - **What is a function:** every `def`. A `def` inside another counts on its own, except that its lines are also lines of the outer one. A class in a function is a part of it. A decorator isn't, but a change to one touches the function.
 
 ## TypeScript

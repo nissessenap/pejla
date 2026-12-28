@@ -9,7 +9,7 @@ Built today: Go, Python, Scala and TypeScript. Files in other languages are not 
 | Long conditions | Yes | Yes, inside a `def` | Yes, inside a `def` | Yes, inside a function |
 | Copied code | Yes | Yes | Yes | Yes, also between the four kinds of files |
 | Cognitive complexity | Measured, without a limit | No | No | No |
-| Length of a file | Yes | No | No | Yes |
+| Length of a file | Yes | No | Yes | Yes |
 | Read with | Go's own parser | [tree-sitter-scala](https://github.com/tree-sitter/tree-sitter-scala), built into pejla | [tree-sitter-python](https://github.com/tree-sitter/tree-sitter-python), built into pejla | [Microsoft's own parser](https://github.com/microsoft/TypeScript) from TypeScript 7, through [a small module](../internal/typescript/bridge/README.md) |
 | Counted by | [revive](https://github.com/mgechev/revive), and pejla for the rest | pejla | pejla | pejla |
 | [Versions](#versions) with a test. [Which ones we support](architecture.md#which-versions-of-a-language) | 1.26 and 1.27 | 2.13, 3.3 LTS, 3.9 LTS and 3.10 | 3.11 to 3.15. Not Python 2 | 7.1. Older code [mostly works too](#typescript) |
