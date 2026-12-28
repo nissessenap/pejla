@@ -206,7 +206,7 @@ func TestCopiedCode(t *testing.T) {
 
 	// Each copy is accepted where it is. One comment isn't enough.
 	accept := func(code string) string {
-		return strings.Replace(code, "func", "//nolint:dupl // returns will change soon\nfunc", 1)
+		return strings.Replace(code, "func", "//pejla:accept copy; returns will change soon\nfunc", 1)
 	}
 	write(t, "returns.go", accept(twin))
 	reviewed(t, exitProblems, "returns.go:4-20, accepted: \"returns will change soon\"\nshipping.go:3-19\n  copy 17")

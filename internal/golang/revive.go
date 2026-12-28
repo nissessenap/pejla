@@ -38,7 +38,7 @@ type hit struct {
 	rule          string
 	value         int
 	offset        int
-	line, endLine int  // what a //nolint has to cover to accept it
+	line, endLine int  // what a comment has to cover to accept it
 	last          int  // the last line, as revive's own comments can be further down
 	ours          bool // not from revive, so its own comments say nothing about it
 }

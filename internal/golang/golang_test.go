@@ -277,20 +277,23 @@ func TestNestingInHeaders(t *testing.T) {
 
 func TestConditional(t *testing.T) {
 	for code, want := range map[string]string{
-		"func f() { _ = a && b }":                                  "",
-		"func f() { _ = a && b\n_ = a || b }":                      "",
-		"func f() {\nif a && b || c {}\n}":                         "f conditional 2 line 3",
-		"func f() bool { return !(a && b) && (c) }":                "f conditional 2 line 2",
-		"func f() { g(a && b, a || b) }":                           "",
-		"func f() { _ = a && g(b || c) }":                          "f conditional 2 line 2",
-		"func f() { _ = a && g(func() bool { return a || b }) }":   "",
-		"func f() { _ = a && g(func() bool {\nreturn a||b||c }) }": "f conditional 2 line 3",
-		"var v = a && b && c":                                      "conditional 2 line 2",
-		"var v = func() { _ = a && b && c }":                       "v conditional 2 line 2",
-		"func f() { _ = a && b && c } //nolint // x":               `f conditional 2 line 2 accepted "x" true`,
-		"func f() { _ = a && b && c } //nolint:gocyclo":            "f conditional 2 line 2",
-		"func f() {\n_ = a && b && c //nolint\n_ = a && b && c }":  "f conditional 2 line 4",
-		"//revive:disable\nfunc f() { _ = a && b && c }":           "f conditional 2 line 3",
+		"func f() { _ = a && b }":                                                   "",
+		"func f() { _ = a && b\n_ = a || b }":                                       "",
+		"func f() {\nif a && b || c {}\n}":                                          "f conditional 2 line 3",
+		"func f() bool { return !(a && b) && (c) }":                                 "f conditional 2 line 2",
+		"func f() { g(a && b, a || b) }":                                            "",
+		"func f() { _ = a && g(b || c) }":                                           "f conditional 2 line 2",
+		"func f() { _ = a && g(func() bool { return a || b }) }":                    "",
+		"func f() { _ = a && g(func() bool {\nreturn a||b||c }) }":                  "f conditional 2 line 3",
+		"var v = a && b && c":                                                       "conditional 2 line 2",
+		"var v = func() { _ = a && b && c }":                                        "v conditional 2 line 2",
+		"func f() { _ = a && b && c } //pejla:accept conditional; x":                `f conditional 2 line 2 accepted "x" false`,
+		"func f() {\n// pejla:accept conditional; x\n_ = a && b && c }":             `f conditional 2 line 4 accepted "x" false`,
+		"func f() { _ = a && b && c } //pejla:accept copy; x":                       "f conditional 2 line 2",
+		"func f() { _ = a && b && c } //nolint // x":                                "f conditional 2 line 2",
+		"func f() { _ = a && b && c } //nolint:revive // x":                         "f conditional 2 line 2",
+		"func f() {\n_ = a && b && c //pejla:accept conditional\n_ = a && b && c }": "f conditional 2 line 4",
+		"//revive:disable\nfunc f() { _ = a && b && c }":                            "f conditional 2 line 3",
 	} {
 		if got := summary(mustMeasure(t, "package a\n"+code+"\n")); got != want {
 			t.Errorf("%s\ngot  %s\nwant %s", code, got, want)

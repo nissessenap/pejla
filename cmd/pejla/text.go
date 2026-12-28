@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/NissesSenap/pejla/internal/format"
+	"github.com/NissesSenap/pejla/internal/scala"
 )
 
 // show picks the problems to list: those that nobody accepted, or all.
@@ -104,7 +105,7 @@ func leftOut(r *format.Report, shown int) string {
 	if len(linters) > 0 {
 		fmt.Fprintf(&b, "Measured with %s.\n", strings.Join(linters, " and "))
 	}
-	if slices.ContainsFunc(r.Linters, func(l format.Linter) bool { return l.Name == "scalafix" }) {
+	if slices.ContainsFunc(r.Linters, func(l format.Linter) bool { return l.Name == scala.Grammar }) {
 		b.WriteString("Not checked yet: the length of Scala files.\n")
 	}
 	return b.String()

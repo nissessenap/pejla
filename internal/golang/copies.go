@@ -36,7 +36,7 @@ func AcceptsCopies(file files.File) (func(first, last int) *format.Accepted, err
 		if len(parts) == 0 {
 			parts = copyIn(s.imports, first, last)
 		}
-		return allAccepted(parts, s.acceptedByNolint) // revive says nothing about copies
+		return allAccepted(parts, s.acceptedByUs)
 	}, nil
 }
 

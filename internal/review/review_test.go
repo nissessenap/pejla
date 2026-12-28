@@ -21,6 +21,7 @@ func TestNoLongerAccepted(t *testing.T) {
 		touched, problems int
 	}{
 		"removed":                {"package a\n\n//nolint:revive\n" + f, "package a\n\n" + f, 1, 1},
+		"ours removed":           {"package a\n\n//pejla:accept conditional; x\nvar f = func() bool { return a && b && c }\n", "package a\n\nvar f = func() bool { return a && b && c }\n", 1, 1},
 		"blank line":             {"package a\n\n//nolint:revive\n" + f, "package a\n\n//nolint:revive\n\n" + f, 1, 1},
 		"taken by another":       {"package a\n\n//nolint:revive\n" + f, "package a\n\n//nolint:revive\nfunc g() {}\n\n" + f, 2, 1},
 		"after a changed one":    {"package a\n\nfunc g(a, b, c, d, e int) {}\n\n//nolint:revive\n" + f, "package a\n\nfunc g(a, b, c, d, e int) { _ = 1 }\n\n" + f, 2, 2},

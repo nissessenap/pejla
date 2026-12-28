@@ -26,6 +26,7 @@ type source struct {
 	declarations, imports []lines // everything at the top level
 
 	nolints    []nolint
+	accepts    []own
 	directives []directive
 	lineMarks  []int // where the word line is in each //line comment
 }
