@@ -23,7 +23,9 @@ const valid = `{
       {"rule": "file-length", "value": 1240, "limit": 1000, "linter": "revive",
        "places": [{"file": "b.go", "first_line": 1, "column": 1, "last_line": 1240, "accepted": {"reason": "<b>why</b>", "general": false}}]},
       {"rule": "copy", "value": 19, "limit": 10, "linter": "pejla",
-       "places": [{"file": "a.go", "first_line": 3, "column": 9, "last_line": 21}, {"file": "c/d.go", "first_line": 40, "column": 9, "last_line": 58}]}
+       "places": [{"file": "a.go", "first_line": 3, "column": 9, "last_line": 21}, {"file": "c/d.go", "first_line": 40, "column": 9, "last_line": 58}]},
+      {"rule": "arguments", "value": 5, "limit": 5, "linter": "pejla",
+       "places": [{"file": "a.go", "function": "", "first_line": 10, "column": 20, "last_line": 12}]}
     ],
     "skipped": [{"file": "api.pb.go", "reason": "generated"}]
   },
@@ -35,7 +37,7 @@ func TestParse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(document.Report.Problems) != 3 || document.Churn[0].Commits["2026-11"] != 9 {
+	if len(document.Report.Problems) != 4 || document.Churn[0].Commits["2026-11"] != 9 {
 		t.Errorf("got %+v", document)
 	}
 	text, err := json.Marshal(document)
@@ -47,6 +49,19 @@ func TestParse(t *testing.T) {
 	}
 	if _, err := Parse([]byte(strings.Replace(valid, `"format": 2`, `"format": 1`, 1))); err != nil {
 		t.Errorf("can't read an older format: %v", err)
+	}
+}
+
+// A function without a name is not the same as no function.
+func TestFunctionWithoutName(t *testing.T) {
+	for function, want := range map[*string]string{nil: `{"file":""`, new(""): `{"file":"","function":""`} {
+		text, err := json.Marshal(Place{Function: function})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasPrefix(string(text), want+`,"first_line"`) {
+			t.Errorf("got %s, want %s", text, want)
+		}
 	}
 }
 
@@ -98,6 +113,7 @@ func TestParseErrors(t *testing.T) {
 		{`"line": 61`, `"line": 96`, "outside the place"},
 		{`"function": "(*Server).Start"`, `"function": "other"`, "not in the list"},
 		{`"file": "a.go", "function"`, `"file": "b.go", "function"`, "not in the list"},
+		{`"function": "", "first_line": 10, "column": 20`, `"function": "", "first_line": 10, "column": 21`, "not in the list"},
 		{`{"file": "c/d.go", "commits"`, `{"file": "a.go", "commits"`, "twice"},
 		{`{"file": "c/d.go", "commits"`, `{"file": "api.pb.go", "commits"`, "not in the report"},
 		{`"2026-11": 9`, `"2026-13": 9`, `"2026-13"`},

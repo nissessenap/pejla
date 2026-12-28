@@ -103,7 +103,7 @@ func measureFile(file files.File) ([]format.Function, []format.Problem, error) {
 			problems = append(problems, format.Problem{
 				Rule: l.Rule, Value: values[l.Rule], Limit: l.Value, Linter: "pejla",
 				Places: []format.Place{{
-					File: file.Name, Function: measured.Name,
+					File: file.Name, Function: &measured.Name,
 					FirstLine: measured.FirstLine, Column: measured.Column, LastLine: measured.LastLine, Line: lines[l.Rule],
 					Accepted: acceptedBy(accepted, l.Rule, measured.FirstLine),
 				}},

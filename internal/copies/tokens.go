@@ -27,36 +27,33 @@ type corpus struct {
 
 // add adds nothing if there is an error.
 func (c *corpus) add(language Language, file files.File) error {
-	start := len(c.tokens)
-	code := string(file.Code)
-	line, lineStart := 1, 0
+	pieces, err := language.read(file)
+	if err != nil {
+		return fmt.Errorf("%s:%w", file.Name, err)
+	}
+	start, code := len(c.tokens), string(file.Code)
 	declared := 0 // where the first words of the last declaration end
-	for at := 0; at < len(code); {
-		length, isToken := language.next(code[at:])
-		if length == unclosed {
-			c.tokens = c.tokens[:start]
-			return fmt.Errorf("%s:%d: a string or comment that never ends", file.Name, line)
+	for _, p := range pieces {
+		if !p.IsToken {
+			continue
 		}
-		text := code[at : at+length]
-		newlines := strings.Count(text, "\n")
-		if isToken {
-			column := at - lineStart + 1
-			declares := false
-			if at >= declared && language.Declares != nil {
-				declared = at + language.Declares(code[at:], column)
-				declares = declared > at
-			}
-			c.tokens = append(c.tokens, token{c.id(text), line, column, line + newlines, declares})
+		declares := false
+		if p.Offset >= declared && language.Declares != nil {
+			declared = p.Offset + language.Declares(code[p.Offset:], p.Column)
+			declares = declared > p.Offset
 		}
-		if newlines > 0 {
-			line += newlines
-			lineStart = at + strings.LastIndexByte(text, '\n') + 1
-		}
-		at += length
+		c.tokens = append(c.tokens, token{c.id(p.Text), p.Line, p.Column, p.LastLine(), declares})
 	}
 	c.files = append(c.files, span{start, len(c.tokens)})
 	c.tokens = append(c.tokens, token{id: -len(c.files), declares: true})
 	return nil
+}
+
+func (l Language) read(file files.File) ([]Piece, error) {
+	if l.Read != nil {
+		return l.Read(file)
+	}
+	return l.Pieces(string(file.Code))
 }
 
 func (c *corpus) id(text string) int {

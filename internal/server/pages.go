@@ -179,7 +179,7 @@ func placesOf(p format.Problem, link func(file string, line int) string) []place
 	for _, at := range p.Places {
 		name := fmt.Sprintf("%s:%d-%d", at.File, at.FirstLine, at.LastLine)
 		if p.Rule != format.Copy {
-			name = strings.TrimSpace(fmt.Sprintf("line %d %s", at.FirstLine, at.Function))
+			name = strings.TrimSpace(fmt.Sprintf("line %d %s", at.FirstLine, at.FunctionName()))
 		}
 		places = append(places, place{name, link(at.File, at.FirstLine), at.Accepted})
 	}

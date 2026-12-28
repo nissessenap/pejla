@@ -134,7 +134,7 @@ func TestSamples(t *testing.T) {
 				t.Fatalf("want one problem in the bad sample: %+v", report.Problems)
 			}
 			p := report.Problems[0]
-			got := fmt.Sprintln(p.Rule, p.Value, p.Limit, p.Linter, p.Places[0].File, p.Places[0].Function)
+			got := fmt.Sprintln(p.Rule, p.Value, p.Limit, p.Linter, p.Places[0].File, p.Places[0].FunctionName())
 			if want := fmt.Sprintln(c.rule, c.limit, c.limit, c.linter, "shop.go", c.function); got != want {
 				t.Errorf("got %s, want %s", got, want)
 			}

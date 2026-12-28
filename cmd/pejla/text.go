@@ -54,10 +54,18 @@ func measured(p format.Problem) string {
 
 func where(p format.Place) string {
 	s := fmt.Sprintf("%s:%d", escape(p.File), p.FirstLine)
-	if p.Function != "" {
-		s += " " + escape(p.Function)
+	if p.Function != nil {
+		s += " " + escape(functionIn(p))
 	}
 	return s
+}
+
+// functionIn gives what to call the function that the place is in, or "" if there is none.
+func functionIn(p format.Place) string {
+	if p.Function != nil && *p.Function == "" {
+		return "(no name)"
+	}
+	return p.FunctionName()
 }
 
 // places gives a line for each place of a copy, as some of them can be accepted and others not.

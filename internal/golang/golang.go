@@ -107,9 +107,12 @@ func (m *measured) problems() []format.Problem {
 				continue
 			}
 			place := format.Place{
-				File: m.file, Function: sp.name,
+				File:      m.file,
 				FirstLine: sp.firstLine, Column: sp.column, LastLine: sp.lastLine,
 				Accepted: m.accepted(m.at(sp, l.Rule, l.Value)),
+			}
+			if sp.name != "" { // functions without a name are not listed
+				place.Function = &sp.name
 			}
 			if l.Rule == format.Nesting || l.Rule == format.Conditional {
 				place.Line = m.worst(sp, l.Rule, l.Value).line
