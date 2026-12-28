@@ -7,7 +7,7 @@ What each rule measures, and its limit, is in [the table of rules](format.md#rul
 
 - **Only Go and Scala.** What works in each, and what doesn't, is in [languages](languages.md). In short: for Scala, the length of a file is not checked, and pejla can't read a few files with unusual syntax. It always says which. Only files that end with `.scala` are checked, so not `build.sbt`.
 - **[The server](server.md) is new,** and not tried with real tokens and logins from GitHub.
-- **There are no releases of the program.** You build pejla from source, and it doesn't update itself.
+- **There is no ready-made program to download.** The releases only have [a container image](server.md#running-it) for the server. You build the CLI from source, and it doesn't update itself.
 
 ## Install
 
