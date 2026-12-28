@@ -44,7 +44,7 @@ func isBranch(n *syntax.Node) bool {
 		return n.Parent.Kind == "enumerator"
 	case "case_clause", "catch_clause": // catch case, without a block, has the pattern itself
 		return canFail(n)
-	case "operator_identifier":
+	case "operator_identifier", "identifier": // the second in backticks
 		return isLogicName(n) && !slices.Contains([]string{"infix_pattern", "infix_type"}, n.Parent.Kind)
 	}
 	return false
@@ -62,7 +62,9 @@ func canFail(n *syntax.Node) bool {
 // isYield is for a for that gives a value. That is map and flatMap, and no loop.
 func isYield(n *syntax.Node) bool { return n.Child("yield") != nil }
 
-func isLogicName(n *syntax.Node) bool { return n.Text == "&&" || n.Text == "||" }
+func isLogicName(n *syntax.Node) bool {
+	return slices.Contains([]string{"&&", "||", "`&&`", "`||`"}, n.Text)
+}
 
 // matchesAll is for a pattern that is only a new name, or _.
 func matchesAll(pattern *syntax.Node) bool {
@@ -233,7 +235,7 @@ func hasPlaceholder(n *syntax.Node) bool {
 		case c.Kind == "type_arguments" || c.Field == "type" || slices.Contains(codeKinds, c.Kind):
 			return false
 		}
-		return !isShortLambda(c) && hasPlaceholder(c)
+		return !standsAlone(c) && hasPlaceholder(c) // one that stands alone has the _ to itself
 	})
 }
 

@@ -74,7 +74,11 @@ func measureFile(file files.File) ([]format.Function, []format.Problem, error) {
 	if hasOldNewline.Match(file.Code) {
 		return nil, nil, errors.New("a carriage return without a newline after it, so its lines can't be compared with those in git")
 	}
-	root, err := syntax.Parse(language, file.Code)
+	prepared, err := prepare(file.Code)
+	if err != nil {
+		return nil, nil, err
+	}
+	root, err := syntax.Parse(language, file.Code, prepared)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w. If it compiles, it can be a known gap in docs/languages.md", err)
 	}
@@ -103,7 +107,7 @@ func measureFile(file files.File) ([]format.Function, []format.Problem, error) {
 				Places: []format.Place{{
 					File: file.Name, Function: measured.Name,
 					FirstLine: measured.FirstLine, Column: measured.Column, LastLine: measured.LastLine, Line: lines[l.Rule],
-					Accepted: acceptedBy(accepted, l.Rule, measured.FirstLine, measured.LastLine),
+					Accepted: acceptedBy(accepted, l.Rule, measured.FirstLine),
 				}},
 			})
 		}
@@ -128,10 +132,10 @@ func docLines(root *syntax.Node) func(line int) int {
 	}
 }
 
-// acceptedBy gives the reason in the first comment that is for the rule and all of the lines, or nil.
-func acceptedBy(all []acceptedLines, rule string, first, last int) *format.Accepted {
+// acceptedBy gives the reason in the first comment that is for the rule and the definition that the line is in, or nil.
+func acceptedBy(all []acceptedLines, rule string, line int) *format.Accepted {
 	for _, a := range all {
-		if a.first <= first && last <= a.last && slices.Contains(a.Rules, rule) {
+		if a.first <= line && line <= a.last && slices.Contains(a.Rules, rule) {
 			return &format.Accepted{Reason: a.Reason}
 		}
 	}

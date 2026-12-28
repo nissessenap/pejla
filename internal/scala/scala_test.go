@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"strings"
 	"testing"
@@ -57,6 +56,7 @@ func TestCounts(t *testing.T) {
 		"a.map(b => if (b) c)":                        {2, 1, 0},
 		"a && b":                                      {2, 0, 1},
 		"a && (b || c)":                               {3, 0, 2},
+		"a `&&` b":                                    {2, 0, 1},
 		"a.&&(b)":                                     {2, 0, 1},
 		"a && b(c || d)":                              {3, 0, 2},
 		"a && b.exists(c => c || d)":                  {3, 0, 1},
@@ -74,6 +74,57 @@ func TestCounts(t *testing.T) {
 		if f.Values[format.Complexity] != want.complexity || f.Values[format.Nesting] != want.nesting || f.Values[format.Conditional] != want.conditional {
 			t.Errorf("%s: got %v, want %v", body, f.Values, want)
 		}
+	}
+}
+
+// Scala has no rule for where a { can be, and tree-sitter reads some of these in another way than Scala does.
+func TestBraceOnItsOwnLine(t *testing.T) {
+	for _, before := range []string{
+		"new B", "new B[C]", "new B(1)", "new B(1) with C", "throw new B", "a.map", "a(b)", "if (a)", "if (a) // why", "if (a) b else", "while (a)", "for (a <- b)",
+		"a match", "try", "if (a)\n  // why",
+	} {
+		// Everything in the braces is as deep as in the braces on the same line. What comes after them is not in them.
+		same := strings.NewReplacer("\n  // why", "", " // why", "").Replace(before)
+		code := func(before string) string {
+			return "object A {\n  def f = {\n    " + before + "{ case a =>\n      if (b) { if (c) { d } }\n    }\n    if (c) d\n  }\n\n  def g = 1\n}"
+		}
+		got, want := measureCode(t, code(before+"\n    ")).Functions, measureCode(t, code(same+" ")).Functions
+		if len(got) != 2 || len(want) != 2 || got[1].Name != "A.g" {
+			t.Fatalf("%s: got %v and %v", before, got, want)
+		}
+		for rule, value := range want[0].Values {
+			if rule == format.Length { // the line with the brace
+				value++
+			}
+			if got[0].Values[rule] != value {
+				t.Errorf("%s: %s is %d, and %d on one line", before, rule, got[0].Values[rule], value)
+			}
+		}
+	}
+	// As the body of a function, too.
+	f := measureCode(t, "object A {\n  def f(a: B): C = new D[E]\n  {\n    if (a) { if (b) c }\n  }\n}").Functions
+	if len(f) != 1 || f[0].LastLine != 5 || f[0].Values[format.Nesting] != 2 {
+		t.Errorf("got %v", f)
+	}
+	// After a blank line it's a block of its own.
+	f = measureCode(t, "object A {\n  def f = a\n\n  {\n    if (a) b\n  }\n}").Functions
+	if len(f) != 1 || f[0].LastLine != 2 {
+		t.Errorf("after a blank line: got %v", f)
+	}
+}
+
+// Words that Scala 3 has a use for, and that can still be names.
+func TestSoftKeywords(t *testing.T) {
+	for _, body := range []string{"inline(a)", "b(inline(a))", "inline\"a\"", "{ val extension = b; extension.c(extension) }", "a match {\ncase extension: B =>\n  extension\ncase c => c\n}"} {
+		measureCode(t, "def f = "+body)
+	}
+	if got := measureCode(t, "object A { inline def f(inline a: Int) = inline (a) match { case b => 1 }\nextension (a: Int) def g(b: C) = 1 }").Functions; len(got) != 2 || len(got[1].Parameters) != 2 {
+		t.Errorf("got %v", got)
+	}
+
+	report := measureCode(t, "@JsonSerialize(using = classOf[A])\nclass B { def f(a: C)(using D) = g(using = 1) }")
+	if got := report.Functions[0].Values[format.Arguments]; got != 1 {
+		t.Errorf("got %d", got)
 	}
 }
 
@@ -156,23 +207,24 @@ func TestAccepted(t *testing.T) {
 	const accepted, open = "&{why false}", "<nil>"
 	for code, want := range map[string]string{
 		many: open,
-		"// pejla:accept arguments; why\n" + many:                         accepted,
-		"/* pejla:accept arguments; why */\n" + many:                      accepted,
-		"// pejla:accept nesting, arguments; why\n" + many:                accepted,
-		"// pejla:accept arguments; why\n@a\n" + many:                     accepted,
-		"// pejla:accept arguments\n" + many:                              "&{ false}",
-		"// pejla:accept arguments; why\nobject A {\n  " + many + "\n}":   accepted,
-		"// pejla:accept nesting; why\n" + many:                           open,
-		"// pejla:accept arguments why\n" + many:                          open,
-		"// pejla:accept; why\n" + many:                                   open,
-		"// pejla:accept arguments; why\ndef g = 1\n" + many:              open,
-		many + " // pejla:accept arguments; why":                          open,
-		many + "\n// pejla:accept arguments; why":                         open,
-		"val a = \"\"\"\n// pejla:accept arguments; why\n\"\"\"\n" + many: open,
-		"// scalafix:off Pejla.arguments; why\n" + many:                   open,
-		"@SuppressWarnings(Array(\"scalafix:Pejla.arguments\"))\n" + many: open,
-		"// scalafix:on all\n" + many:                                     open, // stopped the review when Scalafix read it
-		"// scalafix:off (; why\n" + many:                                 open, // the same
+		"// pejla:accept arguments; why\n" + many:                                                                   accepted,
+		"/* pejla:accept arguments; why */\n" + many:                                                                accepted,
+		"// pejla:accept nesting, arguments; why\n" + many:                                                          accepted,
+		"// pejla:accept arguments; why\n@a\n" + many:                                                               accepted,
+		"// pejla:accept arguments\n" + many:                                                                        "&{ false}",
+		"// pejla:accept arguments; why\nobject A {\n  " + many + "\n}":                                             accepted,
+		"// pejla:accept nesting; why\n" + many:                                                                     open,
+		"// pejla:accept arguments why\n" + many:                                                                    open,
+		"// pejla:accept; why\n" + many:                                                                             open,
+		"// pejla:accept arguments; why\ndef g = 1\n" + many:                                                        open,
+		"// pejla:accept arguments; why\ndef f(a: Int, b: Int, c: Int, d: Int, e: Int) = a match {\ncase b => c\n}": accepted,
+		many + " // pejla:accept arguments; why":                                                                    open,
+		many + "\n// pejla:accept arguments; why":                                                                   open,
+		"val a = \"\"\"\n// pejla:accept arguments; why\n\"\"\"\n" + many:                                           open,
+		"// scalafix:off Pejla.arguments; why\n" + many:                                                             open,
+		"@SuppressWarnings(Array(\"scalafix:Pejla.arguments\"))\n" + many:                                           open,
+		"// scalafix:on all\n" + many:                                                                               open, // stopped the review when Scalafix read it
+		"// scalafix:off (; why\n" + many:                                                                           open, // the same
 	} {
 		report := measureCode(t, code)
 		if len(report.Problems) != 1 {
@@ -261,7 +313,12 @@ func TestNoFiles(t *testing.T) {
 func TestLongExpression(t *testing.T) {
 	f := measureCode(t, "def f = a"+strings.Repeat(" && a", 5000)).Functions[0]
 	if f.Values[format.Conditional] != 5000 {
-		t.Errorf("got %v", maps.Clone(f.Values))
+		t.Errorf("got %v", f.Values)
+	}
+	// Each level must not double the work.
+	f = measureCode(t, "def f = a && "+strings.Repeat("g(", 1000)+"b || _"+strings.Repeat(")", 1000)).Functions[0]
+	if f.Values[format.Conditional] != 1 {
+		t.Errorf("got %v", f.Values)
 	}
 }
 

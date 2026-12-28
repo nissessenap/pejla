@@ -12,7 +12,7 @@ import (
 )
 
 func parse(code string) (*Node, error) {
-	return Parse(sitter.NewLanguage(scala.Language()), []byte(code))
+	return Parse(sitter.NewLanguage(scala.Language()), []byte(code), []byte(code))
 }
 
 func TestParse(t *testing.T) {

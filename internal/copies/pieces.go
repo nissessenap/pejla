@@ -8,6 +8,7 @@ import (
 // Piece is a comment, or a token: a word, a sign or a string.
 type Piece struct {
 	Line, Column int // where it starts
+	Offset       int // the same, in the whole code
 	Text         string
 	IsToken      bool
 }
@@ -26,7 +27,7 @@ func (l Language) Pieces(code string) ([]Piece, error) {
 		}
 		text := code[at : at+n]
 		if isToken || strings.TrimSpace(text) != "" {
-			all = append(all, Piece{line, at - lineStart + 1, text, isToken})
+			all = append(all, Piece{line, at - lineStart + 1, at, text, isToken})
 		}
 		if newline := strings.LastIndexByte(text, '\n'); newline >= 0 {
 			line += strings.Count(text, "\n")

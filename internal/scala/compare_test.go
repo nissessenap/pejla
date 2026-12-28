@@ -53,9 +53,13 @@ func TestSameAsScalafix(t *testing.T) {
 	}
 }
 
-// TestSameAsScalafixInRepos is for real code: every folder in PEJLA_REPOS. known.txt has the files where they differ.
+// TestSameAsScalafixInRepos is for real code: every folder in PEJLA_REPOS. known.txt has the files where they differ, with
+// the number of functions, or "unreadable".
 func TestSameAsScalafixInRepos(t *testing.T) {
 	repos := os.Getenv("PEJLA_REPOS")
+	if repos == "" && os.Getenv("PEJLA_NEEDS_SCALAFIX") != "" {
+		t.Fatal("PEJLA_REPOS is not set")
+	}
 	if repos == "" {
 		t.Skip("PEJLA_REPOS is not set")
 	}
@@ -73,7 +77,7 @@ func TestSameAsScalafixInRepos(t *testing.T) {
 		if !ok {
 			t.Fatalf("no reason in known.txt: %s", line)
 		}
-		known[name] = reason
+		known[name], _, _ = strings.Cut(reason, ": ")
 	}
 	compare(t, readAll(t, repos), known)
 }
@@ -119,14 +123,14 @@ func compare(t *testing.T, all []files.File, known map[string]string) (onlyUs in
 			continue
 		}
 		functions += len(theirs[f.Name])
-		difference := ""
+		found, details := "", ""
 		if err := broken[f.Name]; err != nil {
-			difference = "Scalafix can read it: " + err.Error()
+			found, details = "unreadable", err.Error()
 		} else {
-			difference = differences(ours[f.Name], theirs[f.Name], code[f.Name])
+			found, details = differences(ours[f.Name], theirs[f.Name], code[f.Name])
 		}
-		if _, isKnown := known[f.Name]; isKnown != (difference != "") {
-			t.Errorf("%s: known is %v, but the difference is %q", f.Name, isKnown, difference)
+		if known[f.Name] != found {
+			t.Errorf("%s: known is %q, but found %q: %s", f.Name, known[f.Name], found, details)
 		}
 		delete(known, f.Name)
 	}
@@ -159,7 +163,11 @@ func addLines(t *testing.T, all []files.File, ours map[string][]listed) map[stri
 		if ours[file.Name] == nil {
 			continue
 		}
-		root, err := syntax.Parse(language, file.Code)
+		prepared, err := prepare(file.Code)
+		if err != nil {
+			t.Fatal(err)
+		}
+		root, err := syntax.Parse(language, file.Code, prepared)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -187,32 +195,28 @@ func alike(ours, theirs *listed, code map[int]bool) {
 	}
 }
 
-func differences(ours, theirs []listed, code map[int]bool) string {
+// differences gives the number of functions that aren't the same, or nothing if all are, and what is not the same.
+func differences(ours, theirs []listed, code map[int]bool) (found, details string) {
 	order := func(a, b listed) int {
 		return cmp.Or(cmp.Compare(a.FirstLine, b.FirstLine), cmp.Compare(a.Column, b.Column))
 	}
 	slices.SortFunc(ours, order)
 	slices.SortFunc(theirs, order)
-	var text strings.Builder
-	for i := range max(len(ours), len(theirs)) {
-		us, them := "nothing", "nothing"
-		if i < len(ours) && i < len(theirs) {
-			alike(&ours[i], &theirs[i], code)
-		}
-		if i < len(ours) {
-			us = fmt.Sprintf("%+v", ours[i])
-		}
-		if i < len(theirs) {
-			them = fmt.Sprintf("%+v", theirs[i])
-		}
-		if us != them {
-			fmt.Fprintf(&text, "\n  pejla    %s\n  Scalafix %s", us, them)
-			if len(ours) != len(theirs) {
-				break
-			}
+	if len(ours) != len(theirs) {
+		return "another number", fmt.Sprintf("\n  pejla    %+v\n  Scalafix %+v", ours, theirs)
+	}
+	n := 0
+	for i := range ours {
+		alike(&ours[i], &theirs[i], code)
+		if us, them := fmt.Sprintf("%+v", ours[i]), fmt.Sprintf("%+v", theirs[i]); us != them {
+			n++
+			details += "\n  pejla    " + us + "\n  Scalafix " + them
 		}
 	}
-	return text.String()
+	if n == 0 {
+		return "", ""
+	}
+	return strconv.Itoa(n), details
 }
 
 // scalafix gives the functions in the files that it can read, as Scala 3 or else 2.13. Most Scala 2 code is also valid Scala 3.

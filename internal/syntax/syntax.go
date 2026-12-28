@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sort"
 	"strings"
 	"unicode/utf16"
 
@@ -25,18 +26,27 @@ type Node struct {
 	// Lines count from 1. LastLine is that of the last sign, as a node can have a new line or a comment at the end.
 	FirstLine, LastLine int
 
-	start, end int    // of the text, in the whole file
-	code       string // the whole file
+	start, end int // of the text, in the whole file
+	file       *file
 }
 
-// Parse gives an error if any part of the code can't be read, as what is counted would then be wrong.
-func Parse(language *sitter.Language, code []byte) (*Node, error) {
+type file struct {
+	code   string
+	starts []int // of each line
+}
+
+// Parse gives an error if any part of the code can't be read, as what is counted would then be wrong. prepared is what tree-sitter
+// gets, which can be different from the code but must be as long.
+func Parse(language *sitter.Language, code, prepared []byte) (*Node, error) {
+	if len(code) != len(prepared) {
+		return nil, errors.New("the prepared code has another length")
+	}
 	parser := sitter.NewParser()
 	defer parser.Close()
 	if err := parser.SetLanguage(language); err != nil {
 		return nil, err
 	}
-	tree := parser.Parse(code, nil)
+	tree := parser.Parse(prepared, nil)
 	if tree == nil {
 		return nil, errors.New("tree-sitter gave nothing")
 	}
@@ -44,7 +54,7 @@ func Parse(language *sitter.Language, code []byte) (*Node, error) {
 	cursor := tree.Walk()
 	defer cursor.Close()
 
-	r := reader{code: string(code), cursor: cursor}
+	r := reader{file: newFile(string(code)), cursor: cursor}
 	root := r.node(nil)
 	if r.broken != nil {
 		return nil, r.broken
@@ -56,8 +66,21 @@ func Parse(language *sitter.Language, code []byte) (*Node, error) {
 	return root, nil
 }
 
+func newFile(code string) *file {
+	f := &file{code: code, starts: []int{0}}
+	for i := range len(code) {
+		if code[i] == '\n' {
+			f.starts = append(f.starts, i+1)
+		}
+	}
+	return f
+}
+
+// line gives the number of the line that the offset is on, from 1.
+func (f *file) line(offset int) int { return sort.SearchInts(f.starts, offset+1) }
+
 type reader struct {
-	code     string
+	file     *file
 	cursor   *sitter.TreeCursor
 	comments []*Node
 	broken   error // the first one
@@ -66,11 +89,11 @@ type reader struct {
 // node reads the one that the cursor is at, and leaves the cursor there.
 func (r *reader) node(parent *Node) *Node {
 	at := r.cursor.Node()
-	start := at.StartPosition()
 	n := &Node{
 		Kind: at.Kind(), Field: r.cursor.FieldName(), Named: at.IsNamed(), Parent: parent,
-		FirstLine: int(start.Row) + 1, start: int(at.StartByte()), end: int(at.EndByte()), code: r.code,
+		start: int(at.StartByte()), end: int(at.EndByte()), file: r.file,
 	}
+	n.FirstLine = r.file.line(n.start)
 	if r.broken == nil {
 		r.broken = problemAt(at, n)
 	}
@@ -101,8 +124,8 @@ func problemAt(at *sitter.Node, n *Node) error {
 
 // trim takes away what is after the last sign, and sets the text.
 func (r *reader) trim(n *Node) {
-	if len(n.Children) == 0 || n.IsString() || isComment(n) { // the text of those is no node
-		n.Text = r.code[n.start:n.end]
+	if len(n.Children) == 0 || n.isString() || isComment(n) { // the text of those is no node
+		n.Text = r.file.code[n.start:n.end]
 		n.LastLine = n.FirstLine + strings.Count(strings.TrimRight(n.Text, "\r\n"), "\n")
 		return
 	}
@@ -112,23 +135,23 @@ func (r *reader) trim(n *Node) {
 			n.end, n.LastLine = max(n.end, c.end), max(n.LastLine, c.LastLine)
 		}
 	}
-	n.Text = r.code[n.start:n.end]
+	n.Text = r.file.code[n.start:n.end]
 }
 
 func isComment(n *Node) bool { return strings.Contains(n.Kind, "comment") }
 
-// IsString is for one of any kind, which can have code in it. All of its text counts, also blank lines.
-func (n *Node) IsString() bool { return strings.Contains(n.Kind, "string") }
+// isString is for one of any kind, which can have code in it. All of its text counts, also blank lines.
+func (n *Node) isString() bool { return strings.Contains(n.Kind, "string") }
 
 // Column counts from 1, in the same way as Java and JavaScript do.
 func (n *Node) Column() int {
-	line := n.code[strings.LastIndexByte(n.code[:n.start], '\n')+1 : n.start]
+	line := n.file.code[n.file.starts[n.FirstLine-1]:n.start]
 	return 1 + len(utf16.Encode([]rune(line)))
 }
 
 // CodeLines adds the lines that have code. A comment has none.
 func (n *Node) CodeLines(lines map[int]bool) {
-	if len(n.Children) > 0 && !n.IsString() {
+	if len(n.Children) > 0 && !n.isString() {
 		for _, c := range n.Children {
 			c.CodeLines(lines)
 		}
@@ -169,10 +192,10 @@ func (n *Node) TextWithoutComments() string {
 	at := n.start
 	for _, c := range root.Comments {
 		if at <= c.start && c.end <= n.end {
-			text.WriteString(n.code[at:c.start])
+			text.WriteString(n.file.code[at:c.start])
 			at = c.end
 		}
 	}
-	text.WriteString(n.code[at:n.end])
+	text.WriteString(n.file.code[at:n.end])
 	return text.String()
 }
