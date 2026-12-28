@@ -203,7 +203,7 @@ revive is general as it has many rules, and most have nothing to do with size. N
 [Scalafix's own way](../scalafix/README.md#accept-a-problem). `Pejla.nesting` names what it accepts. `Pejla` and `all` are general, as is a comment without names.
 
 For `copy` it's pejla that reads the comments, as Scalafix doesn't know about copies. Only `// scalafix:off Pejla.copy; reason` works. Most of the copy must be between that and a `scalafix:on`, and what is left must be shorter than 10 lines.
-`scalafix:ok` and `@SuppressWarnings` do nothing for copies. How to accept copies in Scala is [not decided](architecture.md#open).
+`scalafix:ok` and `@SuppressWarnings` do nothing for copies.
 
 ## How well it's tested
 

@@ -227,6 +227,26 @@ class PejlaTest extends munit.FunSuite {
     assertEquals(run(code, "Pejla.length = 1").ids, List("length"))
   }
 
+  test("a comment that accepts a copy is not unused") {
+    val twice = "// scalafix:off Pejla.copy; one\nval a = 1\n// scalafix:on Pejla.copy\n// scalafix:off Pejla.copy; two\nval b = 1"
+    for (comment <- List("// scalafix:off Pejla.copy", "// scalafix:off Pejla.copy; twins", "/* scalafix:off Pejla.copy; twins */", twice))
+      assertEquals(run(s"object A {\n$comment\nval c = 1\n}"), Result(Set.empty, Nil), comment)
+  }
+
+  test("other comments that hide nothing are still unused") {
+    val comments = List(
+      "// scalafix:off Pejla.nesting; Pejla.copy", "// scalafix:off Pejla.nesting, Pejla.copy; deep", "// scalafix:ok Pejla.copy", "// scalafix:off Pejla.copy the reason")
+    for (comment <- comments) {
+      val found = run(s"object A {\n$comment\nval c = 1\n}")
+      assertEquals(found.messages, List("Unused Scalafix suppression, this can be removed"), comment)
+      assertEquals(found.errors, Set.empty[ScalafixError], comment)
+    }
+  }
+
+  test("a comment that accepts a copy leaves the other problems") {
+    assertEquals(run(s"object A {\n// scalafix:off Pejla.copy; twins\n$tooMany\n}").ids, List("arguments"))
+  }
+
   /** The lines that a run adds to the list, without the folder. */
   private def listed(code: String, scalaVersion: String = "2.13.18"): List[String] = {
     val before = list().size
