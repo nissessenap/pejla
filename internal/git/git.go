@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"os"
 	"os/exec"
@@ -148,8 +147,37 @@ func indexed(ctx context.Context, root string, suffixes []string) (map[string]bo
 }
 
 func rootOf(ctx context.Context, dir string) (string, error) {
+	if err := checkGitDir(ctx, dir); err != nil {
+		return "", err
+	}
 	top, err := run(ctx, dir, "rev-parse", "--show-toplevel")
 	return strings.TrimSuffix(string(top), "\n"), err
+}
+
+// checkGitDir gives an error if GIT_DIR is for another repo than the one that dir is in, as pejla would then review one that
+// the user didn't mean.
+func checkGitDir(ctx context.Context, dir string) error {
+	setting, isSet := os.LookupEnv("GIT_DIR")
+	if !isSet {
+		return nil
+	}
+	const hint = "pejla reviews the repo that the folder is in, but GIT_DIR is"
+	var found [2]os.FileInfo
+	for i, env := range [][]string{{"GIT_DIR=" + setting}, nil} {
+		cmd := command(ctx, dir, "rev-parse", "--absolute-git-dir")
+		cmd.Env = append(cmd.Env, env...)
+		out, err := output(cmd)
+		if err != nil {
+			return fmt.Errorf("%s %q: %w", hint, setting, err)
+		}
+		if found[i], err = os.Stat(strings.TrimSuffix(string(out), "\n")); err != nil {
+			return err
+		}
+	}
+	if !os.SameFile(found[0], found[1]) {
+		return fmt.Errorf("%s %q, which is another one", hint, setting)
+	}
+	return nil
 }
 
 // patterns match the files with the suffixes, in any folder.
@@ -232,7 +260,9 @@ func parseRaw(raw string) (map[string]Change, error) {
 
 // Read gives the content of git objects, in the same order.
 func Read(ctx context.Context, root string, objects []string) ([][]byte, error) {
-	out, err := runWith(ctx, root, strings.NewReader(strings.Join(objects, "\n")+"\n"), "cat-file", "--batch")
+	cmd := command(ctx, root, "cat-file", "--batch")
+	cmd.Stdin = strings.NewReader(strings.Join(objects, "\n") + "\n")
+	out, err := output(cmd)
 	if err != nil {
 		return nil, err
 	}
@@ -409,19 +439,22 @@ func environment() []string {
 }
 
 func run(ctx context.Context, dir string, args ...string) ([]byte, error) {
-	return runWith(ctx, dir, nil, args...)
+	return output(command(ctx, dir, args...))
 }
 
-func runWith(ctx context.Context, dir string, stdin io.Reader, args ...string) ([]byte, error) {
+func command(ctx context.Context, dir string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null"}, args...)...)
 	cmd.Dir = dir
-	cmd.Stdin = stdin
 	// GIT_DIFF_OPTS wins over --unified. Without optional locks, git doesn't write to the index. A partial clone
 	// would download what is missing, and pejla makes no network calls. An older git only knows the second of those
 	// settings, which allows no protocol at all. The rest keep * working for files in any folder.
 	cmd.Env = append(environment(), "LC_ALL=C", "GIT_DIFF_OPTS=", "GIT_OPTIONAL_LOCKS=0",
 		"GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=none", "GIT_LITERAL_PATHSPECS=0", "GIT_NOGLOB_PATHSPECS=0",
 		"GIT_GLOB_PATHSPECS=0", "GIT_ICASE_PATHSPECS=0")
+	return cmd
+}
+
+func output(cmd *exec.Cmd) ([]byte, error) {
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

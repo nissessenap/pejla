@@ -102,6 +102,31 @@ func TestCopies(t *testing.T) {
 	}
 }
 
+// With the ident attribute, git writes something else to disk than it has. It's not a change, so an old copy isn't listed.
+func TestCopiesIdent(t *testing.T) {
+	emptyRepo(t)
+	code := func(name string) string {
+		return "package a\n" + strings.Replace(function(name, ""), "{\n", "{ // $Id$\n", 1)
+	}
+	writeAll(t, map[string]string{".gitattributes": "*.go ident\n", "a.go": code("a"), "b.go": code("b")})
+	runGit(t, "add .")
+	runGit(t, "commit -qm base")
+	remove(t, "b.go")
+	runGit(t, "checkout b.go")
+	onDisk, err := os.ReadFile("b.go")
+	if err != nil || !strings.Contains(string(onDisk), "$Id: ") {
+		t.Fatalf("%s %v", onDisk, err)
+	}
+	writeFile(t, "b.go", string(onDisk)+"\nvar x int\n")
+	report, err := Run(t.Context(), ".", "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := copiesIn(report); got != "" {
+		t.Error(got)
+	}
+}
+
 func TestCopiesAll(t *testing.T) {
 	emptyRepo(t)
 	writeAll(t, map[string]string{"a.go": "package a\n" + function("a", ""), "b.go": "package a\n" + function("b", "twin")})

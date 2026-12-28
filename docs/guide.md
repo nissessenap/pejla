@@ -87,6 +87,7 @@ func Shipping(orders []Order, home string, free, member bool, limit int) int {
 - **You see all problems in a function you touched,** also those that were there before you. Functions you didn't touch are left out, with
   [a few exceptions](format.md#what-a-review-shows).
 - **0 functions touched** means that no function was checked, not that the code is healthy. Are you on the right branch, with the right `--base`?
+- **It's always the repo that the folder is in,** also in a git hook. If `GIT_DIR` is set to another repo, that is an error.
 - **Copied code** is listed when you touched one of the copies, see [below](#copied-code).
 - **In Go, generated files, `vendor` and `testdata` are skipped.** The output says how many files. In Scala only links are skipped.
 

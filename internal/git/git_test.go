@@ -152,6 +152,21 @@ func TestGitHook(t *testing.T) {
 	}
 }
 
+// The folder is in one repo, and the settings are for another one with files in the same folder.
+func TestAnotherGitDir(t *testing.T) {
+	dir, git, _ := repo(t)
+	git("commit", "-q", "--allow-empty", "-m", "base")
+	other, git, _ := repo(t)
+	git("commit", "-q", "--allow-empty", "-m", "base")
+	for _, value := range []string{filepath.Join(other, ".git"), "nothing", ""} {
+		t.Setenv("GIT_DIR", value)
+		t.Setenv("GIT_WORK_TREE", dir)
+		if root, _, err := Changes(t.Context(), dir, "main", ""); err == nil || !strings.Contains(err.Error(), "GIT_DIR") {
+			t.Errorf("%q: %s %v", value, root, err)
+		}
+	}
+}
+
 // setHookEnv sets what git sets for a pre-commit hook when commit runs.
 func setHookEnv(t *testing.T, dir string, commit func()) {
 	t.Helper()

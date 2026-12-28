@@ -6,7 +6,6 @@ import (
 	"os"
 	"path"
 	"slices"
-	"strings"
 
 	"github.com/NissesSenap/pejla/internal/copies"
 	"github.com/NissesSenap/pejla/internal/files"
@@ -117,7 +116,7 @@ func (c *copied) touched(changes map[string]git.Change, was earlier) []format.Pr
 			return true
 		}
 		before, ok := old[at.File]
-		return ok && before.hid(at, c.files[at.File])
+		return ok && before.hid(at, changes[at.File])
 	}
 	var problems []format.Problem
 	for _, p := range c.problems {
@@ -158,8 +157,7 @@ func readFiles(rootDir string, names []string) ([]files.File, []format.Skipped, 
 // copyFile answers questions about the copies in a file, and is only parsed once.
 type copyFile struct {
 	accepted func(first, last int) *format.Accepted
-	unknown  bool     // it doesn't parse, or it's generated, so nothing is accepted
-	code     []string // its lines
+	unknown  bool // it doesn't parse, or it's generated, so nothing is accepted
 }
 
 func newCopyFile(file files.File) *copyFile {
@@ -167,34 +165,13 @@ func newCopyFile(file files.File) *copyFile {
 	if err != nil {
 		accepted = func(int, int) *format.Accepted { return nil }
 	}
-	return &copyFile{accepted, err != nil, strings.Split(strings.ReplaceAll(string(file.Code), "\r\n", "\n"), "\n")}
+	return &copyFile{accepted, err != nil}
 }
 
-// hid says if the file, which is an old version, kept a copy from being listed. No line in the copy has changed since. now
-// is the file that it is in.
-func (f *copyFile) hid(at format.Place, now *copyFile) bool {
+// hid says if the file, which is an old version, kept a copy from being listed. No line in the copy has changed since.
+func (f *copyFile) hid(at format.Place, change git.Change) bool {
 	if f.unknown {
 		return true
 	}
-	if at.Accepted != nil {
-		return false
-	}
-	code := now.code[at.FirstLine-1 : at.LastLine]
-	before, after := placesOf(code, f.code), placesOf(code, now.code)
-	acceptedAt := func(first int) bool { return f.accepted(first, first+len(code)-1) != nil }
-	if len(before) != len(after) { // it can't be known which one it was, so show too much
-		return len(before) == 0 || slices.ContainsFunc(before, acceptedAt)
-	}
-	return acceptedAt(before[slices.Index(after, at.FirstLine)])
-}
-
-// placesOf gives the first line of each place that has the code.
-func placesOf(code, all []string) []int {
-	var places []int
-	for i := range len(all) - len(code) + 1 {
-		if slices.Equal(all[i:i+len(code)], code) {
-			places = append(places, i+1)
-		}
-	}
-	return places
+	return at.Accepted == nil && f.accepted(change.LineBefore(at.FirstLine), change.LineBefore(at.LastLine)) != nil
 }
