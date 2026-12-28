@@ -145,7 +145,7 @@ func TestMapOnPage(t *testing.T) {
 func TestMapOfPeople(t *testing.T) {
 	files := []score.Measured{{Name: "nobody.go", Lines: 1}, {Name: "one.go", Lines: 1}, {Name: "two.go", Lines: 1}, {Name: "many.go", Lines: 1}}
 	people := map[string]map[string]int{"one.go": {"Ada": 9}, "two.go": {"Ada": 1, "Bo": 1}, "many.go": {"Ada": 1, "Bo": 1, "Cy": 1, "Di": 1, "Ed": 1}}
-	m := mapOf(files, nil, view{By: "people", People: people})
+	m := mapOf(files, nil, view{By: "people", People: people, Names: true})
 	got := ""
 	for _, f := range m.Files {
 		got += fmt.Sprintf("%s %d %s, ", f.Name, f.People, m.Legend[f.Level])

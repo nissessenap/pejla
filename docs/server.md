@@ -61,7 +61,7 @@ These are planned:
 - **`churn`** is how many commits on main touched a file, for each of the last 12 months. A merged branch counts once, and a renamed file keeps its count, unless one commit moved and edited more than 10,000 files. It has only files that are in `report`.
   Months are in UTC. A commit dated in the future counts for this month.
   The server adds up this month and the 11 before it, counted from today. So the numbers go down over time in a repo that nobody touches.
-- **`people`** is who made the commits to each file in the same months, by the author's name in git. It has no email addresses, and doesn't say when. Email addresses are only used in CI, to see that two names are one person.
+- **`people`** is who made the commits to each file in the same months, by the author's name in git. It has no email addresses, and doesn't say when. If someone's name in git is an address, only what is before the @ is sent, and the server refuses names with an address in them. Email addresses are only used in CI, to see that two names are one person.
   Each commit inside a merged branch counts, as the one who merges may not have written it. Names that end with `[bot]` are left out. A repo can correct its names with git's [`.mailmap`](https://git-scm.com/docs/gitmailmap).
 - `format` covers the whole document. A server that gets a newer one than it knows answers "update the server", so **update the server before the CLI**.
 

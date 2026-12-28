@@ -105,6 +105,7 @@ func TestParseErrors(t *testing.T) {
 		{`{"file": "c/d.go", "commits": {"Bo"`, `{"file": "api.pb.go", "commits": {"Bo"`, "not in the report"},
 		{`"Ada": 3`, `"": 3`, "0 bytes"},
 		{`"Ada": 3`, `"` + strings.Repeat("a", 201) + `": 3`, "201 bytes"},
+		{`"Ada": 3`, `"Ada ada@example.com": 3`, "email address"},
 		{`"Ada": 3`, `"Ada": 0`, "0 commits"},
 		{`"Ada": 3`, `"A\u0000": 3`, "zero byte"},
 		{`"2026-11": 9`, `"2026-13": 9`, `"2026-13"`},

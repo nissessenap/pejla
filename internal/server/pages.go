@@ -150,7 +150,7 @@ func (s *Server) repo(w http.ResponseWriter, r *http.Request) {
 		s.failed(w, err)
 		return
 	}
-	v := view{Repo: id, Folder: r.FormValue("in"), By: r.FormValue("by"), People: people}
+	v := view{Repo: id, Folder: r.FormValue("in"), By: r.FormValue("by"), People: people, Names: hasPeople(document)}
 	d.Map = mapOf(score.Files(document, now), toFix, v)
 	if d.Map == nil && v.Folder != "" { // it was in an older commit
 		http.NotFound(w, r)

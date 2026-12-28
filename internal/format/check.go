@@ -82,6 +82,9 @@ func Parse(text []byte) (*Document, error) {
 // linter is a name or a version, such as 0.0.0-20261227204606-2182cfd75427+dirty or (devel).
 var linter = regexp.MustCompile(`^[0-9A-Za-z._+()-]{1,100}$`)
 
+// address is what looks like an email address, which must not be sent.
+var address = regexp.MustCompile(`[^\s@]@\S`)
+
 var commitID = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 
 // Check gives an error if something in the document breaks the format, or if it isn't complete.
@@ -254,6 +257,9 @@ func checkPerson(name string, commits int) error {
 	}
 	if commits < 1 || commits > maxCommits {
 		return fmt.Errorf("a person has %d commits", commits)
+	}
+	if address.MatchString(name) {
+		return errors.New("a person has an email address as the name")
 	}
 	return checkText(name)
 }

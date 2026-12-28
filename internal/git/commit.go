@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -120,7 +121,7 @@ func (c *Commit) Churn(ctx context.Context, files []string, now time.Time) (map[
 		return nil, err
 	}
 	counts := map[string]map[string]int{}
-	follow(commits, files, func(file string, commit logged) {
+	follow(commits, files, nil, func(file string, commit logged) {
 		month := commit.time
 		if month.After(now) { // from a computer with the wrong time
 			month = now
@@ -132,28 +133,41 @@ func (c *Commit) Churn(ctx context.Context, files []string, now time.Time) (map[
 
 // People gives how many commits each person made to each of the files, in the same months as Churn, by the author's name. Each
 // commit inside a merged branch counts, as the one who merged it may not have written it. Bots are left out. The same email
-// address is one person, who gets the name of the latest commit.
+// address is one person, who gets the name of the latest commit. git takes names from .mailmap, but the one on disk.
 func (c *Commit) People(ctx context.Context, files []string, now time.Time) (map[string]map[string]int, error) {
-	// In this order a rename is mostly read after what came later, also when branches were worked on at the same time.
 	commits, err := c.log(ctx, now.UTC(), "--no-merges", "--topo-order")
 	if err != nil {
 		return nil, err
 	}
 	names := latestNames(commits)
+	// A branch can change a file by its old name after it was renamed on main, so all old names must be known first.
+	old := follow(commits, files, nil, func(string, logged) {})
 	counts := map[string]map[string]int{}
-	follow(commits, files, func(file string, commit logged) {
-		if name := names[commit.email]; name != "" && !strings.HasSuffix(name, "[bot]") {
-			count(counts, file, name)
+	follow(commits, files, old, func(file string, commit logged) {
+		if commit.isPerson() {
+			count(counts, file, names[commit.who()])
 		}
 	})
 	return counts, nil
 }
 
+func (l logged) isPerson() bool {
+	return l.name != "" && !strings.HasSuffix(l.name, "[bot]")
+}
+
+// who is the same for all commits by one person.
+func (l logged) who() string {
+	if l.email == "" {
+		return l.name
+	}
+	return "<" + l.email // which no name has in it
+}
+
 func latestNames(commits []logged) map[string]string {
 	names, latest := map[string]string{}, map[string]time.Time{}
 	for _, c := range commits {
-		if names[c.email] == "" || c.time.After(latest[c.email]) {
-			names[c.email], latest[c.email] = c.name, c.time
+		if who := c.who(); c.isPerson() && c.time.After(latest[who]) {
+			names[who], latest[who] = c.name, c.time
 		}
 	}
 	return names
@@ -171,7 +185,7 @@ func (c *Commit) log(ctx context.Context, now time.Time, which ...string) ([]log
 	args := append([]string{"-c", "log.showRoot=true", "log", "-z"}, which...)
 	out, err := run(ctx, c.Root, append(args,
 		// --since stops at the first older commit, also when newer ones come after it, as dates can be in any order.
-		"--since-as-filter="+start(now).Format(time.RFC3339), "--name-status", "--find-renames", "-l10000", "--format=format:%x00%ct%x09%aE%x09%aN",
+		"--since-as-filter="+start(now).Format(time.RFC3339), "--name-status", "--find-renames", "-l10000", "--format=format:%x00%ct<%aN<%aE",
 		"--encoding=UTF-8", "--no-show-signature", "--no-color", "--no-notes", "--no-ext-diff", "--no-textconv", "--no-relative", "--ignore-submodules=all",
 		"--end-of-options", c.ID)...)
 	if err != nil {
@@ -221,16 +235,23 @@ func parseLog(out string) ([]logged, error) {
 	return commits, nil
 }
 
-// parseHead reads the time, email address and name, with tabs between them.
+// address is what looks like an email address.
+var address = regexp.MustCompile(`([^\s@]+)@\S+`)
+
+// parseHead reads the time, name and email address. Only the last can have a < in it. Some have an address as their name, and
+// then only what is before the @ is kept.
 func parseHead(head string) (logged, bool) {
-	parts := strings.SplitN(head, "\t", 3)
+	parts := strings.SplitN(head, "<", 3)
 	unix, err := strconv.ParseInt(parts[0], 10, 64)
 	if err != nil || len(parts) < 3 {
 		return logged{}, false
 	}
-	name := parts[2][:min(len(parts[2]), 200)] // the most that the format allows
-	name = strings.TrimSpace(strings.ToValidUTF8(name, ""))
-	return logged{time: time.Unix(unix, 0).UTC(), email: strings.ToLower(parts[1]), name: name, files: map[string]string{}}, true
+	name := address.ReplaceAllString(strings.ToValidUTF8(parts[1], ""), "$1")
+	name = strings.TrimSpace(strings.ToValidUTF8(name[:min(len(name), 200)], "")) // the most that the format allows
+	if name == "%aN" {                                                            // git writes that when the commit is broken
+		name = ""
+	}
+	return logged{time: time.Unix(unix, 0).UTC(), email: strings.ToLower(parts[2]), name: name, files: map[string]string{}}, true
 }
 
 // namesAfter gives how many names come after a status, or 0 for one that we don't know.
@@ -245,25 +266,31 @@ func namesAfter(status string) int {
 }
 
 // follow goes from the newest commit to the oldest, and follows each file back to the names it had. It calls touched with the
-// name now.
-func follow(commits []logged, files []string, touched func(file string, commit logged)) {
+// name now. A name that no file had at that time is looked for in old. All names that they had before are returned.
+func follow(commits []logged, files []string, old map[string]string, touched func(file string, commit logged)) map[string]string {
+	all := map[string]string{}
 	current := map[string]string{} // from the name at that time to the name now
 	for _, name := range files {
 		current[name] = name
 	}
 	for _, commit := range commits {
 		before := map[string]string{}
-		for name, old := range commit.files {
+		for name, was := range commit.files {
 			file, ours := current[name]
+			if !ours {
+				file, ours = old[name]
+			}
 			if !ours {
 				continue
 			}
 			touched(file, commit)
-			if old != name {
+			if was != name {
 				delete(current, name)
-				before[old] = file
+				before[was] = file
 			}
 		}
 		maps.Copy(current, before)
+		maps.Copy(all, before)
 	}
+	return all
 }

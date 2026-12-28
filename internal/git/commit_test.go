@@ -194,6 +194,61 @@ func TestPeople(t *testing.T) {
 	}
 }
 
+// Bo changes the file by its old name, while it is renamed on main.
+func TestPeopleOfRenamedInBranch(t *testing.T) {
+	dir, git, write := repo(t)
+	at(t, "2026-05-01T00:00:00Z")
+	commit := func(who string) {
+		git("add", ".")
+		git("commit", "-qm", "work", "--author", who)
+	}
+	write("old", "1\n2\n3\n4\n5\n6\n7\n8\n")
+	commit("Ada <ada@x>")
+	git("checkout", "-qb", "work")
+	write("old", "1\n2\n3\n4\n5\n6\n7\nchanged\n")
+	commit("Bo <bo@x>")
+	git("checkout", "-q", "main")
+	git("mv", "old", "new")
+	commit("Ada <ada@x>")
+	git("merge", "-q", "--no-edit", "work")
+	head, err := Head(t.Context(), dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := head.People(t.Context(), []string{"new"}, time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC))
+	if want := map[string]map[string]int{"new": {"Ada": 2, "Bo": 1}}; err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v %v, want %v", got, err, want)
+	}
+}
+
+func TestParseHead(t *testing.T) {
+	for head, want := range map[string]string{
+		"1<Ada\tB<A@x": "Ada\tB a@x", "1<ada@corp.com<a@x": "ada a@x", "1<Ada (ada@corp.com)<a@x": "Ada (ada a@x", "1<Ada<x\tada@corp.com": "Ada x\tada@corp.com",
+		"1<%aN<%aE": " %ae", "1<@ada<": "@ada ",
+	} {
+		commit, ok := parseHead(head)
+		if got := commit.name + " " + commit.email; !ok || got != want {
+			t.Errorf("%q: got %q, want %q", head, got, want)
+		}
+	}
+	for _, head := range []string{"", "M", "123", "x<Ada<a@x"} {
+		if _, ok := parseHead(head); ok {
+			t.Errorf("%q is not a commit", head)
+		}
+	}
+}
+
+func TestLatestNames(t *testing.T) {
+	day := func(n int) time.Time { return time.Date(2026, 12, n, 0, 0, 0, 0, time.UTC) }
+	got := latestNames([]logged{
+		{time: day(4), email: "ada@x", name: "release[bot]"}, {time: day(2), email: "ada@x", name: "Ada"}, {time: day(3), email: "ada@x", name: "Ada Å"},
+		{time: day(1), name: "Bo"}, {time: day(1), name: "Cy"},
+	})
+	if want := map[string]string{"<ada@x": "Ada Å", "Bo": "Bo", "Cy": "Cy"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
 // The first commit has no parent to compare with.
 func TestChurnOfFirstCommit(t *testing.T) {
 	dir, git, write := repo(t)

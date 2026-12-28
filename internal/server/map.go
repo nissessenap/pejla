@@ -71,7 +71,7 @@ type fileMap struct {
 	frame
 	by      string
 	Says    string
-	People  bool     // if the report had names
+	People  bool     // if the report could have names
 	Choices []link   // of scales
 	Path    []link   // to the folders that this one is in, and itself
 	Legend  []string // what each colour means
@@ -102,11 +102,12 @@ type view struct {
 	Repo       int64
 	Folder, By string
 	People     map[string]map[string]int // from store.People
+	Names      bool                      // if the report could have any
 }
 
 // scales gives those that the report has numbers for.
 func (v view) scales() []scale {
-	return slices.DeleteFunc(slices.Clone(scales), func(s scale) bool { return s.By == byPeople && len(v.People) == 0 })
+	return slices.DeleteFunc(slices.Clone(scales), func(s scale) bool { return s.By == byPeople && !v.Names })
 }
 
 // mapOf gives nil if there are no files in the folder.
@@ -122,7 +123,7 @@ func mapOf(files []score.Measured, toFix []score.File, v view) *fileMap {
 			chosen = s
 		}
 	}
-	m := &fileMap{by: chosen.By, Says: chosen.Says, People: len(v.People) > 0, Path: pathTo(folder, chosen.By), Legend: chosen.legend(), Hidden: max(0, len(files)-mostOnMap)}
+	m := &fileMap{by: chosen.By, Says: chosen.Says, People: v.Names, Path: pathTo(folder, chosen.By), Legend: chosen.legend(), Hidden: max(0, len(files)-mostOnMap)}
 	for _, s := range v.scales() {
 		choice := link{Name: s.Name}
 		if s.By != chosen.By {
