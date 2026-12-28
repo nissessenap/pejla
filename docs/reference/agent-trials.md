@@ -119,6 +119,7 @@ About 39,000 of the tokens are there before an agent does anything.
 - **Leaving a problem in the list worked.** Both agents left the five arguments, didn't accept them, and said why.
 - **Accepting worked, but reviewers didn't like it in a small fix.** Neither agent split `Walk`. Both accepted it, with almost the same words as the example in the skill. Both reviewers wanted
   the `//nolint` out of a change of one word. One agent also removed two needless `if`s first, which took complexity from 33 to 31, and both reviewers wanted that in a change of its own.
+  After this, we decided that the skill is not for small fixes.
 - **A clean-up before the feature** came in its own commit each time, as the skill says. Reviewers saw only the whole change. For the better cron version with pejla, both wanted
   the clean-up apart from the feature, and one of them would rather merge a version without pejla because of that.
 - **What got in the way:** `go install ...@main` gave a version from before `--all`, and `--all` can't be limited to some files. In expr it prints 540 lines.
