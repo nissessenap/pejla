@@ -1,0 +1,7 @@
+{{define "problems"}}<ul class="problems">
+{{range .}}<li>
+{{range .Places}}<div>{{if .Link}}<a href="{{.Link}}"><code>{{.Name}}</code></a>{{else}}<code>{{.Name}}</code>{{end}}{{with .Accepted}} accepted: {{.Reason}}{{end}}</div>
+{{end}}<ul>{{range .Problems}}<li><strong>{{label .Rule}} {{.Value}}</strong>, should be below {{.Limit}}{{with index .Places 0}}{{if .Line}}, see line {{.Line}}{{end}}{{end}}</li>{{end}}</ul>
+</li>
+{{end}}</ul>
+{{end}}

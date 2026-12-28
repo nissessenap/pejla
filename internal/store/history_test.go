@@ -126,3 +126,25 @@ func TestHistoryWithOddDates(t *testing.T) {
 		t.Errorf("two at the same time: %+v", got)
 	}
 }
+
+func TestFileHistory(t *testing.T) {
+	s, _ := open(t)
+	saveAt(t, s, 1, 1, "first", 30, "a.go")
+	saveAt(t, s, 1, 2, "without", 20, "b.go")
+	saveAt(t, s, 1, 3, "last", 10, "a.go", "b.go")
+	saveAt(t, s, 2, 1, "other", 5, "a.go")
+	points, err := s.FileHistory(t.Context(), 1, "a.go", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := ""
+	for _, p := range points {
+		got += fmt.Sprintf("%s: %d problems, %d lines, %d linters\n", p.Commit, len(p.Problems), p.Lines, len(p.Linters))
+	}
+	if want := "first: 1 problems, 90 lines, 1 linters\nlast: 1 problems, 90 lines, 1 linters\n"; got != want {
+		t.Errorf("got %s", got)
+	}
+	if points, err := s.FileHistory(t.Context(), 1, `"nope`, now); err != nil || len(points) != 0 {
+		t.Errorf("%v %v", points, err)
+	}
+}

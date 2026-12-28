@@ -1,0 +1,21 @@
+{{template "top" (print .Name " · pejla")}}
+<main>
+<p class="back"><a href="/">All repos</a> / <a href="{{.To}}">{{.Repo}}</a></p>
+<h1><code>{{.Name}}</code></h1>
+<p class="intro">In commit <code>{{.Commit}}</code> from {{.Date}}.{{if .Link}} <a href="{{.Link}}">See the code</a>.{{end}}</p>
+
+<dl class="scores">
+<div class="total"><dt>Score</dt><dd>{{.Score}}</dd>{{with .Trend}}<dd class="change">{{.Change}}</dd>{{end}}</div>
+<div><dt>Commits in 12 months</dt><dd>{{.Commits}}</dd></div>
+<div><dt>Lines</dt><dd>{{.Lines}}</dd></div>
+</dl>
+
+<h2>The last 12 months</h2>
+{{with .Trend}}<p class="intro">The score of this file. The change above is since {{.First.Date}}.{{template "mixed" .}}</p>
+{{template "trend" .}}{{else}}<p class="intro">A trend needs at least two commits from the last 12 months with this file in them, and the same name.</p>
+{{end}}
+<h2>Problems</h2>
+{{if .Groups}}{{template "problems" .Groups}}{{else}}<p class="intro">None.</p>{{end}}
+</main>
+</body>
+</html>

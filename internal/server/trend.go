@@ -28,6 +28,7 @@ type trend struct {
 	Line        string // for the d of an SVG path
 	Ticks       []tick // from the top
 	Few         bool
+	SizeName    string
 	Mixed       bool // the first and the last were measured with different versions
 
 	Width, Height int
@@ -35,7 +36,7 @@ type trend struct {
 
 type point struct {
 	Date, Commit, Score string
-	Functions           int
+	Size                int
 	X, Y                float64
 }
 
@@ -44,11 +45,31 @@ type tick struct {
 	Y     float64
 }
 
-// trendOf gives nil if there is nothing to compare: fewer than two scores, or none for the last report.
-func trendOf(history []store.Point) *trend {
-	all := history
-	history = scored(all)
-	if len(history) < 2 || history[len(history)-1].Commit != all[len(all)-1].Commit {
+// measured is a repo or a file in one commit.
+type measured struct {
+	Commit  string
+	Time    time.Time
+	Score   float64
+	Size    int // for people to see if the score changed because this did
+	Linters []format.Linter
+}
+
+// repoTrend gives nil if there is nothing to compare: fewer than two scores, or none for the last report.
+func repoTrend(history []store.Point) *trend {
+	var all []measured
+	for _, p := range scored(history) {
+		total, _ := p.Health.Total()
+		all = append(all, measured{p.Commit, p.Time, total, p.Health.Functions, p.Linters})
+	}
+	if len(all) == 0 || all[len(all)-1].Commit != history[len(history)-1].Commit {
+		return nil
+	}
+	return trendOf(all, "Functions")
+}
+
+// trendOf gives nil if there are fewer than two.
+func trendOf(history []measured, sizeName string) *trend {
+	if len(history) < 2 {
 		return nil
 	}
 	first, last := history[0], history[len(history)-1]
@@ -60,15 +81,14 @@ func trendOf(history []store.Point) *trend {
 	}
 	t := &trend{
 		Ticks: ticks, Few: len(history) <= fewPoints, Mixed: otherVersion(first.Linters, last.Linters),
-		Change: change(text(first.Health.Total()), text(last.Health.Total())), Width: trendWidth, Height: trendHeight,
+		SizeName: sizeName, Change: change(text(first.Score, true), text(last.Score, true)), Width: trendWidth, Height: trendHeight,
 	}
 	var line strings.Builder
 	for i, h := range history {
-		total, ok := h.Health.Total()
 		p := point{
-			Date: h.Time.UTC().Format(layout), Commit: h.Commit[:12], Score: text(total, ok), Functions: h.Health.Functions,
+			Date: h.Time.UTC().Format(layout), Commit: h.Commit[:12], Score: text(h.Score, true), Size: h.Size,
 			X: tenth(trendWidth * float64(h.Time.Sub(first.Time)) / float64(last.Time.Sub(first.Time))),
-			Y: tenth(trendHeight * (top - total) / (top - bottom)),
+			Y: tenth(trendHeight * (top - h.Score) / (top - bottom)),
 		}
 		command := "L"
 		if i == 0 {
@@ -100,11 +120,10 @@ func scored(history []store.Point) []store.Point {
 }
 
 // ticksFor covers all the scores, but at least two steps of the scale, so that a small change doesn't look like a large one.
-func ticksFor(history []store.Point) []tick {
+func ticksFor(history []measured) []tick {
 	lowest, highest := 10.0, 1.0
 	for _, p := range history {
-		total, _ := p.Health.Total()
-		lowest, highest = min(lowest, total), max(highest, total)
+		lowest, highest = min(lowest, p.Score), max(highest, p.Score)
 	}
 	bottom, top, step := int(math.Floor(lowest)), int(math.Ceil(highest)), 1
 	if top-bottom < 2 {
@@ -141,7 +160,7 @@ func change(before, after string) string {
 
 // addTrend also says how much each category has changed.
 func (d *details) addTrend(history []store.Point) {
-	d.Trend = trendOf(history)
+	d.Trend = repoTrend(history)
 	if d.Trend == nil {
 		return
 	}

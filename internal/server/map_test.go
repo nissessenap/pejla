@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/identity"
 	"github.com/NissesSenap/pejla/internal/score"
 )
@@ -35,24 +34,22 @@ func describe(m *fileMap) string {
 
 func TestMapOf(t *testing.T) {
 	files := []score.Measured{{Name: "a/busy.go", Lines: 100, Commits: 30, Problems: 1}, {Name: "a/b/bad.go", Lines: 50, Commits: 2, Problems: 6}, {Name: "ab/quiet.go", Lines: 10, Problems: 1}}
-	// A copy in bad.go is also in busy.go, which has nothing else to fix.
-	shared := format.Problem{Places: []format.Place{{File: "a/b/bad.go"}, {File: "a/busy.go"}}}
-	toFix := []score.File{{Name: "a/b/bad.go", Commits: 2, Problems: []format.Problem{shared}}, {Name: "ab/quiet.go"}}
+	toFix := []score.File{{Name: "a/b/bad.go", Commits: 2}, {Name: "ab/quiet.go"}}
 	for _, c := range []struct{ folder, by, want string }{
 		// Nobody changes quiet.go, so it isn't one to start with.
 		{"", "unknown", `commits
-a/busy.go level 4, 1 problems, first false, to "#fix-1"
-a/b/bad.go level 1, 6 problems, first true, to "#fix-1"
-ab/quiet.go level 0, 1 problems, first false, to "#fix-2"`},
+a/busy.go level 4, 1 problems, first false, to "/repos/7/file?path=a%2Fbusy.go"
+a/b/bad.go level 1, 6 problems, first true, to "/repos/7/file?path=a%2Fb%2Fbad.go"
+ab/quiet.go level 0, 1 problems, first false, to "/repos/7/file?path=ab%2Fquiet.go"`},
 		{"a", "problems", `problems
-a/busy.go level 1, 1 problems, first false, to "#fix-1"
-a/b/bad.go level 3, 6 problems, first true, to "#fix-1"`},
+a/busy.go level 1, 1 problems, first false, to "/repos/7/file?path=a%2Fbusy.go"
+a/b/bad.go level 3, 6 problems, first true, to "/repos/7/file?path=a%2Fb%2Fbad.go"`},
 	} {
-		if got := describe(mapOf(files, toFix, c.folder, c.by)); got != c.want {
+		if got := describe(mapOf(files, toFix, view{7, c.folder, c.by})); got != c.want {
 			t.Errorf("%q: got %s", c.folder, got)
 		}
 	}
-	if mapOf(files, toFix, "a/b/bad.go", "") != nil || mapOf(nil, nil, "", "") != nil {
+	if mapOf(files, toFix, view{Folder: "a/b/bad.go"}) != nil || mapOf(nil, nil, view{}) != nil {
 		t.Error("a map without files")
 	}
 }
@@ -84,7 +81,7 @@ func TestMapOfTooManyFiles(t *testing.T) {
 		{"x", "commits", []string{"x/fix/me.go", "x/hot/0.go"}, []link{hot, old}},
 		{"", "problems", []string{"x/fix/me.go", "x/old/bad.go"}, []link{{"x", mapLink("x", "problems")}}},
 	} {
-		m := mapOf(files, toFix, c.folder, c.by)
+		m := mapOf(files, toFix, view{7, c.folder, c.by})
 		if got := []string{m.Files[0].Name, m.Files[1].Name}; !slices.Equal(got, c.first) {
 			t.Errorf("%s: %v come first", c.by, got)
 		}
@@ -107,7 +104,7 @@ func TestHiddenFilesOnPage(t *testing.T) {
 		"":  `3 more are left out, in <a href="?by=commits&amp;in=x#map"><code>x</code></a>.`,
 	} {
 		var page strings.Builder
-		if err := templates.ExecuteTemplate(&page, "map", mapOf(files, nil, folder, "commits")); err != nil {
+		if err := templates.ExecuteTemplate(&page, "map", mapOf(files, nil, view{Folder: folder})); err != nil {
 			t.Fatal(err)
 		}
 		if !strings.Contains(page.String(), want) {
@@ -118,7 +115,7 @@ func TestHiddenFilesOnPage(t *testing.T) {
 
 // git can't have both, but a report can.
 func TestMapOfFileAndFolderWithTheSameName(t *testing.T) {
-	m := mapOf([]score.Measured{{Name: "a", Lines: 1}, {Name: "a/b.go", Lines: 1}}, nil, "", "")
+	m := mapOf([]score.Measured{{Name: "a", Lines: 1}, {Name: "a/b.go", Lines: 1}}, nil, view{})
 	if smallest := min(m.Files[0].R, m.Files[1].R); smallest == 0 {
 		t.Errorf("got %+v", m)
 	}
@@ -136,7 +133,7 @@ func TestMapOnPage(t *testing.T) {
 	f := newFixture(t)
 	f.save(t, identity.Run{RepoID: 7, Repo: "acme/shop", ID: 1, Attempt: 1}, time.Now())
 	f.look(t, "/repos/7", []string{
-		`<title>shop/a#b?.go: 3 problems, 7 commits in 12 months, 90 lines</title>`, `class="file level-2 first"`, `href="#fix-1"`, `id="fix-1"`,
+		`<title>shop/a#b?.go: 3 problems, 7 commits in 12 months, 90 lines</title>`, `class="file level-2 first"`, `href="/repos/7/file?path=shop%2Fa%23b%3F.go"`,
 		`href="?by=commits&amp;in=shop#map"`, `<strong aria-current="true">Commits</strong>`, "<title>b.go: 1 problem, 0 commits",
 	}, []string{`aria-label="Folder"`, `style="`})
 	f.look(t, "/repos/7?in=shop&by=problems", []string{`class="file level-2 first"`, `<strong aria-current="true">shop</strong>`}, []string{"<title>b.go"})

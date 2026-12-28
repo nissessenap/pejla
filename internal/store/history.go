@@ -98,3 +98,54 @@ func (s *Store) History(ctx context.Context, repo int64, now time.Time, most int
 	})
 	return history, err
 }
+
+// FilePoint is a file in one report.
+type FilePoint struct {
+	Commit   string
+	Time     time.Time // of the commit
+	Linters  []format.Linter
+	Lines    int              // to the end of the last function or problem
+	Problems []format.Problem // that have a place in the file
+}
+
+// mostOfFile is fewer reports than for a repo, as all of each must be read.
+const mostOfFile = 60
+
+// FileHistory gives one file in the reports that History gives, without those that don't have it. A file that was renamed is
+// a new one.
+func (s *Store) FileHistory(ctx context.Context, repo int64, file string, now time.Time) ([]FilePoint, error) {
+	history, err := s.History(ctx, repo, now, mostOfFile)
+	if err != nil {
+		return nil, err
+	}
+	var commits []string
+	for _, p := range history[repo] {
+		commits = append(commits, p.Commit)
+	}
+	rows, err := s.db.Query(ctx, `
+		SELECT commit, jsonb_path_query_array(document, '$.report.problems[*] ? (@.places[*].file == $file)', name),
+			greatest(0,
+				(SELECT max(line::bigint) FROM jsonb_path_query(document, '$.report.functions[*] ? (@.file == $file).last_line', name) line),
+				(SELECT max(line::bigint) FROM jsonb_path_query(document, '$.report.problems[*].places[*] ? (@.file == $file).last_line', name) line))
+		FROM reports, jsonb_build_object('file', $3::text) name WHERE repo_id = $1 AND commit = ANY($2)`, repo, commits, file)
+	if err != nil {
+		return nil, err
+	}
+	found := map[string]FilePoint{}
+	var p FilePoint
+	if _, err := pgx.ForEachRow(rows, []any{&p.Commit, &p.Problems, &p.Lines}, func() error {
+		found[p.Commit] = p
+		p = FilePoint{} // so that the next one gets problems of its own
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	var points []FilePoint
+	for _, h := range history[repo] {
+		if p := found[h.Commit]; p.Lines > 0 {
+			p.Time, p.Linters = h.Time, h.Linters
+			points = append(points, p)
+		}
+	}
+	return points, nil
+}
