@@ -51,7 +51,7 @@ jobs:
       - run: scripts/build-program.sh "$VERSION" ${{ matrix.os }} amd64 dist
       - if: matrix.os != 'windows' # not built for ARM, as nobody has asked for it and the compiler isn't in Ubuntu
         run: scripts/build-program.sh "$VERSION" ${{ matrix.os }} arm64 dist
-      - uses: actions/upload-artifact@v7.0.1
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: programs-${{ matrix.os }}
           path: dist
