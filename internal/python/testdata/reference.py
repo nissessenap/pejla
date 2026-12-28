@@ -102,15 +102,32 @@ class File:
             return line, column
         return line, len(self.lines[line - 1].encode()[:column].decode())
 
-    def text(self, node):
+    def between(self, *place):
         """On one line, and without comments. A # in a string is not seen as such, but then the test fails."""
-        first, start = self.place(node.lineno, node.col_offset)
-        last, end = self.place(node.end_lineno, node.end_col_offset)
+        first, start = self.place(*place[:2])
+        last, end = self.place(*place[2:])
         lines = self.lines[first - 1 : last]
         lines[-1] = lines[-1][:end]
         lines[0] = lines[0][start:]
         code = "\n".join(lines)
         return " ".join(re.sub("#.*", "", code).split())
+
+    def type_text(self, annotation):
+        """Without the values in Literal and Annotated."""
+        cuts = []
+        for n in ast.walk(annotation):
+            name = isinstance(n, ast.Subscript) and ast.unparse(n.value).split(".")[-1]
+            if name == "Literal":
+                cuts.append((n.value.end_lineno, n.value.end_col_offset, n.end_lineno, n.end_col_offset))
+            elif name == "Annotated" and isinstance(n.slice, ast.Tuple):
+                first = n.slice.elts[0]
+                cuts.append((first.end_lineno, first.end_col_offset, n.end_lineno, n.end_col_offset - 1))
+        line, column, text = annotation.lineno, annotation.col_offset, ""
+        for cut in sorted(cuts):
+            if cut[:2] >= (line, column):
+                text += self.between(line, column, *cut[:2])
+                line, column = cut[2:]
+        return text + self.between(line, column, annotation.end_lineno, annotation.end_col_offset)
 
     def nesting(self, node, depth=0):
         deepest = (depth, node.lineno) if isinstance(node, LEVELS) else (0, 0)
@@ -156,7 +173,7 @@ class File:
         line = self.lines[function.lineno - 1]
         return {
             "name": name,
-            "parameters": [self.text(p.annotation) if p.annotation else "" for p in parameters],
+            "parameters": [self.type_text(p.annotation) if p.annotation else "" for p in parameters],
             "doc_line": self.doc_line(function),
             "first_line": function.lineno,
             "column": 1 + len(line[: self.place(function.lineno, function.col_offset)[1]].encode("utf-16-le")) // 2,

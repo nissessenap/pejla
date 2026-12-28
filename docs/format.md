@@ -104,7 +104,7 @@ Low Cohesion, functions in the same file that have nothing to do with each other
   Which lines the place has in Go is [below](#where-it-comes-from). For the other languages it's open.
 - **`name`** has what is around the function, such as `Session.send` for a method in a class, `outer.inner` for a function inside another, or `(*Server).Start` in Go. In TypeScript,
   a function kept in a variable or property gets its name.
-- **`parameters`** has the types. In languages where a type can be left out, it's `""` for a parameter without one.
+- **`parameters`** has the types. In languages where a type can be left out, it's `""` for a parameter without one. In Python, `Literal["a"]` is `Literal` and `Annotated[int, b]` is `Annotated[int]`, as the rest is values and not types.
 - **Nesting counts from the start of the function,** not from an `if` around it.
 - **Matching a function with an older version,** when its lines can have changed, uses file, name and `parameters`. If those are equal, as for two `init` in one Go file, their order decides.
 - **A function without a name has `""`,** which the CLI shows with its column, as `(no name, column 16)`, and adds nothing to the names of those inside it. No `function` at all means that the place is not in one that is listed.

@@ -94,7 +94,7 @@ func TestUnreadableSyntax(t *testing.T) {
 
 var validIn = regexp.MustCompile(`^// Valid in Go ([\d.]+), but not in ([\d.]+)\.\n`)
 
-// The first line of each file says which version its code is new in. compile-scala.sh does the same for Scala.
+// The first line of each file says which version its code is new in. compile-scala.sh and compile-python.sh do the same for theirs.
 func TestGoVersionsAreNew(t *testing.T) {
 	for _, file := range versionFiles(t, "go/*.go") {
 		t.Run(file, func(t *testing.T) {

@@ -32,7 +32,7 @@ Only what is final in a version is tested, not what it calls preview or experime
 
 **Every Monday, [a job](../.github/workflows/language-versions.yml) compares these files with what each project maintains,** according to [endoflife.date](https://endoflife.date). It opens an issue if a version is new or no longer maintained, and closes it when nothing is left.
 
-**To add a version or a language:** add `<language>/<version>.<suffix>`, and write above each function what pejla should say. [versions_test.go](../cmd/pejla/versions_test.go) finds the file by itself. For a new language, also check the files with its compiler, as `compile-scala.sh` does. If endoflife.date doesn't have the language, say in `compare-maintained.sh` where to look instead. To drop a version, delete its file.
+**To add a version or a language:** add `<language>/<version>.<suffix>`, and write above each function what pejla should say. [versions_test.go](../cmd/pejla/versions_test.go) finds the file by itself. For a new language, also check the files with its compiler, as `compile-scala.sh` and `compile-python.sh` do. If endoflife.date doesn't have the language, say in `compare-maintained.sh` where to look instead. To drop a version, delete its file.
 
 ## Scala
 
@@ -91,13 +91,16 @@ We also compared once with Python's own parser on Home Assistant (`home-assistan
 
 **Valid code that pejla can't read:**
 
+- A type with more after its square brackets: `x: a[b][c]`, `x: a[b](c)` or `x: a[b] or c`. `a[b] | c` works.
 - A type with both a comma and a colon in square brackets, `x: a[:, b:c]`, or with only a colon, `x: a[:]`. In 1 of the 9,954 files, a test in Python itself. It works outside types.
+- What the table below takes care of, when it's in an f-string: `f"{a[*(b)]}"`.
+- `a[*lambda: b]` and `[*(a), b] = c`.
 - Files that aren't UTF-8, also when a comment in them says which encoding they have.
 
 **Broken code can be read as if it were valid.** We broke 2,500 files on purpose, and Python rejected 1,627 of them. pejla accepted 10 of those, such as `f(a=1, b)`. Python finds that when it runs, so it only matters for code that doesn't work.
 Wrong indentation and brackets are errors, as pejla checks those itself. tree-sitter alone lets much of it pass.
 
-**Python 2 is an error** where the syntax isn't valid in Python 3, such as `print "a"`.
+**Python 2 is an error** where the syntax isn't valid in Python 3, such as `print "a"`, `a <> b` and `0777`.
 
 **Not measured:** code directly in a file or a class, and a `lambda` that isn't in a function. Generated files are measured, as Python has no fixed text that says so. You can [leave them out](guide.md#leave-out-files), for example with `'**/*_pb2.py'`.
 
@@ -110,7 +113,8 @@ Wrong indentation and brackets are errors, as pejla checks those itself. tree-si
 | `case +1` and `case A(_=1)` | 3.15 for the first | Not searched for |
 | Defaults for type parameters, `def f[T = int]` | 3.13 | [#346](https://github.com/tree-sitter/tree-sitter-python/issues/346) |
 | `a[*b, *(c)]` | 3.11 | Not searched for |
-| Lines in brackets, and comments, that are indented less than the code around them | Always valid | Not searched for |
+| `match [a]:` and `match (a).b:` | 3.10 | Not searched for |
+| Lines in brackets, comments, and lines after a `\`, that are indented in another way than the code around them | Always valid | Not searched for |
 
 ### Where ruff counts in another way
 

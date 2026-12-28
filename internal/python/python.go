@@ -4,6 +4,9 @@ package python
 import (
 	"errors"
 	"fmt"
+	"regexp"
+	"slices"
+	"strings"
 	"unicode/utf8"
 
 	sitter "github.com/tree-sitter/go-tree-sitter"
@@ -39,9 +42,9 @@ func read(file files.File) (*measure.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	comments := map[int]bool{} // not from the tree, as prepare takes them away
+	comments := map[int]bool{} // not from the tree, as tree-sitter gets the code without them
 	for _, p := range pieces {
-		if isComment(p) {
+		if strings.HasPrefix(p.Text, "#") {
 			comments[p.Line] = true
 		}
 	}
@@ -53,21 +56,39 @@ func parse(code []byte, pieces []copies.Piece) (*syntax.Node, error) {
 	if !utf8.Valid(code) {
 		return nil, errors.New("not UTF-8, which is the only encoding that pejla reads")
 	}
-	prepared, err := prepare(code, pieces)
+	tokens, err := tokensIn(string(code), pieces)
 	if err != nil {
 		return nil, err
 	}
-	root, err := syntax.Parse(parser, code, prepared)
+	prepared, err := prepare(code, tokens)
+	if err != nil {
+		return nil, err
+	}
+	root, err := syntax.Parse(parser, withoutComments(code, pieces), prepared)
 	if err != nil {
 		return nil, fmt.Errorf("%w. If Python can run it, it can be a known gap in docs/languages.md", err)
 	}
 	return root, check(root)
 }
 
+// withoutComments has spaces instead of them, and of each \ at the end of a line.
+func withoutComments(code []byte, pieces []copies.Piece) []byte {
+	code = slices.Clone(code)
+	for _, p := range pieces {
+		if !p.IsToken {
+			copy(code[p.Offset:], strings.Repeat(" ", len(strings.TrimRight(p.Text, "\r\n"))))
+		}
+	}
+	return code
+}
+
 // check gives an error for what tree-sitter reads but Python 3 doesn't.
 func check(n *syntax.Node) error {
 	if isPython2(n) {
 		return fmt.Errorf("%d:%d: this is Python 2, and pejla only reads Python 3", n.FirstLine, n.Column())
+	}
+	if n.Kind == "constrained_type" && n.Parent.Parent.Kind != "type_parameter" { // x: a: b
+		return fmt.Errorf("%d:%d: a type can't have a colon outside brackets", n.FirstLine, n.Column())
 	}
 	if n.Kind == "try_statement" && n.Child("except_clause") == nil && n.Child("finally_clause") == nil {
 		return fmt.Errorf("%d:%d: a try without except or finally", n.FirstLine, n.Column())
@@ -80,8 +101,16 @@ func check(n *syntax.Node) error {
 	return nil
 }
 
+var oldNumber = regexp.MustCompile(`^(0[0_]*[1-9][0-9_]*|.*[lL])$`)
+
 func isPython2(n *syntax.Node) bool {
 	switch n.Kind {
+	case "<>":
+		return true
+	case "integer": // 0777 and 10L
+		return oldNumber.MatchString(n.Text)
+	case "string": // ur"a"
+		return strings.HasPrefix(strings.ToLower(n.Text), "ur")
 	case "print_statement", "exec_statement": // print >>a, b is valid, but does something else
 		return n.Child("chevron") == nil
 	case "expression_list": // raise A, "b"

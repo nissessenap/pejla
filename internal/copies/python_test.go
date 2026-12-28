@@ -28,6 +28,8 @@ func TestPythonTokens(t *testing.T) {
 		{`f"{{" "}" a`, []string{`f"{{"`, `"}"`, "a"}},
 		{`f"{ {1: "}"}[1] }" a`, []string{`f"{ {1: "}"}[1] }"`, "a"}},
 		{`f"{(lambda: "a")()!r:>5}" b`, []string{`f"{(lambda: "a")()!r:>5}"`, "b"}},
+		{`f"{a:\"}" 'b'`, []string{`f"{a:\"}"`, "'b'"}},
+		{`f"{a["b:c"]}" d`, []string{`f"{a["b:c"]}"`, "d"}},
 		{`f"\N{DASH}{a}\{b}" c`, []string{`f"\N{DASH}{a}\{b}"`, "c"}},
 		{`rf"\N{"a"}" b`, []string{`rf"\N{"a"}"`, "b"}},
 		{`"{" a`, []string{`"{"`, "a"}},

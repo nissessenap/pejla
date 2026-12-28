@@ -3,47 +3,125 @@ package python
 import (
 	"errors"
 	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/NissesSenap/pejla/internal/copies"
+	"github.com/NissesSenap/pejla/internal/files"
 )
+
+// token is a word, a sign or a string.
+type token struct {
+	copies.Piece
+	isFirst     bool   // on its line, which doesn't go on from the one before
+	indentation string // the spaces and tabs before it, if it's first
+}
+
+func (t token) isString() bool { return strings.ContainsAny(t.Text, `"'`) }
+
+// endsValue says if a [ after it gets something from a value, and doesn't start a list.
+func (t token) endsValue() bool {
+	isPattern := t.isFirst && t.Text == "case"
+	return t.Bracket() == -1 || t.isString() || word.MatchString(t.Text) && !keywords[t.Text] && !isPattern
+}
+
+var word = regexp.MustCompile(`^[\pL\pN_]+$`)
+
+// keywords are those that a list can come after.
+var keywords = map[string]bool{
+	"and": true, "assert": true, "await": true, "del": true, "elif": true, "else": true, "except": true, "for": true, "from": true, "if": true, "in": true, "is": true,
+	"lambda": true, "not": true, "or": true, "raise": true, "return": true, "while": true, "with": true, "yield": true,
+}
 
 // layout checks indentation and brackets in the same way as Python does.
 type layout struct {
-	code    string
-	levels  []indentation // the one of each block that we are in
-	open    []copies.Piece
-	last    copies.Piece // the last token
-	goesOn  bool         // there is a \ at the end of the line
-	started bool
+	code   string
+	levels []indentation // the one of each block that we are in
+	open   []token
+	last   token // the last one
+	goesOn goesOn
+}
+
+// goesOn is for a \ at the end of a line.
+type goesOn struct {
+	line   int    // the one after it, or 0
+	indent string // if there is nothing before the \, the spaces there are what counts
+	alone  bool
 }
 
 // indentation is how far in a line starts, with a tab as up to 8 spaces and as 1. Python compares both, so that
 // the code means the same whatever a tab is.
 type indentation struct{ wide, narrow int }
 
-func (l *layout) add(p copies.Piece) error {
-	if !p.IsToken {
-		l.goesOn = l.goesOn || strings.HasPrefix(p.Text, "\\")
-		return nil
-	}
-	isFirst := !l.started || p.Line > l.last.LastLine()
-	if isFirst && !l.goesOn && len(l.open) == 0 {
-		if err := l.newLine(p); err != nil {
-			return fmt.Errorf("%d: %w", p.Line, err)
+// tokensIn gives an error if the indentation, a bracket or a space is wrong, as tree-sitter lets much of that pass.
+func tokensIn(code string, pieces []copies.Piece) ([]token, error) {
+	l := layout{code: code, levels: []indentation{{}}}
+	var all []token
+	end := 0 // of the piece before
+	for _, p := range append(slices.Clone(pieces), copies.Piece{Offset: len(code)}) {
+		if space := strings.Trim(code[end:p.Offset], " \t\f\r\n"+files.ByteOrderMark); space != "" {
+			return nil, fmt.Errorf("%d: %q is not a space in Python", max(p.Line, 1), space)
+		}
+		end = p.Offset + len(p.Text)
+		switch {
+		case p.IsToken:
+			t, err := l.add(p)
+			if err != nil {
+				return nil, err
+			}
+			all = append(all, t)
+		case strings.HasPrefix(p.Text, "\\"):
+			l.lineGoesOn(p)
 		}
 	}
-	l.last, l.goesOn, l.started = p, false, true
-	return l.bracket(p)
+	return all, l.end()
 }
 
-// isFurtherOut is for a token in brackets that is first on its line, and less indented than the statement. Then tree-sitter
-// can think that the statement ends before it.
-func (l *layout) isFurtherOut(p copies.Piece) bool {
-	return p.IsToken && len(l.open) > 0 && p.Line > l.last.LastLine() && l.indentationOf(p).wide < l.innermost().wide
+func (l *layout) lineGoesOn(p copies.Piece) {
+	before := goesOn{}
+	if l.goesOn.line == p.Line {
+		before = l.goesOn
+	} else if len(l.open) == 0 && p.Line > l.last.LastLine() {
+		before = goesOn{indent: l.before(p), alone: true}
+	}
+	before.line = p.Line + 1
+	l.goesOn = before
 }
 
-func (l *layout) bracket(p copies.Piece) error {
+func (l *layout) add(p copies.Piece) (token, error) {
+	t := token{Piece: p}
+	if t.Text == "`" { // tree-sitter doesn't say that it's there
+		return t, fmt.Errorf("%d:%d: this is Python 2, and pejla only reads Python 3", p.Line, p.Column)
+	}
+	if t.isFirst = l.startsLine(p); t.isFirst {
+		t.indentation = l.before(p)
+		if l.goesOn.line == p.Line {
+			t.indentation = l.goesOn.indent
+		}
+		if err := l.newLine(indentationOf(t.indentation)); err != nil {
+			return t, fmt.Errorf("%d: %w", p.Line, err)
+		}
+	}
+	l.last, l.goesOn = t, goesOn{}
+	return t, l.bracket(t)
+}
+
+// startsLine is not for a line that goes on from the one before.
+func (l *layout) startsLine(p copies.Piece) bool {
+	if len(l.open) > 0 {
+		return false
+	}
+	if l.goesOn.line == p.Line {
+		return l.goesOn.alone
+	}
+	return p.Line > l.last.LastLine()
+}
+
+// before gives what is before the first piece on a line.
+func (l *layout) before(p copies.Piece) string { return l.code[p.Offset-p.Column+1 : p.Offset] }
+
+func (l *layout) bracket(p token) error {
 	switch p.Bracket() {
 	case 1:
 		l.open = append(l.open, p)
@@ -60,11 +138,10 @@ func (l *layout) bracket(p copies.Piece) error {
 func closes(open, closing string) bool { return strings.Contains("() [] {}", open+closing) }
 
 // newLine is for the first token of a statement.
-func (l *layout) newLine(p copies.Piece) error {
+func (l *layout) newLine(at indentation) error {
 	if l.expectsValue() {
 		return errors.New("the line before is not finished")
 	}
-	at := l.indentationOf(p)
 	if l.expectsBlock() {
 		if !l.innermost().isLess(at) {
 			return errors.New("expected an indented block")
@@ -106,10 +183,9 @@ func (i indentation) isLess(other indentation) bool {
 	return i.wide < other.wide && i.narrow < other.narrow
 }
 
-// indentationOf is for the first token on a line.
-func (l *layout) indentationOf(p copies.Piece) indentation {
+func indentationOf(spaces string) indentation {
 	var in indentation
-	for _, r := range l.code[p.Offset-p.Column+1 : p.Offset] {
+	for _, r := range spaces {
 		switch r {
 		case ' ':
 			in = indentation{in.wide + 1, in.narrow + 1}

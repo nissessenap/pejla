@@ -90,7 +90,7 @@ func (f function) types() []string {
 	types := []string{}
 	for _, p := range f.parameters() {
 		if t := p.Get("type"); t != nil {
-			types = append(types, strings.Join(strings.Fields(t.TextWithoutComments()), " "))
+			types = append(types, typeText(t.Text))
 		} else {
 			types = append(types, "")
 		}
@@ -100,7 +100,7 @@ func (f function) types() []string {
 
 // parameters is without the self or cls of a method, as the one who calls it doesn't write that.
 func (f function) parameters() []*syntax.Node {
-	all := slices.DeleteFunc(f.Get("parameters").NamedChildren(), func(c *syntax.Node) bool { return c.Kind == "line_continuation" })
+	all := f.Get("parameters").NamedChildren()
 	if len(all) > 0 && f.isMethod() && !strings.HasPrefix(all[0].Text, "*") { // *args can have it too, and a * alone means that there is none
 		all = all[1:]
 	}

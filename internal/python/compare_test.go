@@ -57,10 +57,25 @@ func needTools(t *testing.T) {
 	}
 }
 
-// TestSameAsPythonAndRuff is for all the syntax that we could think of, with a file for what each version of Python added.
+// TestSameAsPythonAndRuff is for all the syntax that we could think of.
 func TestSameAsPythonAndRuff(t *testing.T) {
 	needTools(t)
 	compare(t, "testdata/same", map[string]string{"plus.py": "ruff can't read it"})
+}
+
+// TestSameAsPythonAndRuffInVersions is for what each version of Python added.
+func TestSameAsPythonAndRuffInVersions(t *testing.T) {
+	needTools(t)
+	const dir = "../../cmd/pejla/testdata/versions/python"
+	unreadable, err := filepath.Glob(dir + "/unreadable/*.py")
+	if err != nil {
+		t.Fatal(err)
+	}
+	known := map[string]string{}
+	for _, name := range unreadable {
+		known["unreadable/"+filepath.Base(name)] = "unreadable"
+	}
+	compare(t, dir, known)
 }
 
 // TestSameAsPythonAndRuffInRepos is for real code: every folder in PEJLA_PYTHON_REPOS. known.txt has the files where they differ.

@@ -3,6 +3,8 @@ package copies
 import (
 	"fmt"
 	"strings"
+
+	"github.com/NissesSenap/pejla/internal/files"
 )
 
 // Piece is a comment, or a token: a word, a sign or a string.
@@ -19,8 +21,9 @@ func (p Piece) LastLine() int { return p.Line + strings.Count(p.Text, "\n") }
 // Pieces gives all there is in the code but spaces.
 func (l Language) Pieces(code string) ([]Piece, error) {
 	var all []Piece
-	line, lineStart := 1, 0
-	for at := 0; at < len(code); {
+	start := len(code) - len(strings.TrimPrefix(code, files.ByteOrderMark))
+	line, lineStart := 1, start
+	for at := start; at < len(code); {
 		n, isToken := l.next(code[at:])
 		if n == unclosed {
 			return nil, fmt.Errorf("%d: a string or comment that never ends", line)

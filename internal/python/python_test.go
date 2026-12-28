@@ -80,6 +80,8 @@ func TestLength(t *testing.T) {
 		"def f():\n  '''Text.\n\n  More.'''\n  a":                1,
 		"def f():\n  'a' \"b\"\n  a":                             1,
 		"def f():\n  'Text.'":                                    0,
+		"def f():\n  ('a' # b\n  )\n  c":                         1,
+		"def f():\n  ('a',)":                                     1,
 		"def f():\n  f'text {a}'":                                1,
 		"def f():\n  a\n  'text'":                                2,
 		"def f():\n  a = '''b\n\n  c'''":                         3,
@@ -101,23 +103,26 @@ func TestLength(t *testing.T) {
 func TestFunctions(t *testing.T) {
 	for code, want := range map[string]string{
 		"def f(a, b: int, *c: str, d=1, e: dict[str,\n  int] = {}, **g): pass": `f ["" "int" "str" "" "dict[str, int]" ""] 6`,
-		"def f(a, /, b, *, c): pass":                                 `f ["" "" ""] 3`,
-		"def f(self): pass":                                          `f [""] 1`,
-		"class A:\n  def f(self, a): pass":                           `A.f [""] 1`,
-		"class A:\n  def f(): pass":                                  `A.f [] 0`,
-		"class A:\n  def f(*args): pass":                             `A.f [""] 1`,
-		"class A:\n  def f(*, a): pass":                              `A.f [""] 1`,
-		"class A:\n  @staticmethod\n  def f(a): pass":                `A.f [""] 1`,
-		"class A:\n  @classmethod\n  def f(cls, a): pass":            `A.f [""] 1`,
-		"class A:\n  if a:\n    def f(self, a): pass":                `A.f [""] 1`,
-		"class A:\n  @override\n  def f(self, a): pass":              `A.f [""] <nil>`,
-		"class A:\n  @typing.override # why\n  def f(self, a): pass": `A.f [""] <nil>`,
-		"@overload\ndef f(a: int): ...":                              `f ["int"] <nil>`,
-		"class A:\n  class B:\n    def f(self): pass":                `A.B.f [] 0`,
-		"def f(a):\n  def g(b): pass":                                `f [""] 1, f.g [""] 1`,
-		"class A:\n  def f(self):\n    def g(a): pass":               `A.f [] 0, A.f.g [""] 1`,
-		"def f[T: int = str](a: T) -> T: pass":                       `f ["T"] 1`,
-		"f = lambda a: a":                                            "",
+		"def f(a, /, b, *, c): pass":                                           `f ["" "" ""] 3`,
+		"def f(self): pass":                                                    `f [""] 1`,
+		"class A:\n  def f(self, a): pass":                                     `A.f [""] 1`,
+		"class A:\n  def f(): pass":                                            `A.f [] 0`,
+		"class A:\n  def f(*args): pass":                                       `A.f [""] 1`,
+		"class A:\n  def f(*, a): pass":                                        `A.f [""] 1`,
+		"class A:\n  @staticmethod\n  def f(a): pass":                          `A.f [""] 1`,
+		"class A:\n  @classmethod\n  def f(cls, a): pass":                      `A.f [""] 1`,
+		"class A:\n  if a:\n    def f(self, a): pass":                          `A.f [""] 1`,
+		"class A:\n  @override\n  def f(self, a): pass":                        `A.f [""] <nil>`,
+		"class A:\n  @typing.override # why\n  def f(self, a): pass":           `A.f [""] <nil>`,
+		"@overload\ndef f(a: int): ...":                                        `f ["int"] <nil>`,
+		"class A:\n  class B:\n    def f(self): pass":                          `A.B.f [] 0`,
+		"def f(a):\n  def g(b): pass":                                          `f [""] 1, f.g [""] 1`,
+		"class A:\n  def f(self):\n    def g(a): pass":                         `A.f [] 0, A.f.g [""] 1`,
+		"def f[T: int = str](a: T) -> T: pass":                                 `f ["T"] 1`,
+		"def f(a: int, # b\n  c: d[ # e\n  str]): pass":                        `f ["int" "d[ str]"] 2`,
+		"def f(a: Literal['b'] | None, c: t.Annotated[list[int], d(e)]): pass": `f ["Literal | None" "t.Annotated[list[int]]"] 2`,
+		"def f(a: Annotated[Annotated[Literal[1], 2], 3], b: Annotated): pass": `f ["Annotated[Annotated[Literal]]" "Annotated"] 2`,
+		"f = lambda a: a":                                                      "",
 	} {
 		var got []string
 		for _, f := range measureCode(t, code).Functions {
@@ -139,6 +144,8 @@ func TestLines(t *testing.T) {
 		"\n# a\n# b\ndef f():\n  pass\n\n  # c\nd":                        "2 4:1 5",
 		"# a\n@b\n# c\n@d(\n)\nasync def f(): pass":                       "1 6:1 6",
 		"a # b\n# c\ndef f(): pass":                                       "2 3:1 3",
+		"\uFEFFdef f(): pass":                                             "1 1:1 1",
+		"\uFEFF# a\ndef f(): pass":                                        "1 2:1 2",
 		"# a\n\ndef f(): pass":                                            "3 3:1 3",
 		"class A:\n    # å\n    def f(self): pass":                        "2 3:5 3",
 		"class A:\n    @b\n# further out\n    def f(self):\n        pass": "2 4:5 5",
@@ -171,6 +178,8 @@ func TestAccepted(t *testing.T) {
 		"# pejla:accept arguments; why\n" + many: accepted,
 		"#pejla:accept nesting, arguments; why\n" + many:                                 accepted,
 		"# pejla:accept arguments; why\n@a\n@b.c(\n  1\n)\n" + many:                      accepted,
+		"\uFEFF# pejla:accept arguments; why\n" + many:                                   accepted,
+		"# pejla:accept arguments; why\n@a(b()).c('d')\n@a[0].b\n@(a or b)\n" + many:     accepted,
 		"@a\n# pejla:accept arguments; why\n" + many:                                     accepted,
 		"# pejla:accept arguments; why\nclass A:\n  x = 1\n\n  @staticmethod\n  " + many: accepted,
 		"# pejla:accept arguments; why\ndef f(\n  a, b, c, d, e\n):\n  pass":             accepted,
@@ -268,6 +277,27 @@ func TestBroken(t *testing.T) {
 		"exec 'a' in b":                 "1:1: this is Python 2",
 		"def f((a, b)): pass":           "1:7: this is Python 2",
 		"raise A, 'b'":                  "1:7: this is Python 2",
+		"ur'a'":                         "1:1: this is Python 2",
+		"a = 1 <> 2":                    "this is Python 2",
+		"a = 10L":                       "1:5: this is Python 2",
+		"a = 0777":                      "1:5: this is Python 2",
+		"a = `b`":                       "1:5: this is Python 2",
+		"a =\u00a01":                    "is not a space",
+		"x: a: b":                       "1:4: a type can't have a colon",
+		"[*]":                           "a.py: 1:",
+		"[a, *]":                        "a.py: 1:",
+		"a[*]":                          "a.py: 1:",
+		"a[**b]":                        "a.py: 1:",
+		"[**a for a in b]":              "a.py: 1:",
+		"(**a for a in b)":              "a.py: 1:",
+		"[a, *b for a in b]":            "a.py: 1:",
+		"(+)":                           "a.py: 1:",
+		"def f[T=](): pass":             "1:8: nothing after the =",
+		"def f[T=, S](): pass":          "1:8: nothing after the =",
+		"def f[T=$x](): pass":           "a.py: 1:",
+		"x = lazy import a":             "a.py: 1:",
+		"a \\\n\n  b":                   "3: the indentation",
+		"if a:\n  \\\n    b\n    c":     "4: the indentation", // that of b is 2
 		"a ? b":                         "a.py: 1:",
 		"a = 1\rb = 2":                  "carriage return",
 		"# coding: latin-1\na = '\xe5'": "not UTF-8",
@@ -306,6 +336,9 @@ func TestValid(t *testing.T) {
 		"print >>a, b", "print(a)", "print", "exec(a)",
 		"a[*b] = c[1:2, ::3]",
 		"def f[T](a=[b for b in c]): pass",
+		"from lazy import x", "from a.lazy import b", "raise a.lazy from b", "a; lazy import b", "if a: lazy import b",
+		"x = 1 \\\n\ny = 2", "\\\nx = 1",
+		"match(a)\nmatch[a] = 1\nmatch[a]: int", "a = 0777. + 0777e1",
 	} {
 		measureCode(t, code)
 	}
@@ -325,6 +358,9 @@ func TestLongExpression(t *testing.T) {
 	f := measureCode(t, indent("a"+strings.Repeat(" and a", 5000))).Functions[0]
 	if f.Values[format.Conditional] != 5000 {
 		t.Errorf("got %v", f.Values)
+	}
+	for _, long := range []string{strings.Repeat("a\n", 20000), "a" + strings.Repeat(" \\\n + a", 20000), `f"{` + strings.Repeat(`a + "b" + `, 10000) + `a}"`} {
+		measureCode(t, indent(long))
 	}
 	f = measureCode(t, indent("a = "+strings.Repeat("[", 1000)+strings.Repeat("]", 1000))).Functions[0]
 	if f.Values[format.Length] != 1 {

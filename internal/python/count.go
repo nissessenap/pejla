@@ -138,20 +138,27 @@ func codeLines(n *syntax.Node, lines map[int]bool) {
 		return
 	}
 	for _, c := range n.Children {
-		if !isDocstring(c) && c.Kind != "line_continuation" {
+		if !isDocstring(c) {
 			codeLines(c, lines)
 		}
 	}
 }
 
-// isDocstring is for a string that is the first statement in a function or a class.
+// isDocstring is for a string that is the first statement in a function or a class. It can have parentheses around it.
 func isDocstring(n *syntax.Node) bool {
 	block := n.Parent
 	if n.Kind != "expression_statement" || block.Kind != "block" || !isDefinition(block.Parent) {
 		return false
 	}
+	return block.Children[0] == n && isOnlyText(n)
+}
+
+func isOnlyText(n *syntax.Node) bool {
 	inside := n.NamedChildren()
-	return block.NamedChildren()[0] == n && len(inside) == 1 && isText(inside[0])
+	if len(inside) != 1 || n.Child(",") != nil {
+		return false
+	}
+	return isText(inside[0]) || inside[0].Kind == "parenthesized_expression" && isOnlyText(inside[0])
 }
 
 // isText is not for bytes or a string with code in it, which Python doesn't take as a description.

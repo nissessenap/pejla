@@ -24,6 +24,7 @@ jobs:
           uv venv --python 3.15.3 "$RUNNER_TEMP/python"
           uv pip install --python "$RUNNER_TEMP/python" ruff==0.17.8
           echo "$RUNNER_TEMP/python/bin" >> "$GITHUB_PATH"
+      - run: cmd/pejla/testdata/versions/compile-python.sh # that the code we test each version with is right
       - run: internal/python/testdata/get-repos.sh "$RUNNER_TEMP/repos"
       - run: go test -v -run SameAs ./internal/python
         env:

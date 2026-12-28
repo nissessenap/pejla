@@ -12,8 +12,6 @@ var pythonDeclaration = regexp.MustCompile(`^(?:@[\w.]+(?:\([^()\n]*\))?\s+)*(?:
 
 func pythonDeclares(code string, _ int) int { return len(pythonDeclaration.FindString(code)) }
 
-const byteOrderMark = "\uFEFF"
-
 // pythonComment is also for a \ at the end of a line, which only says that the line goes on.
 func pythonComment(code string) int {
 	switch {
@@ -21,8 +19,6 @@ func pythonComment(code string) int {
 		return leading(code, func(r rune) bool { return r != '\n' && r != '\r' })
 	case strings.HasPrefix(code, "\\\n"), strings.HasPrefix(code, "\\\r\n"):
 		return strings.IndexByte(code, '\n') + 1
-	case strings.HasPrefix(code, byteOrderMark):
-		return len(byteOrderMark)
 	}
 	return 0
 }
@@ -94,12 +90,12 @@ func (t pythonText) inBraces(code string) int {
 	inside := Language{Comment: pythonComment, String: func(code string) int { return pythonString(code, t.depth) }}
 	open := 0
 	for at := 0; at < len(code); {
-		n, _ := inside.next(code[at:])
+		n, isToken := inside.next(code[at:])
 		if n == unclosed {
 			return unclosed
 		}
 		token := Piece{Text: code[at : at+n]}
-		if colon := inside.colonIn(code[at:], n); open == 1 && colon >= 0 {
+		if colon := colonIn(token.Text); open == 1 && colon >= 0 && isToken {
 			return t.showAs(code, at+colon)
 		}
 		open += token.Bracket()
@@ -111,12 +107,12 @@ func (t pythonText) inBraces(code string) int {
 	return unclosed
 }
 
-// colonIn gives where there is one in the sign that code starts with, as in x:>5, or less than 0.
-func (l Language) colonIn(code string, length int) int {
-	if l.Comment(code) != 0 || l.String(code) != 0 {
+// colonIn gives where there is one in a sign, as in x:>5, or less than 0.
+func colonIn(token string) int {
+	if strings.ContainsAny(token, `"'`) {
 		return -1
 	}
-	return strings.IndexByte(code[:length], ':')
+	return strings.IndexByte(token, ':')
 }
 
 // showAs goes on from the colon.
@@ -129,6 +125,8 @@ func (t pythonText) showAs(code string, at int) int {
 			return at + 1
 		case '{':
 			n = t.inBraces(code[at:])
+		case '\\':
+			n = t.backslash(code[at:])
 		}
 		if n == unclosed {
 			return unclosed

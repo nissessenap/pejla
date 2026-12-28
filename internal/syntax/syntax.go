@@ -10,6 +10,8 @@ import (
 	"unicode/utf16"
 
 	sitter "github.com/tree-sitter/go-tree-sitter"
+
+	"github.com/NissesSenap/pejla/internal/files"
 )
 
 // Node is a part of the code. Comments are not in the tree.
@@ -67,7 +69,8 @@ func Parse(language *sitter.Language, code, prepared []byte) (*Node, error) {
 }
 
 func newFile(code string) *file {
-	f := &file{code: code, starts: []int{0}}
+	afterMark := len(code) - len(strings.TrimPrefix(code, files.ByteOrderMark))
+	f := &file{code: code, starts: []int{afterMark}}
 	for i := range len(code) {
 		if code[i] == '\n' {
 			f.starts = append(f.starts, i+1)
