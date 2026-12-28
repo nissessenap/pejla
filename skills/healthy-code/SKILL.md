@@ -1,6 +1,6 @@
 ---
 name: healthy-code
-description: Use when healthy code is part of the goal - refactoring, cleaning up, or building a feature in a repo that checks code health. Read it before editing. Not for a small fix or one small function, unless the user asks for better code too.
+description: Use when healthy code is part of the goal - refactoring, cleaning up, or building a feature or a larger fix in a repo that checks code health. Read it before editing. Not for a small fix or one small function, unless the user asks for better code too.
 ---
 
 # Healthy code
@@ -15,7 +15,7 @@ What the user wants to achieve decides how far to go.
 
 **A small fix, or one small function.** Make only that change. Don't clean up old problems and don't accept them, unless the user asks for better code too. The rest of this skill is not for this job.
 
-**A feature.** The target is zero problems in the functions you touch, apart from those already accepted. If one you must change is unhealthy, clean it up first, in a commit of its own, and then make your change. Keep public functions as they are.
+**A feature, or a larger fix.** The target is zero problems in the functions you touch, apart from those already accepted. If one you must change is unhealthy, clean it up first, in a commit of its own, and then make your change. Keep public functions as they are.
 
 **A refactoring.** Settle the goal before you edit. If the task doesn't say, ask:
 
@@ -26,7 +26,7 @@ What the user wants to achieve decides how far to go.
 
 If nobody can answer, take the second and say what it left.
 
-In both, look at the accepted problems too, such as those with `//nolint`. With pejla, `--accepted` shows them. Fix those that have a good fix, and remove the comment. Keep the others.
+In both, look at the accepted problems too, such as those with `//nolint`. With pejla, `--accepted` shows them. Fix those that have a good fix, and take the problem out of the comment, or the whole comment if nothing else is in it. If every fix would make the code worse, keep it accepted: then the target is missed by that one, and you say so when you finish.
 
 ## How to work
 

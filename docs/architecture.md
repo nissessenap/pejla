@@ -107,8 +107,8 @@ flowchart LR
   numbers for that commit, it only lists the problems. A renamed or moved function will look new.
 - Agents work from that list. **The goal decides which mode:**
   - *A small fix, or one small function:* no list. The agent makes only that change, and leaves old problems alone.
-  - *Adding a feature:* without accepted problems. The target is zero of the others, and pejla says how many were left out.
-  - *Refactoring for the best possible code:* with them, as a 10 out of 10 has no exceptions.
+  - *Adding a feature, or a larger fix:* without accepted problems. The target is zero of the others, and pejla says how many were left out.
+  - *Refactoring for the best possible code:* with them, as a 10 out of 10 has no exceptions. One that only has fixes that make the code worse stays accepted, and the 10 is missed.
 - The score is an overview for people.
 - **Decided:** a file that can't be parsed, or a linter that fails, is an error and never a pass. A file that a linter skipped is listed.
 - **Planned, and built:** the error for one file doesn't stop the review of the others. The report names the file as not checked, and the exit code is still the one for errors. If a linter fails, there is no report.
