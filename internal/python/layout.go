@@ -18,7 +18,7 @@ type token struct {
 	level   int  // how many blocks it's in, if it's first
 }
 
-func (t token) isString() bool { return strings.ContainsAny(t.Text, `"'`) }
+func (t token) isString() bool { return hasQuote(t.Text) }
 
 // endsValue says if a [ after it gets something from a value, and doesn't start a list.
 func (t token) endsValue() bool {

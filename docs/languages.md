@@ -67,8 +67,6 @@ Every pull request to pejla compares it with Scalafix on six public repos: bootz
 
 **Not measured:** code directly in a class or object, and functions in a `val`. Generated files are measured, as Scala has no fixed text that says so.
 
-**An accept comment above an unusual decorator does nothing,** such as `@a if b else c`, so the problem is still shown. `@a.b(c)`, `@a[0]` and `@(a or b)` work.
-
 **Taken care of,** as tree-sitter alone reads these wrong or not at all: `{` on a line of its own, and names such as `using`, `inline` and `extension` that Scala 3 has a use for too. pejla changes a copy of the code before tree-sitter reads it.
 
 **Where Scalafix counts in another way:** it counts some blank lines in XML as code, and pejla none (7 files in spark). It also ends a function too early if `{` is on the line after `= self.withScope` (1 file).
@@ -105,6 +103,8 @@ Wrong indentation and brackets are errors, as pejla checks those itself. tree-si
 **Python 2 is an error** where the syntax isn't valid in Python 3, such as `print "a"`, `a <> b` and `0777`.
 
 **Not measured:** code directly in a file or a class, and a `lambda` that isn't in a function. Generated files are measured, as Python has no fixed text that says so. You can [leave them out](guide.md#leave-out-files), for example with `'**/*_pb2.py'`.
+
+**An accept comment above an unusual decorator does nothing,** such as `@a if b else c`, so the problem is still shown. `@a.b(c)`, `@a[0]` and `@(a or b)` work.
 
 **Taken care of,** as tree-sitter alone can't read it, or reads it wrong. pejla changes a copy of the code before tree-sitter reads it:
 

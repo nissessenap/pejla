@@ -31,8 +31,8 @@ func withoutValues(code string) string {
 		if p.Offset < end {
 			continue
 		}
-		if quote, inside := inQuotes(p.Text); inside != "" {
-			replace(p.Offset, p.Offset+len(p.Text), quote+withoutValues(inside)+quote)
+		if hasQuote(p.Text) {
+			replace(p.Offset, p.Offset+len(p.Text), textWithoutValues(pieces, i))
 		}
 		if p.Text != "[" || i == 0 {
 			continue
@@ -40,26 +40,37 @@ func withoutValues(code string) string {
 		switch pieces[i-1].Text {
 		case "Literal":
 			_, closing := firstIn(pieces[i:])
+			if closing < 0 {
+				return ""
+			}
 			replace(p.Offset, closing+1, "")
 		case "Annotated":
 			comma, closing := firstIn(pieces[i:])
+			if closing < 0 {
+				return ""
+			}
 			replace(p.Offset+1, closing, withoutValues(code[p.Offset+1:comma]))
 		}
 	}
 	return text.String() + code[end:]
 }
 
-// inQuotes is for a type in quotes, such as "A", which can be used before A is defined. For other tokens it gives nothing.
-func inQuotes(token string) (quote, inside string) {
+func hasQuote(token string) bool { return strings.ContainsAny(token, `"'`) }
+
+// textWithoutValues is for a type in quotes, such as "A", which can be used before A is defined. It leaves out all of a text that is written in
+// several parts, or as r"A", as the brackets in it can be anywhere.
+func textWithoutValues(pieces []copies.Piece, i int) string {
+	text := pieces[i].Text
+	isPart := i > 0 && hasQuote(pieces[i-1].Text) || i+1 < len(pieces) && hasQuote(pieces[i+1].Text)
 	for _, quote := range []string{`"""`, "'''", `"`, "'"} {
-		if strings.HasPrefix(token, quote) && len(token) >= 2*len(quote) {
-			return quote, token[len(quote) : len(token)-len(quote)]
+		if !isPart && strings.HasPrefix(text, quote) && len(text) >= 2*len(quote) {
+			return quote + withoutValues(text[len(quote):len(text)-len(quote)]) + quote
 		}
 	}
-	return "", ""
+	return `""`
 }
 
-// firstIn gives where the first thing in a bracket ends, and where the bracket is closed.
+// firstIn gives where the first thing in a bracket ends, and where the bracket is closed. That is less than 0 if it isn't, in a type in quotes.
 func firstIn(pieces []copies.Piece) (comma, closing int) {
 	depth := 0
 	last := slices.IndexFunc(pieces, func(p copies.Piece) bool {
@@ -69,6 +80,9 @@ func firstIn(pieces []copies.Piece) (comma, closing int) {
 		}
 		return depth == 0
 	})
+	if last < 0 {
+		return -1, -1
+	}
 	closing = pieces[last].Offset
 	if comma == 0 {
 		comma = closing

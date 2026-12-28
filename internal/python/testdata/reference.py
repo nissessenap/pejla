@@ -124,7 +124,8 @@ class File:
                 cuts.append((first.end_lineno, first.end_col_offset, n.end_lineno, n.end_col_offset - 1, ""))
             elif isinstance(n, ast.Constant) and isinstance(n.value, str) and re.search("Literal|Annotated", n.value):
                 inside = File(n.value)
-                quote = self.between(n.lineno, n.col_offset, n.end_lineno, n.end_col_offset)[0]
+                text = self.between(n.lineno, n.col_offset, n.end_lineno, n.end_col_offset)
+                quote = re.match("\"\"\"|'''|.", text)[0]
                 text = quote + inside.type_text(inside.tree.body[0].value) + quote
                 cuts.append((n.lineno, n.col_offset, n.end_lineno, n.end_col_offset, text))
         line, column, text = annotation.lineno, annotation.col_offset, ""
