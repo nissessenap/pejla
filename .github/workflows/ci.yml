@@ -34,6 +34,20 @@ jobs:
       - run: go build ./...
       - run: go test -race ./...
 
+      # The image that release.yml pushes, built for both platforms but not pushed. In this job as main requires it.
+      - run: sudo apt-get update -q && sudo apt-get install -qy gcc-aarch64-linux-gnu
+      - run: go install github.com/google/ko@v0.19.2 # the same version as in release.yml
+      - run: ko build --bare --push=false ./cmd/pejla
+        env:
+          KO_DOCKER_REPO: ghcr.io/nissessenap/pejla
+      - name: Run the image
+        run: |
+          image=$(ko build --local --platform=linux/amd64 ./cmd/pejla)
+          docker run -d --name pejla --network host -e PEJLA_DATABASE_URL="$PEJLA_TEST_DATABASE_URL" \
+            -e PEJLA_ADDRESS=https://pejla.example.com -e PEJLA_OWNERS=1 "$image" serve
+          curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/healthz ||
+            { docker logs pejla; exit 1; }
+
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 15

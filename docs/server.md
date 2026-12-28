@@ -257,6 +257,9 @@ One page for each level, made on the server without JavaScript. This is the firs
   | `PEJLA_BRANCHES` | Other branches for some repos, by ID: `123=master,456=trunk`. `gh api repos/OWNER/NAME --jq .id` gives the ID |
   | `PEJLA_LISTEN` | Where to listen, if it isn't `127.0.0.1:8080` |
 
+- **Image:** `ghcr.io/nissessenap/pejla:TAG`, from the first release on, for Linux on Intel and ARM. TAG is the release's, and there is no `latest`. Run it with the argument `serve`. It has no git, so the other commands don't work in it.
+- **In Kubernetes,** run oauth2-proxy in the same pod as pejla. pejla can then keep listening on `127.0.0.1`, so the proxy is the only way in. The probes must also go through the proxy, to `/healthz` on its port.
+  Use one replica and the strategy `Recreate`, as the old server must stop before the new one starts. Not tried yet.
 - **Postgres:** tested with 16 and 18.
 - **GitHub's runners must reach it.** Unless you have your own runners inside the network, `/api/v1/report` has to be open to the internet. The rest doesn't, so a firewall or load balancer can keep it inside.
 - **Limit how often one address can call `/api/v1/report`,** if you have a load balancer. Anyone can send it a made-up token, and go-oidc then asks GitHub for the keys again. For those without a load balancer, pejla itself asks at most once a minute, or 5 seconds after GitHub didn't answer.

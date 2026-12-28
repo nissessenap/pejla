@@ -56,6 +56,7 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | CLI, storage, UI | Our own |
 | What leaves the repo | Metrics, never code |
 | How a repo proves who it is to the server | [GitHub OIDC](server.md#how-a-repo-proves-who-it-is), so no secrets in the repos |
+| Container image | Built with [ko](https://ko.build) and pushed to GitHub's registry, ghcr.io, only when a release is published. **Planned, and built:** [what is in it](server.md#running-it), and C linked into the program, so that the image needs no C library |
 | Which repos may send to the server | Every repo in the GitHub organisations that the server lists |
 | How people log in to the server | With GitHub, through [oauth2-proxy](server.md#how-people-log-in) in front of it. It is a ready-made program, and we don't build one. No shared password. In the first version, everyone who gets in sees all repos |
 | Network calls to GitHub | [Two, for OIDC](server.md#how-a-repo-proves-who-it-is): `pejla report` asks for the token, and the server gets the public keys |
