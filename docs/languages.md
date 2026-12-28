@@ -24,13 +24,13 @@ How each thing is counted is in [counting rules](reference/counting-rules.md).
 **Each version in the table has a file with the syntax that was new in it,** in [testdata/versions](../cmd/pejla/testdata/versions). On every pull request:
 
 - pejla reviews the files, and must give the right values for every function in them.
-- The language's own compiler must accept each file, and an older one must not. So we know that the code is right, and really new.
+- The language's own compiler must accept each file, and an older one must not. So we know that the code is right, and that something in it is new.
 - Code that pejla can't read is in the folders called `unreadable`, and must give `NOT CHECKED`.
 
 This shows that pejla reads what we thought of. How it does on real code is what the comparison with another linter is for.
 Only what is final in a version is tested, not what it calls preview or experimental.
 
-**Every Monday, [a job](../.github/workflows/language-versions.yml) compares these files with what each project maintains,** according to [endoflife.date](https://endoflife.date). It opens an issue if a version is new or no longer maintained.
+**Every Monday, [a job](../.github/workflows/language-versions.yml) compares these files with what each project maintains,** according to [endoflife.date](https://endoflife.date). It opens an issue if a version is new or no longer maintained, and closes it when nothing is left.
 
 **To add a version or a language:** add `<language>/<version>.<suffix>`, and write above each function what pejla should say. [versions_test.go](../cmd/pejla/versions_test.go) finds the file by itself. For a new language, also check the files with its compiler, as `compile-scala.sh` does. If endoflife.date doesn't have the language, say in `compare-maintained.sh` where to look instead. To drop a version, delete its file.
 
@@ -47,11 +47,10 @@ Every pull request to pejla compares it with Scalafix on six public repos: bootz
 |---|---|---|
 | Some long bodies of `new B { ... }`. In 4 files in cats | Yes | Yes |
 | A line that starts with `.`, such as `.value`, and is indented less than the code above it, in a body without braces. In 3 files in lila | Yes | Yes |
-| `a &&[Int] b` | Yes | Yes |
+| `a &&[Int] b` | Yes | Not valid |
 | `using` as a name first in parentheses, as in `def f(using: Int)` or `g(using)` | Yes | Not valid |
 | `inline` as a name in `inline { a }`, `inline (3)` and `s"${ inline(3) }"` | Yes | Not valid |
 | `opaque into type A = B`. `into opaque type` works | Not valid | Yes, from 3.9 |
-| `\|\|` or `&&` first on the line after a `match` | Not in practice | Yes |
 | Some of the experimental syntax for capture checking, such as `uses` after the parameters. In 1 file in scala3, which Scalafix can't read either | Not valid | Yes |
 
 **Code that pejla reads in another way than Scala does,** so that a value can be wrong. In 7 files, all in the scala3 repo. pejla can't tell when it happens:

@@ -32,7 +32,7 @@ jobs:
 
   issue:
     needs: compare
-    if: github.event_name != 'pull_request' && needs.compare.outputs.differences != ''
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
@@ -46,9 +46,11 @@ jobs:
       - run: |
           body="$DIFFERENCES
 
-          How to add or remove one is in docs/languages.md, under \"Versions\". This list is updated every week."
+          How to add or remove one is in docs/languages.md, under \"Versions\". If the difference is on purpose, say so in compare-maintained.sh. This list is updated every week, and the issue is closed when nothing is left."
           number=$(gh issue list --state open --author 'github-actions[bot]' --limit 100 --json number,title --jq 'map(select(.title == env.TITLE))[0].number // empty')
-          if [ -n "$number" ]; then
+          if [ -z "$DIFFERENCES" ]; then
+            if [ -n "$number" ]; then gh issue close "$number"; fi
+          elif [ -n "$number" ]; then
             gh issue edit "$number" --body "$body"
           else
             gh issue create --title "$TITLE" --body "$body"
