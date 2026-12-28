@@ -52,7 +52,7 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | Limits | Stay close to [CodeScene's](reference/counting-rules.md#limits), for each language. A different limit needs a reason, written down there |
 | A value at the limit | Is a problem, so complexity 9 is |
 | What people install | As little as possible. Go and Scala need only pejla and git, as revive and the parser are built in. **Planned:** the same for every other language |
-| Language versions | Those that the language's own project still maintains, plus Scala 2.13. [More about it](#which-versions-of-a-language) |
+| Language versions | Those that the language's own project still maintains, plus Scala 2.13. Not Scala 2.12, and only the latest TypeScript. [More about it](#which-versions-of-a-language) |
 | Linter and parser versions | pejla chooses, as they are built in. So people can't pick another one, and we only test one |
 | Accepting a problem | With the linter's own comment for what revive finds in Go, such as `//nolint`. For what pejla finds itself, see the next row. Agents and people may both do it, always with a reason. Agents only when every fix left would make the code worse |
 | Accepting what pejla finds itself | With pejla's own comment, in every language: `pejla:accept copy; reason`. That is copies and long conditions in Go, and every rule in Scala. **Planned, and built:** a linter's comment, such as `//nolint` or `scalafix:ok`, does nothing for them |
@@ -75,16 +75,21 @@ What follows from this:
 
 ## Which versions of a language
 
-**Decided on 2026-12-28:** pejla supports the versions that the language's own project still maintains, plus Scala 2.13. When a new version comes or an old one is dropped, the list changes with it.
+**Decided on 2026-12-28:** pejla supports the versions that the language's own project still maintains, plus Scala 2.13. Two exceptions, decided the same day:
+
+- **Not Scala 2.12.** Its project still maintains it, but only with security fixes and support for new versions of Java.
+- **Only the latest TypeScript.** Microsoft only fixes that one. Many repos are on an older one, so we also test how much older code pejla can read, but promise nothing.
+
+When a new version comes or an old one is dropped, the list changes with it.
 
 What that means that day, from [Go](https://go.dev/doc/devel/release#policy), [Scala](https://scala-lang.org/development/), [Python](https://devguide.python.org/versions/) and [TypeScript](https://github.com/microsoft/TypeScript/wiki/TypeScript's-Release-Process):
 
 | | Versions | In pejla |
 |---|---|---|
 | Go | 1.26 and 1.27 | Yes |
-| Scala | 2.13, 3.3 LTS, 3.9 LTS and 3.10. For 2.12, [see the open question](#open) | Yes |
+| Scala | 2.13, 3.3 LTS, 3.9 LTS and 3.10 | Yes |
 | Python | 3.11 to 3.15 | Not yet |
-| TypeScript | 7.1, [see the open question](#open) | Not yet |
+| TypeScript | 7.1 | Not yet |
 
 - **"Supported" is about the syntax.** pejla only reads the code, so it makes no difference which compiler builds it, or which libraries it uses.
 - **It doesn't mean that every file can be read.** [Languages](languages.md) lists the gaps that we know of.
@@ -180,8 +185,6 @@ Steps 4 and 5 are done at the same time, and have started. Steps 2 and 3 are bui
 
 ## Open
 
-- **Is Scala 2.12 supported?** Its project still maintains it, but only with security fixes and support for new versions of Java. So read word for word, the rule includes it. Suggestion: no, as nobody has asked us for it.
-- **Which TypeScript is supported?** Microsoft only fixes the latest version, but many repos are on an older one. Suggestion: promise the latest, and find out how much older code its parser reads.
 - **Should revive get a setting for `else if`?** A long flat chain looks deep. Suggestion: propose it to them if it's in the way.
 - **Limits we have not tested with agents:** all but complexity, nesting, arguments, function length and copies. Cognitive complexity has no limit
   from CodeScene.
