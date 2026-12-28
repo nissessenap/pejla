@@ -53,7 +53,7 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | Long conditions in Go and Scala | pejla counts them: with Go's parser, and in our Scala rule |
 | CLI, storage, UI | Our own |
 | What leaves the repo | Metrics, never code |
-| Skill for agents | Ships with pejla. Asks what a refactoring should achieve, and if public functions may change |
+| Skill for agents | Ships with pejla. Asks what a refactoring should achieve, and if public functions may change. Not for a small fix or one small function, unless the user asks for better code too |
 | Fail or warn | Warn, with a setting in the CLI to fail. Turning pejla on must not break everyone's CI. An error always fails |
 | Limits | Stay close to [CodeScene's](reference/counting-rules.md#limits), for each language. A different limit needs a reason, written down there |
 | A value at the limit | Is a problem, so complexity 9 is |
@@ -106,6 +106,7 @@ flowchart LR
   joins. Review then compares with the commit the branch started from, so no old code is linted for that. Without stored
   numbers for that commit, it only lists the problems. A renamed or moved function will look new.
 - Agents work from that list. **The goal decides which mode:**
+  - *A small fix, or one small function:* no list. The agent makes only that change, and leaves old problems alone.
   - *Adding a feature:* without accepted problems. The target is zero of the others, and pejla says how many were left out.
   - *Refactoring for the best possible code:* with them, as a 10 out of 10 has no exceptions.
 - The score is an overview for people.

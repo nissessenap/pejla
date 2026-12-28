@@ -237,6 +237,9 @@ For Scala, add this before the last step, with the commit of an action if you wa
 ## With a coding agent
 
 The [skill](../skills/healthy-code/SKILL.md) tells an agent to run the check before and after it changes code, how to fix what it finds, and when it may accept a problem.
+It is for work where healthy code is part of the goal: a refactoring, a clean-up or a feature. For a small fix or one small function, an agent should make only that change,
+and leave the skill and the old problems alone, unless you ask for more.
+
 For Claude Code, run this in your repo:
 
 ```sh
@@ -249,7 +252,8 @@ Other agents that read `SKILL.md` files have their own folder for them.
 The skill works with any check, so tell the agent which one you use, in `CLAUDE.md` or `AGENTS.md`:
 
 ```markdown
-Code health check for Go and Scala. Before the first edit, `pejla review --all` lists the problems that are already in the repo.
+Code health check for Go and Scala, for refactorings, clean-ups and features. Skip it for a small fix or one small function,
+unless the user asks for better code too. Before the first edit, `pejla review --all` lists the problems that are already in the repo.
 After each change, and before you say that you are done, run `pejla review --base origin/main`. It only lists functions that
 this branch has touched.
 Install: `GONOPROXY=github.com/NissesSenap/pejla go install github.com/NissesSenap/pejla/cmd/pejla@main`.

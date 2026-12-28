@@ -1,6 +1,6 @@
 ---
 name: healthy-code
-description: Use when writing, changing or refactoring code in a repo that checks code health, before editing and before saying the work is done.
+description: Use when healthy code is part of the goal - refactoring, cleaning up, or building a feature in a repo that checks code health. Read it before editing. Not for a small fix or one small function, unless the user asks for better code too.
 ---
 
 # Healthy code
@@ -11,16 +11,22 @@ Code that is easy to understand and safe to change is a goal of this task, as im
 
 ## Which job is it?
 
-**A feature or a fix.** The target is zero problems in the functions you touch. If one you must change is unhealthy, clean it up first, in a commit of its own, and then make your change. Keep public functions as they are.
+What the user wants to achieve decides how far to go.
+
+**A small fix, or one small function.** Make only that change. Don't clean up old problems and don't accept them, unless the user asks for better code too. The rest of this skill is not for this job.
+
+**A feature.** The target is zero problems in the functions you touch, apart from those already accepted. If one you must change is unhealthy, clean it up first, in a commit of its own, and then make your change. Keep public functions as they are.
 
 **A refactoring.** Settle the goal before you edit. If the task doesn't say, ask:
 
 1. What are we trying to achieve?
-   - **As good as it can get.** The target is zero problems. Public functions may change, however many files that touches, and you update every caller.
+   - **As good as it can get.** The target is zero problems, also counting accepted ones. Public functions may change, however many files that touches, and you update every caller.
    - **As good as it can get without breaking others.** Public functions stay as they are. What can't be fixed without changing them stays in the list.
 2. Does anyone outside this repo call the code? You can't update those callers.
 
 If nobody can answer, take the second and say what it left.
+
+In both, look at the accepted problems too, such as those with `//nolint`. With pejla, `--accepted` shows them. Fix those that have a good fix, and remove the comment. Keep the others.
 
 ## How to work
 
