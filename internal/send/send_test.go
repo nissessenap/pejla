@@ -137,6 +137,10 @@ func TestFromEnv(t *testing.T) {
 	for _, c := range []struct{ name, value, want string }{
 		{"PEJLA_SERVER", "", "PEJLA_SERVER is not set"},
 		{"PEJLA_SERVER", "http://pejla.example.com", "https://"},
+		{"PEJLA_SERVER", "http://localhost.example.com", "https://"},
+		{"PEJLA_SERVER", "http://localhost:80@pejla.example.com", "https://"},
+		{"PEJLA_SERVER", "http://10.0.0.1:8080", "https://"},
+		{"PEJLA_SERVER", "http://0.0.0.0:8080", "https://"},
 		{"PEJLA_SERVER", "pejla.example.com", "https://"},
 		{"PEJLA_SERVER", "https://", "https://"},
 		{"PEJLA_SERVER", "https://hidden:x", "is not an address"},
@@ -155,5 +159,43 @@ func TestFromEnv(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), c.want) || strings.Contains(err.Error(), "hidden") {
 			t.Errorf("%s=%s: %v", c.name, c.value, err)
 		}
+	}
+}
+
+func TestIsLocal(t *testing.T) {
+	for host, want := range map[string]bool{
+		"localhost": true, "localhost:8080": true, "127.0.0.1:80": true, "127.1.2.3": true, "[::1]:80": true, "[::1]": true,
+		"": false, ":80": false, "0.0.0.0:80": false, "10.0.0.1": false, "localhost.example.com:80": false, "example.com": false, "[::]:80": false,
+	} {
+		if got := IsLocal(host); got != want {
+			t.Errorf("%q: %v", host, got)
+		}
+	}
+}
+
+// A server on this computer gets no token from GitHub, also when there is one.
+func TestSendLocally(t *testing.T) {
+	var got string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Method + " " + r.URL.Path + " " + r.Header.Get("Authorization")
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	s, err := FromEnv(func(name string) string {
+		return map[string]string{"PEJLA_SERVER": server.URL + "/", "ACTIONS_ID_TOKEN_REQUEST_URL": "https://127.0.0.1:1", "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "x"}[name]
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Repo = "acme/shop"
+	if err := s.Send(t.Context(), document); err != nil {
+		t.Fatal(err)
+	}
+	if want := "PUT /api/v1/report Bearer local:abc:acme%2Fshop"; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+	server.Close()
+	if err := s.Send(t.Context(), document); err == nil {
+		t.Error("no server, but no error")
 	}
 }

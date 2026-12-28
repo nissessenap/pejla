@@ -34,12 +34,16 @@ All settings come from the environment:
   PEJLA_BRANCH        the branch that may send. Default main
   PEJLA_BRANCHES      other branches for some repos, by ID, such as 123=master,456=trunk
   PEJLA_LISTEN        where to listen. Default 127.0.0.1:8080
+
+pejla serve --local is for trying it on one computer, without GitHub or a login. It needs only PEJLA_DATABASE_URL, with a
+database that no real server uses. It believes what is sent, and answers only the same computer.
 `
 
 func runServe(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("pejla serve", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	flags.Usage = func() { fmt.Fprint(stderr, serveUsage) }
+	local := flags.Bool("local", false, "")
 	err := flags.Parse(args)
 	if errors.Is(err, flag.ErrHelp) {
 		return exitOK
@@ -49,7 +53,7 @@ func runServe(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 	}
 	var s settings
 	if err == nil {
-		s, err = readSettings(os.Getenv)
+		s, err = readSettings(os.Getenv, *local)
 	}
 	if err == nil {
 		err = serve(ctx, s, stdout)
@@ -63,13 +67,18 @@ func runServe(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 
 type settings struct {
 	database, listen string
-	rules            identity.Rules
+	local            bool
+	rules            identity.Rules // not when it's local
 }
 
-func readSettings(getenv func(string) string) (settings, error) {
+func readSettings(getenv func(string) string, local bool) (settings, error) {
 	s := settings{database: getenv("PEJLA_DATABASE_URL"), listen: cmp.Or(getenv("PEJLA_LISTEN"), "127.0.0.1:8080")}
 	if s.database == "" {
 		return s, errors.New("PEJLA_DATABASE_URL is not set. See pejla serve --help")
+	}
+	if local {
+		s.local = true
+		return s, checkLocal(s.listen, getenv)
 	}
 	address, err := send.Address("PEJLA_ADDRESS", getenv("PEJLA_ADDRESS"))
 	if err != nil {
@@ -85,6 +94,19 @@ func readSettings(getenv func(string) string) (settings, error) {
 	}
 	s.rules = identity.Rules{Address: address, Owners: owners, Branch: cmp.Or(getenv("PEJLA_BRANCH"), "main"), Branches: branches}
 	return s, nil
+}
+
+// checkLocal makes it hard to use --local by mistake for a server that others can reach.
+func checkLocal(listen string, getenv func(string) string) error {
+	if !send.IsLocal(listen) {
+		return errors.New("with --local, PEJLA_LISTEN must be on this computer, such as 127.0.0.1:8080")
+	}
+	for _, name := range []string{"PEJLA_ADDRESS", "PEJLA_OWNERS", "PEJLA_BRANCH", "PEJLA_BRANCHES"} {
+		if getenv(name) != "" {
+			return fmt.Errorf("%s is for a real server, and can't be used with --local", name)
+		}
+	}
+	return nil
 }
 
 func readOwners(list string) ([]int64, error) {
@@ -135,7 +157,12 @@ func serve(ctx context.Context, s settings, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	handler := (&server.Server{Identity: identity.New(s.rules, identity.GitHub, http.DefaultTransport), Store: db, Log: log}).Handler()
+	answers := &server.Server{Identity: identity.New(s.rules, identity.GitHub, http.DefaultTransport), Store: db, Log: log}
+	handler := answers.Handler()
+	if s.local {
+		answers.Identity = identity.Local{}
+		handler = server.Local(handler)
+	}
 	web := &http.Server{
 		Handler: handler, ErrorLog: slog.NewLogLogger(log.Handler(), slog.LevelWarn),
 		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: time.Minute, WriteTimeout: 2 * time.Minute, IdleTimeout: 2 * time.Minute,
@@ -151,7 +178,7 @@ func serve(ctx context.Context, s settings, stdout io.Writer) error {
 		}
 		stopped <- err
 	})
-	log.Info("listening", "address", listener.Addr().String())
+	log.Info("listening", "address", listener.Addr().String(), "local", s.local)
 	if err := web.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}

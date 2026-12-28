@@ -9,6 +9,7 @@ import (
 	"os"
 	"time"
 
+	gitcli "github.com/NissesSenap/pejla/internal/git"
 	"github.com/NissesSenap/pejla/internal/review"
 	"github.com/NissesSenap/pejla/internal/send"
 )
@@ -17,6 +18,7 @@ const reportUsage = `pejla report measures the last commit in the repo and sends
 
 It sends names of files and functions, the types of parameters, numbers, and the reasons for accepting problems. Never code.
 It only sends from GitHub Actions, in a job with the permission id-token: write, and needs all of git's history.
+The exception is a server on the same computer, for trying it: PEJLA_SERVER=http://localhost:8080. See pejla serve --help.
 
 Exit code: 0, or 2 when something could not be measured or sent.
 
@@ -49,6 +51,9 @@ func report(ctx context.Context, stdout io.Writer, dryRun bool) error {
 	if !dryRun {
 		var err error
 		if sender, err = send.FromEnv(os.Getenv); err != nil {
+			return err
+		}
+		if sender.Repo, err = gitcli.Name(ctx, "."); err != nil {
 			return err
 		}
 	}
