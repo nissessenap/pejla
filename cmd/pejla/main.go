@@ -30,7 +30,7 @@ Both read the files on disk, also those not yet added to git. --base compares th
 Copied code is listed with --base if the change touched one of the copies.
 
 Exit code: 0, or 1 for problems with --fail, or 2 when something could not be checked.
-If a file that it looks at can't be read, the others are still reviewed, but the exit code is then always 2.
+If a file that it looks at can't be parsed, the others are still reviewed, but the exit code is then always 2.
 
 `
 
