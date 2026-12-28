@@ -139,7 +139,7 @@ With `--base`, most syntax errors in files that you didn't change are not notice
 
 ## Accept a problem
 
-Some code is best left as it is. Say so in a comment, with the reason. This is how in Go, and [Scala is below](#in-scala). The comment is above the function, and the reason after a second `//`:
+Some code is best left as it is. Say so in a comment, with the reason. This is how in Go, and [Scala is below](#in-scala). The comment is above the function, and the reason after a second `//`, or after a semicolon in pejla's own comment:
 
 ```go
 //nolint:nestif // the rules read best in one place
@@ -165,15 +165,16 @@ Measured with revive 1.18.0 and pejla 0.0.0-20261227204606-2182cfd75427.
 | `nesting` | `//nolint:nestif // reason` |
 | `length` | `//nolint:funlen // reason` |
 | `arguments` | `//revive:disable-next-line:argument-limit reason`, on the line just above `func` |
-| `conditional` | `//nolint:revive // reason`, above the statement with the condition, or at the end of the line for an `else if` |
-| `copy` | `//nolint:dupl // reason`, above each of the copies |
+| `conditional` | `//pejla:accept conditional; reason`, above the function or the statement with the condition, or at the end of the line for an `else if` |
+| `copy` | `//pejla:accept copy; reason`, above each of the copies |
 | `file-length` | `//nolint:revive // reason`, on the line just above `package`. This accepts every rule in the whole file |
 
 - **A copy is accepted when all its places are,** as it's one problem. If a place goes through several functions, each of them needs the comment.
 - **Several problems in one function:** put the names in one comment, such as `//nolint:gocyclo,nestif // reason`. Of several `//nolint` comments above each other, only the first counts.
-- **`revive` accepts all rules but `copy`** for the code it covers, as `conditional` and `file-length` have no name of their own. pejla then adds a line that says "Accepted by a comment that doesn't name what it accepts".
+- **`pejla:accept` is for what pejla finds itself,** and works only for those two. `//nolint` is for what a linter finds, and does nothing for them, also without a name. So if you run golangci-lint with `dupl` too, that needs a `//nolint:dupl` as well.
+- **`//nolint:revive` accepts all the other rules** for the code it covers, as `file-length` has no name of its own. pejla then adds a line that says "Accepted by a comment that doesn't name what it accepts".
 
-`//nolint` without a name accepts everything, so avoid it. There is more in [accepted problems in Go](format.md#accepted-problems-in-go).
+`//nolint` without a name accepts everything from a linter, so avoid it. There is more in [accepted problems in Go](format.md#accepted-problems-in-go).
 
 ### In Scala
 

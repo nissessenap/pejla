@@ -150,7 +150,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
   the parts and not the signs, so one more, and only looks at `if`.
 - **A linter's own ignore comments** hide a problem completely, such as `//revive:disable`. pejla gives the linter a copy of those files where the
   comment does nothing. For Go it then runs revive once more with the comments on, and what disappears is accepted.
-  That works only for what revive counts: `conditional`, and `arguments` without names, need a `//nolint`. Scala does it another way, see the table. There `PEJLA_LIST` is the absolute path of a new file for each run, and
+  That works only for what revive counts: `arguments` without names needs a `//nolint`, and `conditional` [pejla's own comment](#accepted-problems-in-go). Scala does it another way, see the table. There `PEJLA_LIST` is the absolute path of a new file for each run, and
   [can't be used with `--diff` or `--diff-base`](../scalafix/README.md#the-list-for-pejla).
 
 **Known gaps:**
@@ -173,10 +173,13 @@ The last two are for when we build those languages. A parser would solve both. T
 
 ## Accepted problems in Go
 
-`//nolint` works as in golangci-lint:
+What pejla finds itself, `copy` and `conditional`, is accepted with pejla's own comment: `//pejla:accept copy; reason`, or `//pejla:accept copy, conditional; reason` for both. Nothing else accepts those two, and it accepts
+nothing else. It can also have a space after `//`, but then Go shows it in the documentation of the function. Without the semicolon before the reason it does nothing.
 
-- **Names:** `//nolint` and `//nolint:all` accept everything. `//nolint:gocyclo,funlen` accepts what those linters measure.
-- **Place:** it covers what starts on the line below the comment, if both start at the same column. That can be a function, a block such as an `if`, or the whole file when it's
+For the others, `//nolint` works as in golangci-lint:
+
+- **Names:** `//nolint` and `//nolint:all` accept everything that a linter finds. `//nolint:gocyclo,funlen` accepts what those linters measure.
+- **Place,** also for pejla's own comment: it covers what starts on the line below the comment, if both start at the same column. That can be a function, a block such as an `if`, or the whole file when it's
   above `package`. In a function's doc comment it can be on any line. At the end of a line it covers that line.
 - **Reason:** what comes after a second `//`.
 - **Several deep blocks in one function:** `nesting` is accepted when all of them are.
@@ -189,8 +192,7 @@ Every golangci-lint linter that measures the same thing counts, whichever one pe
 | `cognitive` | gocognit | The same |
 | `nesting` | nestif | The same |
 | `length` | funlen | The same |
-| `arguments`, `file-length`, `conditional` | None | The same |
-| `copy` | dupl | all, or no name |
+| `arguments`, `file-length` | None | The same |
 
 A copy can go through several functions, types and so on. Then a place is accepted only when each of them has a comment, so that one for the first function doesn't hide the next. Imports before them don't need one.
 
@@ -202,7 +204,7 @@ revive is general as it has many rules, and most have nothing to do with size. N
 
 [Scalafix's own way](../scalafix/README.md#accept-a-problem). `Pejla.nesting` names what it accepts. `Pejla` and `all` are general, as is a comment without names.
 
-For `copy` it's a comment of pejla's own, as Scalafix doesn't know about copies: `// pejla:accept copy; reason`. What `scalafix:` comments and `@SuppressWarnings` say does nothing for copies.
+For `copy` it's pejla's own comment, as Scalafix doesn't know about copies: `// pejla:accept copy; reason`. `conditional` is found by our Scalafix rule, so there it's `scalafix:ok` as for the others. What `scalafix:` comments and `@SuppressWarnings` say does nothing for copies.
 
 - **It covers the definition below it,** such as a function or an object, and not what comes after that. Other comments and annotations can be between them. After code on the same line it does nothing.
 - **pejla has no Scala parser for this.** A definition ends before the first line that isn't indented more than its first one, unless that line starts with a closing bracket, `else` or something like that at the same indentation. If the comment

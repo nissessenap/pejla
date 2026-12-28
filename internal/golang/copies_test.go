@@ -11,23 +11,26 @@ func TestCopyAccepted(t *testing.T) {
 	for name, c := range map[string]struct {
 		code        string
 		first, last int
-		want        string // the reason, general, or no
+		want        string // the reason, or no
 	}{
-		"dupl":                    {"package a\n//nolint:dupl // twin\n" + f, 3, 5, "twin"},
-		"with others":             {"package a\n//nolint:funlen,dupl // twin\n" + f, 3, 5, "twin"},
-		"only a part of it":       {"package a\n//nolint:dupl // twin\n" + f, 4, 4, "twin"},
-		"no name":                 {"package a\n//nolint // twin\n" + f, 3, 5, "general twin"},
-		"above package":           {"//nolint:dupl // twin\npackage a\n" + f + g, 3, 9, "twin"},
+		"ours":                    {"package a\n//pejla:accept copy; twin\n" + f, 3, 5, "twin"},
+		"with others":             {"package a\n//pejla:accept conditional, copy; twin\n" + f, 3, 5, "twin"},
+		"only a part of it":       {"package a\n//pejla:accept copy; twin\n" + f, 4, 4, "twin"},
+		"nolint":                  {"package a\n//nolint // twin\n" + f, 3, 5, "no"},
+		"above package":           {"//pejla:accept copy; twin\npackage a\n" + f + g, 3, 9, "twin"},
 		"no comment":              {"package a\n\n" + f, 3, 5, "no"},
-		"another linter":          {"package a\n//nolint:funlen // long\n" + f, 3, 5, "no"},
-		"revive finds no copies":  {"package a\n//nolint:revive // odd\n" + f, 3, 5, "no"},
-		"a comment too far away":  {"package a\n//nolint:dupl // twin\n\n" + f, 4, 6, "no"},
-		"goes into the next one":  {"package a\n//nolint:dupl // twin\n" + f + g, 3, 9, "no"},
-		"a comment for each":      {"package a\n//nolint:dupl // twin\n" + f + "\n//nolint // all" + g, 3, 10, "general twin"},
-		"with an import":          {"package a\nimport \"x\"\n//nolint:dupl // twin\n" + f, 2, 6, "twin"},
-		"only imports":            {"package a\n//nolint:dupl // twin\nimport (\n\"x\"\n)\n", 3, 5, "twin"},
-		"a statement in it":       {"package a\nfunc f() {\n//nolint:dupl // twin\nif x {\n_ = 1\n}\n}\n", 4, 6, "twin"},
-		"more than the statement": {"package a\nfunc f() {\n//nolint:dupl // twin\nif x {\n_ = 1\n}\n}\n", 4, 7, "no"},
+		"dupl":                    {"package a\n//nolint:dupl // twin\n" + f, 3, 5, "no"},
+		"another rule":            {"package a\n//pejla:accept conditional; odd\n" + f, 3, 5, "no"},
+		"below another of ours":   {"package a\n//pejla:accept conditional; odd\n//pejla:accept copy; twin\n" + f, 4, 6, "twin"},
+		"below a nolint":          {"package a\n//nolint:funlen // long\n//pejla:accept copy; twin\n" + f, 4, 6, "twin"},
+		"in the doc":              {"package a\n// f is.\n// pejla:accept copy; twin\n// More.\n" + f, 5, 7, "twin"},
+		"a comment too far away":  {"package a\n//pejla:accept copy; twin\n\n" + f, 4, 6, "no"},
+		"goes into the next one":  {"package a\n//pejla:accept copy; twin\n" + f + g, 3, 9, "no"},
+		"a comment for each":      {"package a\n//pejla:accept copy; twin\n" + f + "\n// pejla:accept copy; all" + g, 3, 10, "twin"},
+		"with an import":          {"package a\nimport \"x\"\n//pejla:accept copy; twin\n" + f, 2, 6, "twin"},
+		"only imports":            {"package a\n//pejla:accept copy; twin\nimport (\n\"x\"\n)\n", 3, 5, "twin"},
+		"a statement in it":       {"package a\nfunc f() {\n//pejla:accept copy; twin\nif x {\n_ = 1\n}\n}\n", 4, 6, "twin"},
+		"more than the statement": {"package a\nfunc f() {\n//pejla:accept copy; twin\nif x {\n_ = 1\n}\n}\n", 4, 7, "no"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := "no"
@@ -38,7 +41,7 @@ func TestCopyAccepted(t *testing.T) {
 			if a := accepted(c.first, c.last); a != nil {
 				got = a.Reason
 				if a.General {
-					got = "general " + got
+					t.Error("it is general")
 				}
 			}
 			if got != c.want {
