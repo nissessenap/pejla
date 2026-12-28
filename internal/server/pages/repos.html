@@ -1,0 +1,25 @@
+{{template "top" "Where to start · pejla"}}
+<main>
+<h1>Where to start</h1>
+{{if .}}
+<p class="intro">Repos where unhealthy code changes most often come first. The score goes from 1 to 10, and 10 means no problems.</p>
+<div class="wide">
+<table>
+<thead><tr><th scope="col">Repo</th><th scope="col" class="number">Score</th><th scope="col">Worst category</th><th scope="col">Start with</th><th scope="col">Measured commit</th></tr></thead>
+<tbody>
+{{range .}}<tr>
+<th scope="row"><a href="/repos/{{.ID}}">{{.Name}}</a></th>
+<td class="number score">{{.Score}}</td>
+<td>{{if .Worst}}{{label .Worst}} <span class="value">{{.WorstHas}}</span>{{else}}None{{end}}</td>
+<td>{{if .Start}}<ol>{{range .Start}}<li><code>{{.}}</code></li>{{end}}</ol>{{else}}Nothing that changed in the last year{{end}}</td>
+<td class="date">{{.Date}}{{if .Old}} <strong class="old">Old numbers</strong>{{end}}</td>
+</tr>
+{{end}}</tbody>
+</table>
+</div>
+{{else}}
+<p class="intro">No repo has sent a report yet. A repo joins when it runs <code>pejla report</code> on its main branch.</p>
+{{end}}
+</main>
+</body>
+</html>

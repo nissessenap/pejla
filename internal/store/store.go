@@ -28,7 +28,12 @@ func Open(ctx context.Context, address string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("preparing the database: %w", err)
 	}
-	return &Store{db}, nil
+	s := &Store{db}
+	if err := s.recompute(ctx); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("working out the scores again: %w", err)
+	}
+	return s, nil
 }
 
 func (s *Store) Close() { s.db.Close() }
@@ -106,22 +111,25 @@ func (s *Store) Save(ctx context.Context, run *identity.Run, document *format.Do
 			return err
 		}
 		stored = done.RowsAffected() > 0
-		return rename(ctx, tx, run)
+		return showLatest(ctx, tx, run, document)
 	})
 	return stored && err == nil, err
 }
 
-// rename sets the name of the repo, unless a later run has already sent.
-func rename(ctx context.Context, tx pgx.Tx, run *identity.Run) error {
+// showLatest updates what the pages show, unless a later run has already sent.
+func showLatest(ctx context.Context, tx pgx.Tx, run *identity.Run, document *format.Document) error {
 	var later bool
 	err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM reports WHERE repo_id = $1 AND (run_id, run_attempt) > ($2, $3))",
 		run.RepoID, run.ID, run.Attempt).Scan(&later)
 	if err != nil || later {
 		return err
 	}
+	// A repo that was renamed or removed can have had the name before.
 	if _, err := tx.Exec(ctx, "UPDATE repos SET name = NULL WHERE name = $2 AND id <> $1", run.RepoID, run.Repo); err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, "UPDATE repos SET name = $2 WHERE id = $1", run.RepoID, run.Repo)
-	return err
+	if _, err := tx.Exec(ctx, "UPDATE repos SET name = $2 WHERE id = $1", run.RepoID, run.Repo); err != nil {
+		return err
+	}
+	return compute(ctx, tx, run.RepoID, document)
 }

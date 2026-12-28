@@ -4,7 +4,7 @@ A design for `pejla report` and `pejla serve`. They should answer one question: 
 The [architecture](architecture.md#from-repos-to-the-server) has the whole plan.
 
 **Decided:** repos prove who they are with [GitHub OIDC](#how-a-repo-proves-who-it-is), metrics leave the repo but code never does, and the six choices under [Decisions](#decisions). **Everything else here is planned.** A **guess** is
-something we haven't tested. **State:** `pejla report` is built, and `pejla serve` takes reports and [stores them](#storage). The score and the page are next, and the table `files` comes with them.
+something we haven't tested. **State:** all of the first version is built, but not tried with real tokens and logins from GitHub.
 
 We built a throwaway version first, with tokens instead of OIDC, and ran it on cobra, caddy and prometheus. [What it taught us](#what-the-first-try-taught-us) is at the end.
 
@@ -170,12 +170,12 @@ A guess: a GitHub App that may only read metadata is enough. pejla would then ca
 
 | Table | One row for | Has |
 |---|---|---|
-| `repos` | Each repo | GitHub's ID, and the name. If two have the same name, the one that sent last has it |
+| `repos` | Each repo | GitHub's ID, and the name. If two have the same name, the one that sent last has it. Also the number of functions and the [cost](#the-score) for each category, from the latest report |
 | `reports` | Each repo and commit | `run_id` and `run_attempt`, time, and the whole document as `jsonb` |
-| `files` | Each file in a repo's latest report | If it is a test, number of functions, problems, [cost](#the-score) for each category with and without accepted problems, and commits for each month. Copies are kept apart, as [the order](#how-the-answer-is-shown) and the score count them on different files |
+| `files` | Each file with something to fix in a repo's latest report, without tests | The cost of the problems that nobody accepted, and commits for each month. A copy is in [one of its files](#how-the-answer-is-shown) |
 
-- **The whole document is kept.** The rest can be worked out from it again, so the score can change without asking every repo to send again. A later `pejla review` that says new, worse or existing needs the functions too.
-- **`files` only has the latest,** so the page is fast however long the history gets.
+- **The whole document is kept.** The rest can be worked out from it again, so the score can change without asking every repo to send again. The server does that by itself when it starts with a new formula. A later `pejla review` that says new, worse or existing needs the functions too.
+- **`repos` and `files` only have the latest,** so the first page is fast however long the history gets. The page for a repo comes from its latest report.
 - **The same commit again** replaces the first one, as a newer pejla can measure something else. A run with a lower `run_id` or `run_attempt` never replaces a higher one.
 - **One report is stored completely or not at all,** and one at a time for each repo.
 - **Nothing is deleted.** Prometheus, with 10,000 functions, takes 0.6 MB for each report, or 3 GB in a year with 20 merges every working day. Most repos are much smaller. Cleaning up is easy to add, but
@@ -188,6 +188,7 @@ A guess: a GitHub App that may only read metadata is enough. pejla would then ca
 |---|---|---|
 | `PUT /api/v1/report` | A repo, with its token from GitHub | 204 |
 | `GET /` and `GET /repos/{id}` | People, after [the login proxy](#how-people-log-in) | [The pages](#how-the-answer-is-shown) |
+| `GET /style.css` | The same | How the pages look |
 | `GET /healthz` | Anyone | 200 if the database answers |
 
 Errors in `/api` are `{"error": "…"}`: 400 for a report that breaks the format, 401 for a bad token, 403 for a repo, branch or event that isn't allowed, 503 if GitHub's keys can't be fetched, and 413 for a report over 64 MB, also when it is that large only after gzip is undone. More than a million functions, problems and files together is a 400.
@@ -211,7 +212,7 @@ score, the total = 1 + 9 / (1 + P / 20)    with the costs of all categories
 **What counts:** all code except tests, also accepted problems ([decision 5](#decisions)). A test is a file ending in `_test.go` in Go. For Scala it is a file under `src/test`, which is a guess. A copy costs
 once, in the first of its files that isn't a test. A repo without functions gets no score, and neither does a category that pejla doesn't measure in that language, such as file length in Scala.
 
-The numbers from 2026-12-27, before pejla could find copies. With those the totals will be lower:
+The numbers from 2026-12-27, before pejla could find copies. With those, on 2026-12-28, the totals were 5.4, 4.5 and 3.9, and the categories the same:
 
 | Repo | Total | Complexity | Nesting | Arguments | Length | Conditional | File length |
 |---|---|---|---|---|---|---|---|
@@ -236,11 +237,11 @@ One page for each level, made on the server without JavaScript. This is the firs
 > | spf13/cobra | 5.5 | Complexity 6.0 | completions.go |
 
 - **The order** is the same everywhere: the cost of a file's problems times its commits in the last year. For a repo, all its files are added up. Accepted problems are left out, and files that nobody changed get 0.
-  A copy counts here for the file among its places that changed most and isn't a test, so that it isn't hidden by one that nobody touches.
+  A copy counts here for the file among its places that changed most and isn't a test, so that it isn't hidden by one that nobody touches. For the first page that file is chosen when the report comes in.
   A guess: our hotspot test used the complexity of the whole file, and not only of its problems.
 - **Organisation:** the repos, each with the three files to start with. One list of files for all repos doesn't work: prometheus takes 15 of the first 20 places.
-- **Repo:** its files with something to fix, with commits and number of problems that nobody accepted, so that people see why. Each opens to show its functions and problems, as an agent would see them from `pejla review --all`.
-- **Old numbers** are marked with the date of the commit. A repo that stopped sending must not look fine.
+- **Repo:** its files with something to fix, with commits and number of problems that nobody accepted, so that people see why. Each opens to show its functions and problems, as an agent would see them from `pejla review --all`, with links to the code on GitHub. The server doesn't go there itself.
+- **Old numbers** are marked when the commit is more than 30 days old, which is a guess. A repo that stopped sending must not look fine.
 
 ## Running it
 
@@ -270,7 +271,7 @@ One page for each level, made on the server without JavaScript. This is the firs
 - **Sent:** names of files and functions, the types of parameters as they are written in the code, numbers, and the reasons for accepting problems. For a private repo that can still say something about the business, so treat the database like the code's own names.
 - **Never sent:** code, linter messages, commit messages, or who wrote what.
 - **The reasons are the only free text.** People can write anything there, so tell them that it is sent.
-- **Names and reasons are shown as plain text** on the page, as a repo could put HTML in them.
+- **Names and reasons are shown as plain text** on the page, as a repo could put HTML in them. The browser is also told to run no scripts there.
 - **Everyone who gets in sees all repos** in the first version. If a repo is secret inside the company, don't connect it.
 - **Who reads is not stored** by pejla. The login proxy knows it, and puts names and email addresses in its logs.
 - **Removing a repo** deletes everything about it, with an SQL command: `DELETE FROM repos WHERE name = 'acme/shop';`. Remove its workflow first, or the next push adds it again.

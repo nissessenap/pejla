@@ -1,0 +1,172 @@
+// Package score turns a report into what the pages show: how healthy the code is, and which files to start with.
+// The formulas are in docs/server.md.
+package score
+
+import (
+	"cmp"
+	"math"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/NissesSenap/pejla/internal/format"
+)
+
+// Version goes up when the same report gives other numbers. The server then works them out again.
+const Version = 1
+
+// These say how fast a score falls. They are guesses, see docs/server.md.
+const (
+	categoryScale = 10
+	totalScale    = 20
+)
+
+// Categories are in the order that they are shown.
+var Categories = []string{
+	format.Complexity, format.Cognitive, format.Nesting, format.Arguments, format.Length, format.Conditional, format.FileLength, format.Copy,
+}
+
+// Health is what the score comes from. Tests are left out, and accepted problems are not.
+type Health struct {
+	Functions int
+	Costs     map[string]float64 // for each category that was measured, also if it's 0
+}
+
+// Of gives the health of all code in the report.
+func Of(report *format.Report) Health {
+	h := Health{Costs: map[string]float64{}}
+	for _, f := range report.Functions {
+		if IsTest(f.File) {
+			continue
+		}
+		h.Functions++
+		h.Costs[format.Copy] += 0
+		if strings.HasSuffix(f.File, ".go") {
+			h.Costs[format.FileLength] += 0 // the only language where it is measured
+		}
+		for rule := range f.Values {
+			if rule != format.Cognitive { // it has no limit yet, so it would always look healthy
+				h.Costs[rule] += 0
+			}
+		}
+	}
+	for _, p := range report.Problems {
+		if slices.ContainsFunc(p.Places, notTest) {
+			h.Costs[p.Rule] += cost(p)
+		}
+	}
+	return h
+}
+
+// Total is from 1 to 10, where 10 is no problems. Without functions there is no score.
+func (h Health) Total() (score float64, ok bool) {
+	sum := 0.0
+	for _, c := range h.Costs {
+		sum += c
+	}
+	return h.score(sum, totalScale), h.Functions > 0
+}
+
+// Category is like Total, for the problems of one kind. It is not ok if that wasn't measured.
+func (h Health) Category(rule string) (score float64, ok bool) {
+	c, measured := h.Costs[rule]
+	return h.score(c, categoryScale), measured && h.Functions > 0
+}
+
+// Worst gives the category with the lowest score, or "" if there are no problems.
+func (h Health) Worst() string {
+	worst, highest := "", 0.0
+	for _, rule := range Categories {
+		if h.Costs[rule] > highest {
+			worst, highest = rule, h.Costs[rule]
+		}
+	}
+	return worst
+}
+
+func (h Health) score(cost, scale float64) float64 {
+	per100 := 100 * cost / math.Max(1, float64(h.Functions))
+	return 1 + 9/(1+per100/scale)
+}
+
+// cost is a little for being a problem at all, and more the further it is over the limit.
+func cost(p format.Problem) float64 {
+	return 0.25 + float64(p.Value-p.Limit)/float64(p.Limit)
+}
+
+// IsTest says if the file only has tests. For Scala it is a guess, as that is up to the build.
+func IsTest(file string) bool {
+	if strings.HasSuffix(file, ".scala") {
+		return strings.Contains("/"+file, "/src/test/")
+	}
+	return strings.HasSuffix(file, "_test.go")
+}
+
+func notTest(p format.Place) bool { return !IsTest(p.File) }
+
+// File is one with something to fix: problems that nobody accepted. It isn't a test.
+type File struct {
+	Name     string
+	Cost     float64
+	Commits  int // in the last 12 months
+	Problems []format.Problem
+}
+
+// Weight is what the files are ordered by. Bad code that nobody changes gets 0.
+func (f File) Weight() float64 { return f.Cost * float64(f.Commits) }
+
+// ToFix gives the files with something to fix, and first those where it matters most. A copy is in only one of its files: the
+// one that changes most.
+func ToFix(document *format.Document, now time.Time) []File {
+	commits := commitsSince(document.Churn, Since(now))
+	byName := map[string]*File{}
+	for _, p := range document.Report.Problems {
+		accepted, _ := p.Accepted()
+		name := mostChanged(p.Places, commits)
+		if accepted || name == "" {
+			continue
+		}
+		if byName[name] == nil {
+			byName[name] = &File{Name: name, Commits: commits[name]}
+		}
+		byName[name].Cost += cost(p)
+		byName[name].Problems = append(byName[name].Problems, p)
+	}
+	files := make([]File, 0, len(byName))
+	for _, f := range byName {
+		files = append(files, *f)
+	}
+	slices.SortFunc(files, func(a, b File) int {
+		return cmp.Or(cmp.Compare(b.Weight(), a.Weight()), cmp.Compare(b.Cost, a.Cost), strings.Compare(a.Name, b.Name))
+	})
+	return files
+}
+
+func commitsSince(churn []format.Churn, since string) map[string]int {
+	commits := map[string]int{}
+	for _, c := range churn {
+		for month, n := range c.Commits {
+			if month >= since {
+				commits[c.File] += n
+			}
+		}
+	}
+	return commits
+}
+
+// Since is the first of the months that count: this one and the 11 before it.
+func Since(now time.Time) string {
+	now = now.UTC()
+	return time.Date(now.Year(), now.Month()-11, 1, 0, 0, 0, 0, time.UTC).Format(format.Month)
+}
+
+// mostChanged gives the first of those with the most commits, or "" if all are tests.
+func mostChanged(places []format.Place, commits map[string]int) string {
+	name := ""
+	for _, p := range places {
+		if notTest(p) && (name == "" || commits[p.File] > commits[name]) {
+			name = p.File
+		}
+	}
+	return name
+}
