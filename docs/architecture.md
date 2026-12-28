@@ -8,35 +8,20 @@ something to decided.
 
 ## Start here
 
-- **State:** `pejla review` works for Go and Scala. The first version of the [server](server.md) is built, but nobody uses it yet. The
+- **State:** `pejla review` works for Go and Scala. The first version of the [server](server.md) is built and released as 0.1.0, but nobody uses it yet. The
   [skill for agents](../skills/healthy-code/SKILL.md) exists and works with any linter.
-- **Next:** the rest of step 2 in [the way forward](#the-way-forward). Read [the format](format.md),
-  [linter output](reference/linter-output.md), [linter setup](reference/linter-setup/README.md) and
-  [wrapping linters](reference/wrapping-linters.md) first.
+- **Next:** Python, TypeScript and more of the UI, see [the way forward](#the-way-forward). For a new language, read [the format](format.md),
+  [counting rules](reference/counting-rules.md) and [languages](languages.md) first.
 - **What we know from tests:** the [reference pages](reference/README.md). They are results, not decisions.
 - **Rules for the code,** such as how to call git: [CLAUDE.md](../CLAUDE.md).
 - Code from the proofs of concept is not reused. Write it from scratch.
 
 ## The whole picture
 
-```mermaid
-flowchart TB
-  subgraph laptop["Laptop"]
-    agent["Agent + skill"] <--> cli1["pejla CLI"]
-  end
-  subgraph ci["CI in each repo"]
-    pr["Pull request:<br>pejla review"]
-    main["Merge to main:<br>pejla report"]
-  end
-  subgraph server["Central server"]
-    api["API"] --> db[("Postgres")]
-    db --> ui["UI"]
-  end
-  agent -- "push" --> pr
-  pr -- "merge" --> main
-  main -- "metrics, never code" --> api
-  ui --> people["People: what to<br>fix first?"]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/overview-dark.svg">
+  <img src="images/overview-light.svg" width="480" alt="On a laptop, you or an agent run pejla review. In CI, pejla review runs on the pull request, and pejla report on main after the merge. It sends numbers and no code to pejla serve, which saves them in Postgres and shows people what to fix first.">
+</picture>
 
 The same CLI runs on the laptop and in CI, so with the same versions they give the same answer.
 
@@ -44,12 +29,12 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 
 | What | Choice |
 |---|---|
-| Rules for Go | An existing linter |
-| Rules for Python, TypeScript and other languages | **Open:** existing linters, or our own as for Scala. Which parser our own would use is also open, see [languages](languages.md#not-built-yet-python-and-typescript) |
-| Whose linter config | Ours, next to the repo's own linters. One small adapter for each linter turns our limits into its settings, and its output into [the format](format.md) |
+| Rules for Go | An existing linter, revive |
+| Rules for all other languages | Our own, in pejla. A ready-made parser reads the code, and we only count. **Planned:** the parser that fits each language best, such as tree-sitter for Python and Microsoft's own for TypeScript |
+| revive's config | Ours, and not the repo's own. A small adapter turns our limits into its settings, and its output into [the format](format.md) |
 | Go linter | [revive](https://github.com/mgechev/revive), built into pejla as a library and not run through golangci-lint |
 | Nesting in Go | As revive counts it, also that each `else if` is one level deeper. pejla uses the same rule on [functions that revive skips](format.md#where-it-comes-from) |
-| Rules for Scala | Our own, in pejla, as we found no linter that covers it well. [tree-sitter](https://github.com/tree-sitter/tree-sitter-scala) reads the code, so developers need neither Java nor Scalafix |
+| Parser for Scala | [tree-sitter](https://github.com/tree-sitter/tree-sitter-scala), so developers need neither Java nor Scalafix |
 | Our own rules | Each language is compared with an established linter in end-to-end tests, such as Scalafix for Scala. [Languages](languages.md) says what each one supports and what is missing, with links to upstream issues |
 | Copied code | A small check of our own in pejla, the same for all languages. It finds exact copies |
 | Long conditions in Go and Scala | pejla counts them: with Go's parser, and tree-sitter's for Scala |
@@ -66,61 +51,71 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | Fail or warn | Warn, with a setting in the CLI to fail. Turning pejla on must not break everyone's CI. An error always fails |
 | Limits | Stay close to [CodeScene's](reference/counting-rules.md#limits), for each language. A different limit needs a reason, written down there |
 | A value at the limit | Is a problem, so complexity 9 is |
-| Installing linters | As little as possible. Go and Scala need nothing but pejla and git. For other linters, pejla uses what is on the machine, and gives an error if something it needs is missing |
-| Linter versions | pejla must be able to support several versions of the same linter, for those that people install themselves, such as eslint. revive and the Scala parser are built in, so there pejla chooses |
-| Accepting a problem | With the linter's own way, such as `//nolint`. For what pejla finds itself, see the next row. Agents and people may both do it, always with a reason. Agents only when every fix left would make the code worse |
-| Accepting what pejla finds itself | With pejla's own comment, in every language: `pejla:accept copy; reason`. That is copies, long conditions in Go, and every rule in Scala. **Planned, and built:** a linter's comment, such as `//nolint` or `scalafix:ok`, does nothing for them |
+| What people install | As little as possible. Go and Scala need only pejla and git, as revive and the parser are built in. **Planned:** the same for every other language |
+| Language versions | Those that the language's own project still maintains, plus Scala 2.13. [More about it](#which-versions-of-a-language) |
+| Linter and parser versions | pejla chooses, as they are built in. So people can't pick another one, and we only test one |
+| Accepting a problem | With the linter's own comment for what revive finds in Go, such as `//nolint`. For what pejla finds itself, see the next row. Agents and people may both do it, always with a reason. Agents only when every fix left would make the code worse |
+| Accepting what pejla finds itself | With pejla's own comment, in every language: `pejla:accept copy; reason`. That is copies and long conditions in Go, and every rule in Scala. **Planned, and built:** a linter's comment, such as `//nolint` or `scalafix:ok`, does nothing for them |
 | Leaving out files | In a general YAML file in the repo, where other settings can come later. **Planned, and built:** it is `.pejla.yml` in the root, and has [`exclude`](guide.md#leave-out-files), a list of patterns for `review` and `report`. pejla always says how many files were skipped. A setting that it doesn't know is an error |
 | Showing accepted problems | Two modes: with them, or without. The UI gets a filter for it |
-| What a change touched | Whole functions. Go's parser says where they start and end |
+| What a change touched | Whole functions. The language's parser says where they start and end |
 | New, worse or existing | Not in the first version. Later, by comparing with the numbers that main has stored |
 | MCP | After the CLI. Local checks over stdio. Possibly HTTP later, for data about the organisation |
 
-We don't want to maintain linters: every language has its own syntax, and it keeps changing. The exceptions are small, and there so that people have less to install. In our own rules, tree-sitter knows the syntax, and we only count.
+We don't want to maintain parsers: every language has its own syntax, and it keeps changing. So in our own rules someone else's parser knows the syntax, and we only count.
 The check for copies only needs to know words, signs, comments and strings.
 
 What follows from this:
 
-- Linters must run so that accepted problems are still reported. [How, for each linter](reference/linter-output.md#problems-that-someone-accepted).
-- pejla must always give a linter our config, so that it doesn't pick up the repo's own.
-- For Go, the version of pejla decides the answer. A new revive, or new syntax in Go, needs a new release of pejla. The same goes for Scala and tree-sitter-scala.
-- For linters that people install, two machines can have different linter versions and get different answers. pejla should show the versions, and
-  say which ones it is tested with.
-- **pejla needs a C compiler to be built,** as tree-sitter is written in C. Building in GitHub Actions worked on Linux (Intel and ARM), Windows and Intel Macs on 2026-12-28. ARM Macs are not tested, as GitHub had no free machine. Releases should have ready-made programs, so that nobody else needs the compiler.
+- revive must run so that accepted problems are still reported. [How](format.md#where-it-comes-from).
+- The version of pejla decides the answer. New syntax in a language, or a new revive, needs a new release of pejla.
+- **pejla needs a C compiler to be built,** as tree-sitter is written in C. Building in GitHub Actions worked on Linux (Intel and ARM), Windows and Intel Macs on 2026-12-28. ARM Macs are not tested, as GitHub had no free machine. Releases should have ready-made programs, so that nobody else needs the compiler. 0.1.0 only has a container image for the server.
 - **tree-sitter can't read all valid Scala.** Such a file is an error, as decided below. In six public repos it was 7 of 9,304 files. The Scalafix rule stays in the repo, only to compare with.
 - Near copies are not found. Reviewers missed those most in [our trials](reference/agent-trials.md#scala-three-files-from-gitbucket), so the skill still tells agents to look for them.
 
-## In one repo: from linters to one list
+## Which versions of a language
 
-**Planned,** and built for Go and Scala. The CLI runs the linters for the languages it finds, and turns their output into one format.
+**Decided on 2026-12-28:** pejla supports the versions that the language's own project still maintains, plus Scala 2.13. When a new version comes or an old one is dropped, the list changes with it.
 
-```mermaid
-flowchart LR
-  code["Code"] --> go["Go:<br>revive"]
-  code --> scala["Scala:<br>our own rules"]
-  code --> copies["Copied code:<br>our own check"]
-  go --> format["One format"]
-  scala --> format
-  copies --> format
-  git["git history"] --> hot["Hotspots"]
-  format --> hot
-  format --> review["review: problems in<br>what you touched"]
-  format --> report["report: sent<br>to the server"]
-  hot --> report
-```
+What that means that day, from [Go](https://go.dev/doc/devel/release#policy), [Scala](https://scala-lang.org/development/), [Python](https://devguide.python.org/versions/) and [TypeScript](https://github.com/microsoft/TypeScript/wiki/TypeScript's-Release-Process):
 
-- `pejla review` runs the linters on the current code, and on old code only to see what is no longer accepted. It lists every problem in the functions a change touches, and
+| | Versions | In pejla |
+|---|---|---|
+| Go | 1.26 and 1.27 | Yes |
+| Scala | 2.13, 3.3 LTS, 3.9 LTS and 3.10. For 2.12, [see the open question](#open) | Yes |
+| Python | 3.11 to 3.15 | Not yet |
+| TypeScript | 7.1, [see the open question](#open) | Not yet |
+
+- **"Supported" is about the syntax.** pejla only reads the code, so it makes no difference which compiler builds it, or which libraries it uses.
+- **It doesn't mean that every file can be read.** [Languages](languages.md) lists the gaps that we know of.
+- **pejla doesn't look at which version a repo uses,** and has no setting for it.
+- **A file with syntax that the parser can't read,** such as when it's too new, is `NOT CHECKED` with exit code 2. A parser can also [read valid code wrong](languages.md#scala) without an error, and then a number can be wrong.
+- **Versions that are no longer maintained** often work too, as most old syntax is still valid. We just don't test it.
+
+**How it is tested. Built for Go and Scala:** end-to-end tests in CI, with a small file for each supported version that has the syntax it added. They check the numbers, and that the language's own compiler accepts the file. They come next to the comparison with a linter on public repos, as those may not use the newest syntax yet.
+A weekly job opens an issue when a language has a new version, or drops one. [How it works](languages.md#versions).
+
+## In one repo: from code to one list
+
+**Planned,** and built for Go and Scala. The CLI measures the languages it finds, and turns the result into one format.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/one-repo-dark.svg">
+  <img src="images/one-repo-light.svg" width="480" alt="revive counts in Go, our own rules in other languages, and our own check finds copied code in all of them. The result is one format, which pejla review and pejla report use.">
+</picture>
+
+- `pejla review` measures the current code, and old code only to see what is no longer accepted. It lists every problem in the functions a change touches, and
   [a few more](format.md#what-a-review-shows). `git diff` tells which those are.
 - `pejla review --all` lists the problems in the whole repo, as it is on disk.
 - **Later it also says new, worse or existing.** Main stores the numbers for every function on each merge, starting when a repo
-  joins. Review then compares with the commit the branch started from, so no old code is linted for that. Without stored
+  joins. Review then compares with the commit the branch started from, so no old code is measured for that. Without stored
   numbers for that commit, it only lists the problems. A renamed or moved function will look new.
 - Agents work from that list. **The goal decides which mode:**
   - *A small fix, or one small function:* no list. The agent makes only that change, and leaves old problems alone.
   - *Adding a feature, or a larger fix:* without accepted problems. The target is zero of the others, and pejla says how many were left out.
   - *Refactoring for the best possible code:* with them, as a 10 out of 10 has no exceptions. One that only has fixes that make the code worse stays accepted, and the 10 is missed.
 - The score is an overview for people.
-- **Decided:** a file that can't be parsed, or a linter that fails, is an error and never a pass. A file that a linter skipped is listed.
+- **Decided:** a file that can't be parsed, or a linter that fails, is an error and never a pass. A skipped file is listed.
 - **Planned, and built:** the error for one file doesn't stop the review of the others. The report names the file as not checked, and the exit code is still the one for errors. If a linter fails, there is no report.
 
 **The format comes first,** as everything else builds on it. See [the format](format.md).
@@ -139,7 +134,7 @@ The arrows are explained in [the design](server.md#the-picture).
 - **What is sent:** commit and time; the entries above, for every function; for each file with functions or problems, how many commits
   touched it in each of the last 12 months. No code and no author names.
 - **First run:** the counts come from git's history, so hotspots work from day one. GitHub's checkout only gets the last commit unless
-  told otherwise, so `pejla report` gives an error when history is missing. Trends for linter problems start that day.
+  told otherwise, so `pejla report` gives an error when history is missing. Trends for problems start that day.
 - **Access:** each repo can only write its own data. Unknown fields are rejected, so that code isn't sent by mistake. The one free text is the
   reason for accepting a problem, so people shouldn't write anything secret there. A newer format than the
   server knows gets a clear error.
@@ -181,12 +176,12 @@ The [first version](server.md#how-the-answer-is-shown) is simpler. It has the tr
 | 4. The rest of the UI | Someone uses it to choose what to fix |
 | 5. Python and TypeScript | Same as step 2 |
 
-Step 3 can start while step 2 is in use, as trends need time to build up.
+Steps 4 and 5 are done at the same time, and have started. Steps 2 and 3 are built, but not yet used as the table says.
 
 ## Open
 
-- **How does pejla support several versions of a linter?** Which versions, and for how long? What happens with one that isn't supported: an error, or a warning and an answer that can be wrong?
-  How do we test them all? A new version can change its texts, and [pejla reads the values from those](reference/linter-output.md#what-this-means-for-the-format). Go and Scala have everything built in, so this waits for the next language. Suggestion: test a short list of versions in CI. For any other, show the version and say that it isn't tested, and give an error for output that pejla can't read.
+- **Is Scala 2.12 supported?** Its project still maintains it, but only with security fixes and support for new versions of Java. So read word for word, the rule includes it. Suggestion: no, as nobody has asked us for it.
+- **Which TypeScript is supported?** Microsoft only fixes the latest version, but many repos are on an older one. Suggestion: promise the latest, and find out how much older code its parser reads.
 - **Should revive get a setting for `else if`?** A long flat chain looks deep. Suggestion: propose it to them if it's in the way.
 - **Limits we have not tested with agents:** all but complexity, nesting, arguments, function length and copies. Cognitive complexity has no limit
   from CodeScene.
@@ -194,7 +189,7 @@ Step 3 can start while step 2 is in use, as trends need time to build up.
 
 ## Later
 
-- **Backfill:** running linters on old commits, to get trends from before a repo started.
+- **Backfill:** measuring old commits, to get trends from before a repo started.
 - **Change coupling:** files that are often changed together though they are in different places. It points at hidden
   dependencies, and comes from git history.
 - **Ownership:** who knows a file, and what happens if they leave. Also from git history, but it means storing names.

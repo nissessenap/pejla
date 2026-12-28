@@ -187,7 +187,7 @@ A guess: a GitHub App that may only read metadata is enough. pejla would then ca
 | | Who | Answer |
 |---|---|---|
 | `PUT /api/v1/report` | A repo, with its token from GitHub | 204 |
-| `GET /` and `GET /repos/{id}` | People, after [the login proxy](#how-people-log-in) | [The pages](#how-the-answer-is-shown) |
+| `GET /`, `GET /repos/{id}` and `GET /repos/{id}/file?path=…` | People, after [the login proxy](#how-people-log-in) | [The pages](#how-the-answer-is-shown) |
 | `GET /style.css` | The same | How the pages look |
 | `GET /healthz` | Anyone | 200 if the database answers |
 
@@ -247,16 +247,26 @@ One page for each level, made on the server without JavaScript. This is the firs
 
 ### The map
 
-Each file is a circle, inside the circles of its folders, as on CodeScene's map of hotspots. A click on a folder shows only that one, and a click on a file with something to fix goes to its problems further down the page.
+Each file is a circle, inside the circles of its folders, as on CodeScene's map of hotspots. A click on a folder shows only that one, and a click on a file goes to [its own page](#one-file).
 
 - **The area is the number of lines,** up to the end of the last function or problem, as the report doesn't have the length of a file.
 - **The colour is the number of commits** in the last 12 months, or, with a link above the map, the number of problems that nobody accepted. The steps are the same for all repos, so that maps can be compared:
   12 commits is one a month, and 52 is one a week. They are guesses.
 - **A thick outline** is for the first 5 files in the list of what to fix, if anyone changes them.
 - **Tests are left out,** and so are files without functions or problems, as the report doesn't have them.
-- **A copy counts as a problem in all of its files,** but the list of what to fix has it only once. A file with nothing else to fix links to that one.
+- **A copy counts as a problem in all of its files,** but the list of what to fix has it only once.
 - **At most 1,000 files are shown:** the outlined ones, and those with the most commits or problems. A folder shows its own 1,000, and the page links to the folders that have more. It also says how many files directly in a folder there is no room for.
 - **The server works out where the circles go** each time. The page needs no JavaScript for it, and has the same numbers in a table.
+
+**All repos** are on a map like it on the first page, when at least two have a score. The area is the number of functions, and a stronger colour is a lower score. Repos of the same owner are together.
+
+### One file
+
+Each file has a page, with its problems, lines, commits and the trend of its score. The accepted problems are there too, as they count in the score.
+
+- **The score** is [the one for a file](reference/hotspots-and-score.md#the-score-for-one-file): `1 + 9 / (1 + costs / 4)`. The size of the file doesn't matter, so it can't be compared with a repo's score.
+- **The trend** follows the same rules as [that of a repo](#the-trend), but starts with the first report that has the file, and has at most 60 commits, as the server reads the whole report for each. With 37 reports of 10,000 functions the page took about half a second.
+- **A renamed file starts over,** as reports don't say what it was called before.
 
 ### The trend
 
@@ -285,7 +295,7 @@ With 50 repos that have 5,000 reports each, getting the numbers for the first pa
   | `PEJLA_BRANCHES` | Other branches for some repos, by ID: `123=master,456=trunk`. `gh api repos/OWNER/NAME --jq .id` gives the ID |
   | `PEJLA_LISTEN` | Where to listen, if it isn't `127.0.0.1:8080` |
 
-- **Image:** `ghcr.io/nissessenap/pejla:TAG`, from the first release on, for Linux on Intel and ARM. TAG is the release's, and there is no `latest`. GitHub makes a new package private, so make it public in its settings after the first release, or log in to pull it. Run it with the argument `serve`. It has no git, so the other commands don't work in it.
+- **Image:** `ghcr.io/nissessenap/pejla:TAG`, for Linux on Intel and ARM. TAG is the release's, such as `0.1.0`, and there is no `latest`. Anyone can pull it, without logging in. Run it with the argument `serve`. It has no git, so the other commands don't work in it.
 - **In Kubernetes,** run oauth2-proxy in the same pod as pejla. pejla can then keep listening on `127.0.0.1`, so the proxy is the only way in. Give the proxy `--http-address=0.0.0.0:4180`, so that the cluster can reach it.
   Use `/healthz` on the proxy's port as the readiness probe, but not as a liveness probe: it fails when the database is down, and a restart doesn't help then.
   Use one replica and the strategy `Recreate`, as the old server must stop before the new one starts. Not tried yet.

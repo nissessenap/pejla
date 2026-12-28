@@ -1,5 +1,8 @@
 # Checking the format on real projects
 
+**Since then:** Python and TypeScript [get our own rules](../architecture.md#decided), so "What to use instead" below no longer applies. The linters are still useful to compare with. For long conditions they count in other ways: sonarjs also counts `? :`,
+and counts the arguments of a call on their own. ruff counts the parts and not the signs, so one more, and only looks at `if`.
+
 **Question:** does what the linters print for Python, Scala and TypeScript fit [the format](../format.md)? Go was [checked before](../format.md#how-well-its-tested).
 
 **Answer:** yes for functions, their values and the problems in them: no field has to be added for those. [Some parts](#not-tested) were not tried in the format. Some rules in the text must be clearer, and for Python and TypeScript **the linters alone are not enough**:
@@ -21,8 +24,6 @@ Tested on 2026-12-27, with throwaway scripts. These are results, **not decisions
 | 8 | Say what happens to a problem outside every function, also for nesting and arguments: `places` without `function` | Python, TypeScript and Scala have code directly in files and classes | All |
 
 6 to 8 only write down what the format already allowed.
-
-**Not changed yet:** "Where it comes from" in the format. See "What to use instead" for [Python](#python) and [TypeScript](#typescript).
 
 **Open:** a function inside another counts once in TypeScript and Scala, but in Python its complexity is also part of the outer function, as it is in Go for functions without a name. So complexity
 can't be compared straight between languages.

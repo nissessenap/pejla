@@ -53,7 +53,7 @@ func (at *position) add(p copies.Piece) {
 		at.indent = p.Column
 	}
 	at.updateImport(p, isFirst)
-	switch bracket(p) {
+	switch p.Bracket() {
 	case 1:
 		at.open = append(at.open, p.Text)
 	case -1:

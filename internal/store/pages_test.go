@@ -16,7 +16,7 @@ import (
 func withFiles(commit string, commits map[string]int) *format.Document {
 	d := sent(commit, "x")
 	for file, n := range commits {
-		d.Report.Functions = append(d.Report.Functions, format.Function{File: file, Values: map[string]int{format.Complexity: 9}})
+		d.Report.Functions = append(d.Report.Functions, format.Function{File: file, LastLine: 90, Values: map[string]int{format.Complexity: 9}})
 		d.Report.Problems = append(d.Report.Problems, format.Problem{Rule: format.Complexity, Value: 9, Limit: 9, Places: []format.Place{{File: file}}})
 		if n > 0 {
 			d.Churn = append(d.Churn, format.Churn{File: file, Commits: map[string]int{time.Now().UTC().Format(format.Month): n, "2001-01": 1000}})

@@ -25,7 +25,7 @@ func TestTrendNeedsTwoScores(t *testing.T) {
 	empty := at(time.Hour, 0)
 	empty.Health.Functions, empty.Commit = 0, "last"
 	for _, history := range [][]store.Point{nil, {at(0, 0)}, {at(0, 0), empty}, {at(0, 0), at(time.Minute, 5), empty}} {
-		if got := trendOf(history); got != nil {
+		if got := repoTrend(history); got != nil {
 			t.Errorf("%d reports: %+v", len(history), got)
 		}
 	}
@@ -33,7 +33,7 @@ func TestTrendNeedsTwoScores(t *testing.T) {
 
 func TestTrend(t *testing.T) {
 	const day = 24 * time.Hour
-	got := trendOf([]store.Point{at(0, 20), at(day, 5), at(4*day, 0)})
+	got := repoTrend([]store.Point{at(0, 20), at(day, 5), at(4*day, 0)})
 	if got.Line != "M0 90L250 36L1000 0" { // from 10 down to 5
 		t.Errorf("line %s", got.Line)
 	}
@@ -42,7 +42,7 @@ func TestTrend(t *testing.T) {
 	}
 	sameDay := []store.Point{at(0, 20), at(time.Hour, 20)}
 	sameDay[1].Linters = []format.Linter{{Name: "pejla", Version: "1"}, {Name: "revive", Version: "2"}}
-	if got := trendOf(sameDay); got.First.Date != "2026-12-21 08:00 UTC" || got.Last.Date != "2026-12-21 09:00 UTC" || got.Change != "No change" || !got.Mixed {
+	if got := repoTrend(sameDay); got.First.Date != "2026-12-21 08:00 UTC" || got.Last.Date != "2026-12-21 09:00 UTC" || got.Change != "No change" || !got.Mixed {
 		t.Errorf("got %+v", got)
 	}
 }
@@ -63,9 +63,10 @@ func TestTicks(t *testing.T) {
 		{[]float64{0}, []int{10, 9, 8}}, {[]float64{0.1}, []int{10, 9, 8}}, {[]float64{20}, []int{6, 5, 4}}, {[]float64{5, 20}, []int{9, 8, 7, 6, 5}},
 		{[]float64{1e9}, []int{3, 2, 1}}, {[]float64{0, 1e9}, []int{10, 7, 4, 1}},
 	} {
-		var history []store.Point
+		var history []measured
 		for _, cost := range c.costs {
-			history = append(history, at(0, cost))
+			total, _ := at(0, cost).Health.Total()
+			history = append(history, measured{Score: total})
 		}
 		ticks := ticksFor(history)
 		var got []int

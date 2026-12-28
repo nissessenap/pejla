@@ -6,7 +6,7 @@ These are test results and notes, **not decisions**. What we are building is in
 | Page | Question | In short |
 |---|---|---|
 | [Existing tools](existing-tools.md) | Can we use a finished product? | None covers both agents and a whole organisation |
-| [Linter output](linter-output.md) | What do linters give us, for the shared format? | Values are often in text, and sometimes missing |
+| [Linter output](linter-output.md) | What do linters give us, for the shared format? | Values are often in text, and sometimes missing. pejla now only uses revive |
 | [Linter setup](linter-setup/README.md) | Which linters and settings find what? | Configs that worked on small test files |
 | [Wrapping linters](wrapping-linters.md) | Can pejla get all numbers from linters? | Nearly all for Go, with revive. pejla counts the rest itself. Scala needed rules of our own |
 | [Format check](format-check.md) | Does real Python, Scala and TypeScript fit the format? | For functions and their problems, yes, with clearer rules. Python and TypeScript also need something that reads the code |
@@ -39,8 +39,8 @@ All public. "PoC 1-5" were our five proofs of concept, on 22-23 December 2026.
 
 ## Rerunning a test
 
-The test code is on the branch `poc/5-wrapper`, which contains all five PoCs. **It is only on Edvin's computer**, and will
-be deleted when the new Scala rule has been checked against it. There, `make poc-1`, `poc-2`, `poc-3` and `poc-5` run the checks, and
+The test code is on the branch `poc/5-wrapper`, which contains all five PoCs. **It is only on Edvin's computer**, and is
+kept for now. There, `make poc-1`, `poc-2`, `poc-3` and `poc-5` run the checks, and
 `QUICK=1` a small part. It is only for checking these results: the real code is written from scratch, without
 reading or copying it. The original test plans, with what counted as a pass, are in the
 [git history](https://github.com/NissesSenap/pejla/tree/a944d6e/docs/poc).

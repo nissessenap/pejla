@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 494" width="480" height="494" role="img" aria-labelledby="title desc">
+  <title id="title">From code to one list</title>
+  <desc id="desc">pejla reads the code in the repo. In Go, revive counts. In other languages, pejla's own rules do. pejla's own check finds copied code in all of them. All of it becomes one format. pejla review shows the problems in what you touched, and pejla report sends the numbers and how often each file changes.</desc>
+  <style>
+    text { font-family: -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 17px; fill: #1f2328 }
+    .name { font-weight: 600; text-anchor: middle }
+    .sub { font-size: 15px; fill: #59636e; text-anchor: middle }
+    .group { fill: #f6f8fa; stroke: #8c959f; stroke-dasharray: 5 4 }
+    .box { fill: #ffffff; stroke: #8c959f; stroke-width: 1.5 }
+    .arrow { stroke: #0969da; stroke-width: 2.5; fill: none; marker-end: url(#head) }
+    .head, .dot { fill: #0969da }
+    .num { font-weight: 700; text-anchor: middle; fill: #ffffff }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head" d="M0 0 10 5 0 10z"/></marker>
+  </defs>
+  <rect width="480" height="494" rx="8" fill="#ffffff"/>
+  <rect class="box" x="148" y="12" width="184" height="50" rx="8"/>
+  <text class="name" x="240" y="43">The code</text>
+  <rect class="box" x="12" y="132" width="132" height="76" rx="8"/>
+  <text class="name" x="78" y="165">Go</text>
+  <text class="sub" x="78" y="188">revive, built in</text>
+  <rect class="box" x="156" y="132" width="168" height="76" rx="8"/>
+  <text class="name" x="240" y="165">Other languages</text>
+  <text class="sub" x="240" y="188">our own rules</text>
+  <rect class="box" x="336" y="132" width="132" height="76" rx="8"/>
+  <text class="name" x="402" y="165">All languages</text>
+  <text class="sub" x="402" y="188">copied code</text>
+  <path class="arrow" d="M240 62V96H78V130"/>
+  <path class="arrow" d="M240 62V130"/>
+  <path class="arrow" d="M240 62V96H402V130"/>
+  <path class="arrow" d="M78 208V242H240" style="marker-end: none"/>
+  <path class="arrow" d="M402 208V242H240" style="marker-end: none"/>
+  <path class="arrow" d="M240 208V276"/>
+  <rect class="box" x="148" y="278" width="184" height="50" rx="8"/>
+  <text class="name" x="240" y="309">One format</text>
+  <rect class="box" x="12" y="384" width="216" height="98" rx="8"/>
+  <text class="name" x="120" y="417">pejla review</text>
+  <text class="sub" x="120" y="440">problems in the functions</text>
+  <text class="sub" x="120" y="462">that you touched</text>
+  <rect class="box" x="252" y="384" width="216" height="98" rx="8"/>
+  <text class="name" x="360" y="417">pejla report</text>
+  <text class="sub" x="360" y="440">all numbers, and how</text>
+  <text class="sub" x="360" y="462">often files change</text>
+  <path class="arrow" d="M240 328V356H120V382"/>
+  <path class="arrow" d="M240 328V356H360V382"/>
+</svg>

@@ -21,9 +21,9 @@ health. Their results are for their own metric; pejla has to prove its own.
 - [The Cost of Faster Coding](https://adamtornhill.substack.com/p/compressed-cognition-the-hidden-cost): automate checks, because people can't review every detail
 - [CodeHealth MCP](https://codescene.com/product/code-health-mcp): the closest existing product
 
-The plan is one Go binary that runs where the code already is. So far, `pejla review` for Go and Scala [works](#status), and there is a first version of [the server](docs/server.md):
+The plan is one Go binary that runs where the code already is. So far, `pejla review` for Go and Scala [works](#status), and there is a first version of [the server](docs/server.md). Python and TypeScript are next:
 
-- **CLI**: `pejla review` for a change, `pejla report` for the server
+- **CLI**: `pejla review` for a change or a whole repo, `pejla report` for the server
 - **MCP server** over stdio for coding agents, after the CLI
 - **CI step** that shows the problems in the functions a PR touched. A setting decides if
   they fail the build

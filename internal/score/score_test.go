@@ -152,3 +152,15 @@ func TestFiles(t *testing.T) {
 		t.Errorf("got %v", got)
 	}
 }
+
+// The numbers are from docs/reference/hotspots-and-score.md.
+func TestOfFile(t *testing.T) {
+	problems := func(n, value int) []format.Problem {
+		return slices.Repeat([]format.Problem{{Value: value, Limit: 9}}, n)
+	}
+	for want, of := range map[string][]format.Problem{"10.0": nil, "9.5": problems(1, 9), "8.6": problems(2, 10), "7.9": problems(1, 18), "6.5": problems(10, 9)} {
+		if got := fmt.Sprintf("%.1f", OfFile(of)); got != want {
+			t.Errorf("got %s, want %s", got, want)
+		}
+	}
+}

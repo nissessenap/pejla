@@ -191,8 +191,7 @@ func (c *checker) place(p Place) error {
 	if p.Line != 0 && (p.Line < p.FirstLine || p.Line > p.LastLine) {
 		return fmt.Errorf("line %d is outside the place in %s", p.Line, p.File)
 	}
-	// A function that is not in the list has no name there, so it is not the same either.
-	if p.Function != "" && p.Function != c.functions[at{p.File, p.FirstLine, p.Column}] {
+	if p.Function != nil && !c.isListed(p) {
 		return fmt.Errorf("a problem is in a function that is not in the list, at %s:%d", p.File, p.FirstLine)
 	}
 	c.files[p.File] = true
@@ -200,6 +199,11 @@ func (c *checker) place(p Place) error {
 		return checkText(p.Accepted.Reason)
 	}
 	return nil
+}
+
+func (c *checker) isListed(p Place) bool {
+	name, found := c.functions[at{p.File, p.FirstLine, p.Column}]
+	return found && name == *p.Function
 }
 
 func checkSkipped(s Skipped) error {

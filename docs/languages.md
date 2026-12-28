@@ -12,7 +12,7 @@ Built today: Go and Scala. Files in other languages are not looked at, and nothi
 | Length of a file | Yes | No |
 | Read with | Go's own parser | [tree-sitter-scala](https://github.com/tree-sitter/tree-sitter-scala), built into pejla |
 | Counted by | [revive](https://github.com/mgechev/revive), and pejla for the rest | pejla |
-| [Versions](#versions) with a test | 1.26 and 1.27 | 2.13, 3.3 LTS, 3.9 LTS and 3.10 |
+| [Versions](#versions) with a test. [Which ones we support](architecture.md#which-versions-of-a-language) | 1.26 and 1.27 | 2.13, 3.3 LTS, 3.9 LTS and 3.10 |
 | Compared with | revive, as it is the one that counts. Not long conditions and copies | Scalafix's parser, with [our rule for it](../scalafix/README.md) |
 
 How each thing is counted is in [counting rules](reference/counting-rules.md).
@@ -30,7 +30,7 @@ How each thing is counted is in [counting rules](reference/counting-rules.md).
 This shows that pejla reads what we thought of. How it does on real code is what the comparison with another linter is for.
 Only what is final in a version is tested, not what it calls preview or experimental.
 
-**Every Monday, [a job](../.github/workflows/language-versions.yml) compares the table with what each project maintains,** according to [endoflife.date](https://endoflife.date). It opens an issue if a version is new or no longer maintained.
+**Every Monday, [a job](../.github/workflows/language-versions.yml) compares these files with what each project maintains,** according to [endoflife.date](https://endoflife.date). It opens an issue if a version is new or no longer maintained.
 
 **To add a version or a language:** add `<language>/<version>.<suffix>`, and write above each function what pejla should say. [versions_test.go](../cmd/pejla/versions_test.go) finds the file by itself. For a new language, also check the files with its compiler, as `compile-scala.sh` does. If endoflife.date doesn't have the language, say in `compare-maintained.sh` where to look instead. To drop a version, delete its file.
 
@@ -90,4 +90,8 @@ Nothing in the language is missing, as Go's own parser reads the code. [Known ga
 
 ## Adding a language
 
-It must have a test that compares it with an established linter on public code, such as ruff for Python, a list of the files where they differ, a file for each [version](#versions), and a section here that says what doesn't work.
+It must have:
+
+- a test that compares it with an established linter on public code, such as ruff for Python, and a list of the files where they differ
+- a test for the syntax in [each supported version](architecture.md#which-versions-of-a-language)
+- a section here that says what doesn't work

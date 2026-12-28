@@ -16,9 +16,9 @@ import (
 	"github.com/NissesSenap/pejla/internal/settings"
 )
 
-// language is how to check the files with one suffix.
+// language is how to check the files in one language.
 type language struct {
-	suffix   string
+	suffixes []string
 	excluded func(name string) bool
 	// measure gives the report, and why each broken file is not in it.
 	measure func(ctx context.Context, all []files.File) (*format.Report, map[string]error, error)
@@ -31,30 +31,37 @@ type language struct {
 
 var languages = []language{
 	{
-		suffix: ".go", excluded: golang.Excluded,
+		suffixes: []string{".go"}, excluded: golang.Excluded,
 		measure: func(_ context.Context, all []files.File) (*format.Report, map[string]error, error) {
 			return golang.Measure(all)
 		},
 		copies: copies.Go, generated: golang.Generated, acceptsCopies: golang.AcceptsCopies,
 	},
 	{
-		suffix: ".scala", excluded: func(string) bool { return false },
-		measure: scala.Measure,
-		copies:  copies.Scala, generated: func([]byte) bool { return false }, acceptsCopies: scala.AcceptsCopies,
+		suffixes: []string{".scala"}, excluded: func(string) bool { return false },
+		measure: scala.Language.Measure,
+		copies:  copies.Scala, generated: func([]byte) bool { return false }, acceptsCopies: scala.Language.AcceptsCopies,
 	},
 }
 
 func suffixes() []string {
 	var all []string
 	for _, l := range languages {
-		all = append(all, l.suffix)
+		all = append(all, l.suffixes...)
 	}
 	return all
 }
 
 // languageOf is only for files that git listed by their suffix.
 func languageOf(name string) language {
-	return languages[slices.Index(suffixes(), path.Ext(name))]
+	return languages[slices.IndexFunc(languages, func(l language) bool { return l.has(name) })]
+}
+
+func (l language) has(name string) bool { return slices.Contains(l.suffixes, path.Ext(name)) }
+
+// filesOf gives those in the language.
+func (l language) filesOf(all []files.File) []files.File {
+	return slices.DeleteFunc(slices.Clone(all), func(f files.File) bool { return !l.has(f.Name) })
 }
 
 // isExcluded says if a file is never read, because of its language or what the repo has chosen.
@@ -70,7 +77,7 @@ func measureFiles(ctx context.Context, all []files.File) (*format.Report, map[st
 	}
 	broken := map[string]error{}
 	for _, l := range languages {
-		part, bad, err := l.measure(ctx, slices.DeleteFunc(slices.Clone(all), func(f files.File) bool { return path.Ext(f.Name) != l.suffix }))
+		part, bad, err := l.measure(ctx, l.filesOf(all))
 		if err != nil {
 			return nil, nil, err
 		}
