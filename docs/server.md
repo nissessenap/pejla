@@ -93,7 +93,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7 # use the full commit hash, as all code in this job can ask for a token
         with: {fetch-depth: 0}
-      # install pejla
+      # install pejla, as in docs/guide.md#in-ci
       - run: pejla report
         env:
           PEJLA_SERVER: ${{ vars.PEJLA_SERVER }} # not a secret, so set it once for the organisation

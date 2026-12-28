@@ -1,0 +1,113 @@
+name: Programs
+
+# The programs that people download, for a release. The container image is in release.yml.
+on:
+  release:
+    types: [published]
+  pull_request: # the same, but nothing is published. For what can break the build on a platform that CI doesn't have
+    paths:
+      - .github/workflows/programs.yml
+      - scripts/build-program.sh
+      - go.mod
+      - go.sum
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  VERSION: ${{ github.event.release.tag_name || '0.0.0-test' }}
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: linux, runner: ubuntu-latest }
+          - { os: windows, runner: ubuntu-latest }
+          - { os: darwin, runner: macos-latest }
+    name: build (${{ matrix.os }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1 # the release's tag
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false # so that nothing from an earlier run ends up in a release
+      - if: matrix.os == 'linux'
+        run: sudo apt-get update -q && sudo apt-get install -qy gcc-aarch64-linux-gnu
+      - if: matrix.os == 'windows'
+        run: sudo apt-get update -q && sudo apt-get install -qy gcc-mingw-w64-x86-64
+      - run: scripts/build-program.sh "$VERSION" ${{ matrix.os }} amd64 dist
+      - if: matrix.os != 'windows' # not built for ARM, as nobody has asked for it and the compiler isn't in Ubuntu
+        run: scripts/build-program.sh "$VERSION" ${{ matrix.os }} arm64 dist
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: programs-${{ matrix.os }}
+          path: dist
+          if-no-files-found: error
+
+  # Each program is unpacked and run on its own kind of computer.
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-latest, os: linux, file: pejla_Linux_x86_64.tar.gz }
+          - { runner: ubuntu-24.04-arm, os: linux, file: pejla_Linux_aarch64.tar.gz }
+          - { runner: windows-latest, os: windows, file: pejla_Windows_x86_64.zip }
+          - { runner: macos-26-intel, os: darwin, file: pejla_Darwin_x86_64.tar.gz }
+          - { runner: macos-latest, os: darwin, file: pejla_Darwin_arm64.tar.gz }
+    name: try (${{ matrix.file }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7.0.1 # code to review
+        with:
+          persist-credentials: false
+      - run: gh run download "$GITHUB_RUN_ID" --name programs-${{ matrix.os }} --dir "$RUNNER_TEMP/dist"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Unpack as in docs/guide.md
+        run: |
+          mkdir "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
+          case ${{ runner.os }} in
+            Windows) unzip "$RUNNER_TEMP/dist/${{ matrix.file }}" ;;
+            *) tar -xzf "$RUNNER_TEMP/dist/pejla_$(uname -s)_$(uname -m).tar.gz" pejla ;;
+          esac
+      - run: |
+          PATH=$RUNNER_TEMP/bin:$PATH
+          got=$(pejla version)
+          echo "$got"
+          [ "$got" = "pejla ${VERSION#v}" ]
+          pejla review --all | tail -n 5
+
+  publish:
+    if: github.event_name == 'release'
+    needs: [build, try]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write # for the files of the release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: gh run download "$GITHUB_RUN_ID" --pattern 'programs-*' --dir programs
+      - run: mkdir dist && mv programs/*/* dist && cd dist && sha256sum pejla_* | tee checksums.txt
+      - run: gh release upload "$VERSION" dist/* --clobber # so that it can be run again

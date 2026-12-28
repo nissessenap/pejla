@@ -38,12 +38,15 @@ own server. Auto-update is planned: it will check for new releases, and can be t
 Pre-alpha. `pejla review` works for Go, with [revive](https://github.com/mgechev/revive) built in, and for Scala, with our own rules. [What works in each language](docs/languages.md):
 
 ```sh
-go install github.com/NissesSenap/pejla/cmd/pejla@main
+# Linux and Mac, from the first release after 0.1.0
+curl -sSfL "https://github.com/NissesSenap/pejla/releases/latest/download/pejla_$(uname -s)_$(uname -m).tar.gz" | tar -xz pejla
+sudo mkdir -p /usr/local/bin && sudo mv pejla /usr/local/bin/
+
 pejla review --base origin/main  # problems in the functions you touched
 pejla review --all               # problems in the whole repo
 ```
 
-**[How to use pejla](docs/guide.md):** read the output, accept a problem, run it in CI and with a coding agent, and what doesn't work yet.
+**[How to use pejla](docs/guide.md):** [install it](docs/guide.md#install), also on Windows or from source, read the output, accept a problem, run it in CI and with a coding agent, and what doesn't work yet.
 
 See [docs/architecture.md](docs/architecture.md) for the plan and where to start, and
 [docs/reference](docs/reference/README.md) for what we have tested and how. Planning to let
