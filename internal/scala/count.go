@@ -77,14 +77,10 @@ func matchesAll(pattern *syntax.Node) bool {
 	case "capture_pattern":
 		return matchesAll(pattern.Get("pattern"))
 	case "tuple_pattern":
-		inside := namedChildren(pattern)
+		inside := pattern.NamedChildren()
 		return len(inside) == 1 && matchesAll(inside[0])
 	}
 	return false
-}
-
-func namedChildren(n *syntax.Node) []*syntax.Node {
-	return slices.DeleteFunc(slices.Clone(n.Children), func(c *syntax.Node) bool { return !c.Named })
 }
 
 // nesting gives the depth, and the first line that is that deep.
@@ -119,7 +115,7 @@ func isLevel(n *syntax.Node) bool {
 	case "match_expression", "try_expression":
 		return true
 	case "case_block", "indented_cases": // a function with several cases. With one it only takes something apart
-		return n.Parent.Kind != "match_expression" && n.Parent.Kind != "catch_clause" && len(namedChildren(n)) > 1
+		return n.Parent.Kind != "match_expression" && n.Parent.Kind != "catch_clause" && len(n.NamedChildren()) > 1
 	}
 	return false
 }
@@ -155,7 +151,7 @@ func isBeside(block, child *syntax.Node) bool {
 // unwrap takes away parentheses, and the indentation of a single expression on lines of its own.
 func unwrap(n *syntax.Node) *syntax.Node {
 	for n.Kind == "parenthesized_expression" || n.Kind == "indented_block" {
-		inside := namedChildren(n)
+		inside := n.NamedChildren()
 		if len(inside) != 1 {
 			break
 		}
@@ -254,7 +250,7 @@ func insideOf(body *syntax.Node) []*syntax.Node {
 		return nil
 	}
 	if body.Kind == "indented_block" {
-		if inside := namedChildren(body); len(inside) == 1 && inside[0].Kind == "block" { // the brace is on a line of its own
+		if inside := body.NamedChildren(); len(inside) == 1 && inside[0].Kind == "block" { // the brace is on a line of its own
 			body = inside[0]
 		}
 	}

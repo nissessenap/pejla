@@ -194,6 +194,23 @@ func (n *Node) first(is func(*Node) bool) *Node {
 	return nil
 }
 
+// NamedChildren is without words and signs that the grammar has no name for.
+func (n *Node) NamedChildren() []*Node {
+	return slices.DeleteFunc(slices.Clone(n.Children), func(c *Node) bool { return !c.Named })
+}
+
+// All gives those of the kind, n itself too. One inside another comes after it.
+func (n *Node) All(is func(*Node) bool) []*Node {
+	var all []*Node
+	if is(n) {
+		all = append(all, n)
+	}
+	for _, c := range n.Children {
+		all = append(all, c.All(is)...)
+	}
+	return all
+}
+
 // TextWithoutComments joins what is around them.
 func (n *Node) TextWithoutComments() string {
 	root := n

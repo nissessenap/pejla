@@ -90,6 +90,8 @@ func TestIsTest(t *testing.T) {
 	for file, want := range map[string]bool{
 		"a.go": false, "a_test.go": true, "src/test/a.go": false, "src/test/scala/A.scala": true, "x/src/test/A.scala": true,
 		"src/main/test/A.scala": false, "xsrc/test/A.scala": false, "A_test.scala": false,
+		"test_a.py": true, "x/a_test.py": true, "conftest.py": true, "tests/a.py": true, "x/test/y/a.py": true, "a.py": false, "testing/a.py": false, "contest.py": false,
+		"latest/a.py": false, "test_a/b.py": false,
 	} {
 		if got := IsTest(file); got != want {
 			t.Errorf("%s: %v", file, got)

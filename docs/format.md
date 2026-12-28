@@ -1,6 +1,6 @@
 # The format
 
-**Built for Go and Scala.** The rest is planned. What revive and our own rules find is turned into this. The CLI, the server and the UI know only this format, and not where it comes from.
+**Built for Go, Python and Scala.** The rest is planned. What revive and our own rules find is turned into this. The CLI, the server and the UI know only this format, and not where it comes from.
 
 It has the linters and parsers that were used, the functions with their values, the problems, and the files that were skipped. This is what `pejla report` sends,
 together with the commit, and [how often each file changed and who changed it](server.md#what-the-cli-sends-and-when).
@@ -139,7 +139,8 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 |---|---|---|---|
 | Go | revive, built in, with limit 0, but 1 for `length` and `file-length`, as 0 turns those off. For nesting, one rule for each level | Go's parser | Go's parser finds the comments |
 | Scala | pejla, from the tree that tree-sitter-scala gives. Not `cognitive` or `file-length` yet | The same tree | pejla's own comment, for all rules |
-| Python and TypeScript, planned | pejla, as for Scala | The parser's tree | pejla's own comment, for all rules |
+| Python | pejla, from the tree that tree-sitter-python gives. Not `cognitive` or `file-length` yet | The same tree | pejla's own comment, for all rules |
+| TypeScript, planned | pejla, as for Scala | The parser's tree | pejla's own comment, for all rules |
 
 - **`copy`** comes from pejla's own check. The rules are in [counting rules](reference/counting-rules.md#copied-code).
 - **`length` 1, and `arguments` without names,** come from Go's parser. revive can't give a length of 1, and counts `func f(int, string)` as 0 arguments.
@@ -163,7 +164,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
   value, such as `&cobra.Command{Run: func() {...}}`, are not listed. Their `nesting` and `conditional` problems are, without `function` and with the lines of the inner one, so
   a review shows them when anything in the file changed.
 
-What to think of for Python and TypeScript is in [the check on real projects](reference/format-check.md).
+What to think of for TypeScript is in [the check on real projects](reference/format-check.md).
 
 ## Accepted problems in Go
 
@@ -194,9 +195,9 @@ To accept only `arguments`, use revive's own comment on the line above: `//reviv
 
 revive is general as it has many rules, and most have nothing to do with size. Names of other linters, such as `errcheck`, are fine but accept nothing here.
 
-## Accepted problems in Scala
+## Accepted problems in Python and Scala
 
-With pejla's own comment for every rule, as pejla does all the counting: `// pejla:accept nesting, copy; reason`. It always has names, so none is general. `scalafix:` comments and `@SuppressWarnings` do nothing.
+With pejla's own comment for every rule, as pejla does all the counting: `// pejla:accept nesting, copy; reason`, with a `#` first in Python. It always has names, so none is general. `scalafix:` comments, `@SuppressWarnings` and `# noqa` do nothing.
 
 - **It covers the definition below it,** such as a function or an object, and not what comes after that. Other comments and annotations can be between them. After code on the same line it does nothing.
 - **The indentation says where a definition ends,** and not the parser, as copies are also found in files that it can't read. A definition ends before the first line that isn't indented more than its first one, unless that line starts with a closing bracket, `else` or something like that at the same indentation. If the comment

@@ -62,17 +62,28 @@ In Scala, copies of 50-75 tokens were mostly argument lists. From 75 they were b
   Go can't have inside an expression: a block, `if`, `match`, `try` and `for`.
 - **What is a function:** every `def`. A `def` inside another counts on its own. `val route = ...` was not measured.
 
+## Python
+
+- **Complexity:** 1, plus one for each `if`, `elif`, `while`, `for`, `except`, `case`, `and`, `or`, `a if b else c`, and `if` in a comprehension. A `case` that matches everything
+  (`case _`, `case x`) adds nothing, unless it has a guard. The `for` in a comprehension adds nothing, as it is `map`, and neither does the `else` of a loop or a `try`.
+- **Nesting:** `if`, `while`, `for`, `try` and `match` add 1. `elif` is as deep as its `if`, but an `if` inside an `else` is one deeper. `with` adds nothing, as it is no choice or loop: it is Python's way to close a file.
+- **Arguments:** all but the `self` or `cls` of a method, also `*args` and `**kwargs`. Functions with `@override` or `@overload` are left out, as another function decides their arguments. ruff does the same.
+- **Length:** lines with code in the body. Comments and docstrings don't count, or deleting them would be a "fix". Every line of other strings does. `def f(): return a` is 1.
+- **Conditional:** every `and` and `or` in one expression, also in parentheses and in the arguments of a call. A `lambda`, a comprehension and `a if b else c` inside it are counted on their own.
+- **What is a function:** every `def`. A `def` inside another counts on its own, except that its lines are also lines of the outer one. A class in a function is a part of it. A decorator isn't, but a change to one touches the function.
+
 ## Copied code
 
 The same for every language, apart from what a comment and a string look like, and where a function starts:
 
 - **A copy** is the same tokens in the same order: at least 75, and 10 lines in at least one of the places. Comments, line breaks and spaces make no difference, except that signs without a space between them are
   one token: `*-` and `* -` differ.
-- **A token** is a word, a sign such as `:=` or `{`, or a whole string, however many lines it has. So a long text copied by itself is not copied code. In Scala that goes for all of `s"..."`, with the code in it. jscpd looks inside strings.
+- **A token** is a word, a sign such as `:=` or `{`, or a whole string, however many lines it has. So a long text copied by itself is not copied code. In Scala that goes for all of `s"..."`, with the code in it, and in Python for `f"..."`. Indentation makes no difference, also not in Python. jscpd looks inside strings.
 - **Lines** are counted from the first to the last, also blank ones and comments. The first and last one can be only partly the same, so a copy often starts in the
   middle of a line. `column` says where.
 - **The next function is left out** when only its start is the same, as with the word `func`, unless that part is big enough to be a copy itself, or the rest is too small without it. The same goes for the end of the one before. This also
   counts for `type`, `var`, `const` and `import` in Go, and is the only grammar that the check knows. It needs code formatted with gofmt.
+  In Python it is `def` and `class`, with decorators before them.
   In Scala it is `def`, `class`, `object` and `trait`, with words such as `private` before them.
   The check can't tell a local `def` from the next function, so a copy can be listed from there, without what is above it. A change above it still lists the copy, unless that is only a few words.
 - **One problem for all places with the same code.** If a third place has only a part of a long copy, it's listed with the long copy, with its own lines. If two long copies share a part, they are still

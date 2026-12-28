@@ -11,6 +11,9 @@ workflows:
     '.github/workflows/dependabot-merge.yml': []
     '.github/workflows/language-versions.yml':
         - 'actions/checkout@v7.0.1'
+    '.github/workflows/python.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'actions/setup-go@v7.1.0'
     '.github/workflows/release.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-go@v7.1.0'

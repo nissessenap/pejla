@@ -5,6 +5,8 @@ package score
 import (
 	"cmp"
 	"math"
+	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -95,13 +97,19 @@ func cost(p format.Problem) float64 {
 	return 0.25 + float64(p.Value-p.Limit)/float64(p.Limit)
 }
 
-// IsTest says if the file only has tests. For Scala it is a guess, as that is up to the build.
+// IsTest says if the file only has tests. For Python and Scala it is a guess from what is usual, as it is up to the tool that runs them.
 func IsTest(file string) bool {
-	if strings.HasSuffix(file, ".scala") {
+	switch path.Ext(file) {
+	case ".py":
+		return isPythonTest.MatchString(file)
+	case ".scala":
 		return strings.Contains("/"+file, "/src/test/")
 	}
 	return strings.HasSuffix(file, "_test.go")
 }
+
+// isPythonTest is for the names that pytest looks for, and folders for tests.
+var isPythonTest = regexp.MustCompile(`(^|/)(tests?/.*|test_[^/]*|[^/]*_test|conftest)\.py$`)
 
 func notTest(p format.Place) bool { return !IsTest(p.File) }
 
