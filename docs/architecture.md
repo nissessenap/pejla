@@ -168,7 +168,7 @@ The formula for one file, examples, and numbers for five repos are in [hotspots 
 2. **Repo:** a map of hotspots, and the trend.
 3. **File and function:** the problems, as an agent would see them.
 
-The [first version](server.md#how-the-answer-is-shown) is simpler. It has no trends and no map.
+The [first version](server.md#how-the-answer-is-shown) is simpler. It has the trend of the score, but no map.
 
 ## The way forward
 

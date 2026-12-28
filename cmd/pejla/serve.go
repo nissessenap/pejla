@@ -148,14 +148,11 @@ func readID(s string) (int64, error) {
 // serve runs until ctx is done, and then has 10 seconds to finish the reports that it is reading.
 func serve(ctx context.Context, s settings, stdout io.Writer) error {
 	log := slog.New(slog.NewTextHandler(stdout, nil))
-	db, err := store.Open(ctx, s.database)
+	db, err := store.Open(ctx, s.database, s.local)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
-	if err := db.CheckLocal(ctx, s.local); err != nil {
-		return err
-	}
 	listener, err := net.Listen("tcp", s.listen)
 	if err != nil {
 		return err

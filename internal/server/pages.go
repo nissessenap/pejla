@@ -39,6 +39,7 @@ type listed struct {
 	Old                    bool
 	Score, Worst, WorstHas string
 	Start                  []string
+	Trend                  *trend
 }
 
 func (s *Server) repos(w http.ResponseWriter, r *http.Request) {
@@ -50,12 +51,17 @@ func (s *Server) repos(w http.ResponseWriter, r *http.Request) {
 		s.failed(w, err)
 		return
 	}
+	history, err := s.Store.History(ctx, store.AllRepos, now, 60)
+	if err != nil {
+		s.failed(w, err)
+		return
+	}
 	var all []listed
 	for _, r := range repos {
 		worst := r.Health.Worst()
 		all = append(all, listed{
 			ID: r.ID, Name: nameOf(r.ID, r.Name), Date: r.Time.UTC().Format(time.DateOnly), Old: now.Sub(r.Time) > oldAfter,
-			Score: text(r.Health.Total()), Worst: worst, WorstHas: text(r.Health.Category(worst)), Start: r.Start,
+			Score: text(r.Health.Total()), Worst: worst, WorstHas: text(r.Health.Category(worst)), Start: r.Start, Trend: trendOf(history[r.ID]),
 		})
 	}
 	s.show(w, "repos.html", all)
@@ -70,9 +76,10 @@ type details struct {
 	Categories         []category
 	Files              []file
 	Accepted           int
+	Trend              *trend
 }
 
-type category struct{ Rule, Score string }
+type category struct{ Rule, Score, Change string }
 
 type file struct {
 	Name     string
@@ -109,7 +116,15 @@ func (s *Server) repo(w http.ResponseWriter, r *http.Request) {
 		s.failed(w, err)
 		return
 	}
-	s.show(w, "repo.html", detailsOf(id, name, document, time.Now()))
+	now := time.Now()
+	history, err := s.Store.History(ctx, id, now, 200)
+	if err != nil {
+		s.failed(w, err)
+		return
+	}
+	d := detailsOf(id, name, document, now)
+	d.addTrend(history[id])
+	s.show(w, "repo.html", d)
 }
 
 func detailsOf(id int64, name string, document *format.Document, now time.Time) details {
@@ -120,7 +135,7 @@ func detailsOf(id int64, name string, document *format.Document, now time.Time) 
 	}
 	for _, rule := range score.Categories {
 		if s, ok := health.Category(rule); ok {
-			d.Categories = append(d.Categories, category{rule, text(s, ok)})
+			d.Categories = append(d.Categories, category{Rule: rule, Score: text(s, ok)})
 		}
 	}
 	link := linkTo(name, document.Commit)

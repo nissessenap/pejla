@@ -43,3 +43,21 @@ summary { padding: .625rem 0; cursor: pointer }
 .problems { padding: 0 0 1rem 1.125rem }
 .problems > li { padding: .375rem 0 }
 .problems ul { padding-left: 1rem }
+
+.scores dd.change { color: var(--quiet); font-size: .875rem; font-weight: 400 }
+
+.line { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round }
+.line path { vector-effect: non-scaling-stroke }
+.tick { stroke: var(--line); stroke-width: 1px }
+.score-line { stroke: var(--link); stroke-width: 2px }
+.dot { stroke: none }
+.few .dot, .dot:has(+ .target:hover) { stroke: var(--link); stroke-width: 8px }
+.target { stroke: transparent; stroke-width: 24px; pointer-events: stroke }
+.chart { display: grid; grid-template: 12rem auto / auto 1fr; gap: .75rem; margin: 1.5rem 0 1rem; color: var(--quiet); font-size: .875rem; font-variant-numeric: tabular-nums }
+.ticks { display: flex; flex-direction: column; justify-content: space-between; text-align: right }
+.ticks span { line-height: 0 }
+.ends { grid-column: 2; display: flex; justify-content: space-between }
+.small { display: flex; align-items: center; gap: .75rem }
+.small .line { width: 6rem; height: 1.5rem }
+.small .tick { display: none }
+.small .value { white-space: nowrap }

@@ -171,10 +171,10 @@ A guess: a GitHub App that may only read metadata is enough. pejla would then ca
 | Table | One row for | Has |
 |---|---|---|
 | `repos` | Each repo | GitHub's ID, and the name. If two have the same name, the one that sent last has it. Also the number of functions and the [cost](#the-score) for each category, from the latest report |
-| `reports` | Each repo and commit | `run_id` and `run_attempt`, time, and the whole document as `jsonb` |
+| `reports` | Each repo and commit | `run_id` and `run_attempt`, time, and the whole document as `jsonb`. Also the number of functions, the cost for each category, and the versions of the linters, for [the trend](#the-trend) |
 | `files` | Each file with something to fix in a repo's latest report, without tests | The cost of the problems that nobody accepted, and commits for each month. A copy is in [one of its files](#how-the-answer-is-shown) |
 
-- **The whole document is kept.** The rest can be worked out from it again, so the score can change without asking every repo to send again. The server does that by itself when it starts with a new formula. A later `pejla review` that says new, worse or existing needs the functions too.
+- **The whole document is kept.** The rest can be worked out from it again, so the score can change without asking every repo to send again. The server does that by itself when it starts with a new formula, and answers when it is done. A later `pejla review` that says new, worse or existing needs the functions too.
 - **`repos` and `files` only have the latest,** so the first page is fast however long the history gets. The page for a repo comes from its latest report.
 - **The same commit again** replaces the first one, as a newer pejla can measure something else. A run with a lower `run_id` or `run_attempt` never replaces a higher one.
 - **One report is stored completely or not at all,** and one at a time for each repo.
@@ -241,7 +241,21 @@ One page for each level, made on the server without JavaScript. This is the firs
   A guess: our hotspot test used the complexity of the whole file, and not only of its problems.
 - **Organisation:** the repos, each with the three files to start with. One list of files for all repos doesn't work: prometheus takes 15 of the first 20 places.
 - **Repo:** its files with something to fix, with commits and number of problems that nobody accepted, so that people see why. Each opens to show its functions and problems, as an agent would see them from `pejla review --all`, with links to the code on GitHub. The server doesn't go there itself.
+- **[The trend](#the-trend)** of the score is on both pages.
 - **Old numbers** are marked when the commit is more than 30 days old, which is a guess. A repo that stopped sending must not look fine.
+
+### The trend
+
+Both pages show how the total score has changed in the last 12 months: a small line for each repo on the first page, and a larger one on the repo's own page. That one also says how much each category has changed, and has all the numbers in a table.
+
+- **It needs scores for two commits,** and one of them must be the latest. Until then the pages say so.
+- **It starts with the first report,** or with the oldest one from this month and the 11 before it. The changes are since that commit.
+- **It goes by the commits' dates,** and not by when the reports came. A commit with a later date than that of the latest report is left out, as main has been rewritten since. A date in the future counts as now.
+- **The scale fits the scores,** but always covers at least two steps. So a line that falls a lot on one page can be a smaller change than one on another. Read the numbers next to it.
+- **With many reports, only some are shown:** at most 200 for a repo, and 60 on the first page. They are the first one, and then the last ones from equal parts of the time.
+- **Another version of pejla or a linter can give other numbers** for the same code. The repo's page says so if the first and the last report have different versions. Formulas don't matter, as all scores come from the newest.
+
+With 50 repos that have 5,000 reports each, getting the numbers for the first page took 0.6 seconds, and for one repo 0.02.
 
 ## Running it
 
@@ -299,6 +313,18 @@ The page is at <http://localhost:8080>. `podman rm -f -v pejla-db` removes the d
 - **The name of the repo** is the one on GitHub, if `origin` is there. Otherwise it is the name of the folder, and then the page has no links to the code.
   Two folders with the same name count as one repo, and the last one sent is shown.
 
+To see [a trend](#the-trend) at once, send some old commits too, with the oldest first. This takes the last 10 on the branch, in a folder of their own, so your files are left alone:
+
+```sh
+export PEJLA_SERVER=http://localhost:8080
+old=$(mktemp -d)/$(basename "$PWD")
+git worktree add --detach "$old"
+for commit in $(git rev-list --first-parent --reverse -10 HEAD); do
+  git -C "$old" checkout -q "$commit" && (cd "$old" && pejla report)
+done
+git worktree remove "$old"
+```
+
 ## Privacy
 
 - **Sent:** names of files and functions, the types of parameters as they are written in the code, numbers, and the reasons for accepting problems. For a private repo that can still say something about the business, so treat the database like the code's own names.
@@ -313,7 +339,6 @@ The page is at <http://localhost:8080>. `podman rm -f -v pejla-db` removes the d
 ## Not in the first version
 
 - **Reading with JSON,** for scripts and agents.
-- **Trends on the page.** They are stored from the first day, so they can be shown later.
 - **Other CI than GitHub Actions,** and more than one GitHub.
 - **Different rights for different people.** That comes with [login in pejla](#how-people-log-in).
 - **New, worse or existing** in `pejla review`. It needs a way for laptops to read main's numbers.

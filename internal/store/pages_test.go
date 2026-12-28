@@ -65,7 +65,7 @@ func TestRepos(t *testing.T) {
 	pgtest.Exec(t, address, "UPDATE repos SET computed = 0, functions = 0, costs = '{}', time = now()")
 	pgtest.Exec(t, address, "UPDATE repos SET computed = NULL, functions = NULL, costs = NULL, time = NULL WHERE id = 4") // from before 0002
 	pgtest.Exec(t, address, "DELETE FROM files")
-	again, err := Open(t.Context(), address)
+	again, err := Open(t.Context(), address, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestReposAfterNewReport(t *testing.T) {
 	}
 
 	pgtest.Exec(t, address, "INSERT INTO repos (id) VALUES (2)") // without reports
-	again, err := Open(t.Context(), address)
+	again, err := Open(t.Context(), address, false)
 	if err != nil {
 		t.Fatal(err)
 	}
