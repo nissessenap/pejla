@@ -84,6 +84,14 @@ object Braces:
       x > 2
     do ()
 
+  def whileBelow(x: Int) =
+    while
+    {
+      y += 1
+      y < x
+    }
+    do ()
+
   def longStart(x: Int,
                 y: Int) =
     { if x > 1 then a }

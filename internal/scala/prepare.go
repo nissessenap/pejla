@@ -52,12 +52,7 @@ func (at *position) add(p copies.Piece) {
 	if isFirst && (len(at.open) == 0 || at.open[len(at.open)-1] == "{") {
 		at.indent = p.Column
 	}
-	if p.Text == ";" || isFirst && at.last.Text != "," && len(at.open) <= at.importDepth {
-		at.inImport = false
-	}
-	if p.Text == "import" || p.Text == "export" {
-		at.inImport, at.importDepth = true, len(at.open)
-	}
+	at.updateImport(p, isFirst)
 	switch bracket(p) {
 	case 1:
 		at.open = append(at.open, p.Text)
@@ -67,13 +62,23 @@ func (at *position) add(p copies.Piece) {
 	at.secondLast, at.last = at.last, p
 }
 
-// continuesWith says if a { on the next line belongs to what is before it. After a word such as "then" it does too, but
-// tree-sitter knows that. In Scala 3 it can also be the first of several statements there, which the line break shows.
+func (at *position) updateImport(p copies.Piece, isFirst bool) {
+	goesOn := at.last.Text == "," || len(at.open) > at.importDepth
+	if p.Text == ";" || isFirst && !goesOn {
+		at.inImport = false
+	}
+	startsStatement := isFirst || slices.Contains([]string{"{", ";", ":", "=>"}, at.last.Text) // else it can be a name
+	if startsStatement && (p.Text == "import" || p.Text == "export") {
+		at.inImport, at.importDepth = true, len(at.open)
+	}
+}
+
+// continuesWith says if a { on the next line belongs to what is before it.
 func (at *position) continuesWith(brace copies.Piece) bool {
 	switch at.last.Text {
-	case "=":
-		return brace.Column <= at.indent // tree-sitter doesn't know this one
-	case "", "}", ";", ":", "=>", "?=>", "<-", "if", "then", "else", "while", "do", "try", "finally", "yield", "return", "throw":
+	case "=", "if", "then", "else", "while", "do", "try", "finally", "yield":
+		return brace.Column <= at.indent // indented more, it can be the first of several statements in Scala 3
+	case "", "}", ";", ":", "=>", "?=>", "<-", "return", "throw":
 		return false
 	}
 	return !at.inImport

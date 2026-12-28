@@ -139,4 +139,21 @@ object Braces {
     <a><img src='//b/c'/>
       {if (b) c}</a>
   }
+
+  def elseBelow(x: Int) = {
+    if (a) {
+      b
+    } else
+    {
+      c
+    }
+    if (d) {
+      e
+    }
+  }
+
+  def export(x: Int): Int = lock.synchronized
+  {
+    if (c) a
+  }
 }
