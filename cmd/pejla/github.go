@@ -81,7 +81,7 @@ func warning(p format.Problem) string {
 	if line == 0 {
 		line = at.FirstLine
 	}
-	in := escape(cmp.Or(at.Function, at.File))
+	in := escape(cmp.Or(at.FunctionName(), at.File))
 	if p.Rule == format.Copy {
 		in = sameAs(slices.Concat(p.Places[:i], p.Places[i+1:]))
 	}

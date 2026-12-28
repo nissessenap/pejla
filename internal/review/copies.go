@@ -4,7 +4,6 @@ import (
 	"context"
 	"maps"
 	"os"
-	"path"
 	"slices"
 
 	"github.com/NissesSenap/pejla/internal/copies"
@@ -25,7 +24,7 @@ type copied struct {
 func findCopies(read []files.File) *copied {
 	found := &copied{files: map[string]*copyFile{}, broken: map[string]error{}}
 	for _, l := range languages {
-		ours := slices.DeleteFunc(slices.Clone(read), func(f files.File) bool { return path.Ext(f.Name) != l.suffix || l.generated(f.Code) })
+		ours := slices.DeleteFunc(l.filesOf(read), func(f files.File) bool { return l.generated(f.Code) })
 		problems, broken := copies.Find(l.copies, ours)
 		maps.Copy(found.broken, broken)
 		found.add(problems, ours)
@@ -50,12 +49,12 @@ func (c *copied) add(problems []format.Problem, all []files.File) {
 	c.problems = append(c.problems, problems...)
 }
 
-// checkedLanguages gives the suffixes of the changed files that were not skipped.
+// checkedLanguages gives the suffixes of the languages with changed files that were not skipped.
 func checkedLanguages(changes map[string]git.Change, skipped []format.Skipped) []string {
 	var found []string
 	for name := range changes {
 		if !slices.ContainsFunc(skipped, func(s format.Skipped) bool { return s.File == name }) {
-			found = append(found, path.Ext(name))
+			found = append(found, languageOf(name).suffixes...)
 		}
 	}
 	slices.Sort(found)

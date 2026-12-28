@@ -26,10 +26,8 @@ Only the hotspot test has been run, and it didn't try any of these.
 
 ## Libraries for the server and UI
 
-Not tried:
-
-- **Postgres:** [pgx](https://github.com/jackc/pgx) to connect, and [sqlc](https://github.com/sqlc-dev/sqlc) to turn SQL into Go code.
-- **UI:** [d3-hierarchy](https://github.com/d3/d3-hierarchy) for a map of hotspots, and [ECharts](https://github.com/apache/echarts) for trends.
+- **Postgres:** the server uses [pgx](https://github.com/jackc/pgx) to connect. [sqlc](https://github.com/sqlc-dev/sqlc), which turns SQL into Go code, is not tried.
+- **UI:** none is needed so far. The server draws the map and the trends itself, without JavaScript.
 
 ## The pages, compared with CodeScene
 

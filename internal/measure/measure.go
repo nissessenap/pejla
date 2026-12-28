@@ -23,7 +23,7 @@ type Language struct {
 	Limits []limits.Limit
 	Copies copies.Language
 	// Read gives an error if any part of the code can't be read, as what is counted would then be wrong.
-	Read func(code []byte) (*File, error)
+	Read func(file files.File) (*File, error)
 	// Continues says if a line that starts with the token, and has the same indentation as the start of a definition, can be a part of
 	// it. The last line with code before it is lineBefore.
 	Continues func(token copies.Piece, lineBefore int) bool
@@ -85,11 +85,11 @@ func (l Language) measureFile(file files.File) ([]format.Function, []format.Prob
 	if hasOldNewline.Match(file.Code) {
 		return nil, nil, errors.New("a carriage return without a newline after it, so its lines can't be compared with those in git")
 	}
-	read, err := l.Read(file.Code)
+	read, err := l.Read(file)
 	if err != nil {
 		return nil, nil, err
 	}
-	accepted, err := l.acceptedIn(file.Code)
+	accepted, err := l.acceptedIn(file)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -106,7 +106,7 @@ func (l Language) measureFile(file files.File) ([]format.Function, []format.Prob
 			problems = append(problems, format.Problem{
 				Rule: limit.Rule, Value: f.Values[limit.Rule], Limit: limit.Value, Linter: "pejla",
 				Places: []format.Place{{
-					File: file.Name, Function: f.Name,
+					File: file.Name, Function: &f.Name,
 					FirstLine: f.FirstLine, Column: f.Column, LastLine: f.LastLine, Line: f.Lines[limit.Rule],
 					Accepted: acceptedBy(accepted, limit.Rule, f.FirstLine),
 				}},

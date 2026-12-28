@@ -87,9 +87,8 @@ type Problem struct {
 
 type Place struct {
 	File string `json:"file"`
-	// Function is left out when the place is not in one.
-	// ponytail: a function without a name should be "", which this can't write. Go lists none.
-	Function  string    `json:"function,omitempty"`
+	// Function is nil when the place is not in one, and "" in one without a name.
+	Function  *string   `json:"function,omitempty"`
 	FirstLine int       `json:"first_line"`
 	Column    int       `json:"column"`
 	LastLine  int       `json:"last_line"`
@@ -100,6 +99,18 @@ type Place struct {
 	// lines there and so aren't listed. They are not part of the format.
 	NearFirst int `json:"-"`
 	NearLast  int `json:"-"`
+}
+
+// FunctionName is what to call the function that the place is in, or "" if there is none. One without a name has its column, as
+// several can start on the same line.
+func (p Place) FunctionName() string {
+	switch {
+	case p.Function == nil:
+		return ""
+	case *p.Function == "":
+		return fmt.Sprintf("(no name, column %d)", p.Column)
+	}
+	return *p.Function
 }
 
 type Accepted struct {

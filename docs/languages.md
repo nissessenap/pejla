@@ -12,7 +12,7 @@ Built today: Go and Scala. Files in other languages are not looked at, and nothi
 | Length of a file | Yes | No |
 | Read with | Go's own parser | [tree-sitter-scala](https://github.com/tree-sitter/tree-sitter-scala), built into pejla |
 | Counted by | [revive](https://github.com/mgechev/revive), and pejla for the rest | pejla |
-| Versions | What the Go version that pejla is built with can read, now 1.27 | 2.13 and 3 |
+| Versions | What the Go version that pejla is built with can read, now 1.27 | 2.13 and 3, see [which ones](architecture.md#which-versions-of-a-language) |
 | Compared with | revive, as it is the one that counts. Not long conditions and copies | Scalafix's parser, with [our rule for it](../scalafix/README.md) |
 
 How each thing is counted is in [counting rules](reference/counting-rules.md).
@@ -75,4 +75,8 @@ Nothing in the language is missing, as Go's own parser reads the code. [Known ga
 
 ## Adding a language
 
-It must have a test that compares it with an established linter on public code, such as ruff for Python, a list of the files where they differ, and a section here that says what doesn't work.
+It must have:
+
+- a test that compares it with an established linter on public code, such as ruff for Python, and a list of the files where they differ
+- a test for the syntax in [each supported version](architecture.md#which-versions-of-a-language)
+- a section here that says what doesn't work

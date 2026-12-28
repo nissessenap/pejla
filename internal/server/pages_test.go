@@ -120,3 +120,16 @@ func TestText(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+// All of these start on line 1, but are not the same.
+func TestGroupedWithoutName(t *testing.T) {
+	var problems []format.Problem
+	for _, at := range []format.Place{{Column: 1}, {Column: 16, Function: new("")}, {Column: 16, Function: new("")}, {Column: 99, Function: new("")}} {
+		at.File, at.FirstLine = "a.ts", 1
+		problems = append(problems, format.Problem{Places: []format.Place{at}})
+	}
+	groups := grouped(problems, func(string, int) string { return "" })
+	if len(groups) != 3 || len(groups[1].Problems) != 2 || groups[0].Places[0].Name != "line 1" || groups[1].Places[0].Name != "line 1 (no name, column 16)" {
+		t.Errorf("got %+v", groups)
+	}
+}

@@ -91,7 +91,7 @@ func keep(report *format.Report, touched map[place]bool) {
 	report.Functions = slices.DeleteFunc(report.Functions, func(f format.Function) bool { return !touched[placeOf(f)] })
 	report.Problems = slices.DeleteFunc(report.Problems, func(p format.Problem) bool {
 		return !slices.ContainsFunc(p.Places, func(p format.Place) bool {
-			return p.Function == "" || touched[placeAt(p)]
+			return p.Function == nil || touched[placeAt(p)]
 		})
 	})
 }
@@ -161,7 +161,7 @@ func untouchedProblems(report *format.Report, touched map[place]bool) map[string
 		if at.Accepted != nil || touched[placeAt(at)] {
 			continue
 		}
-		if at.Function != "" { // the others are always listed
+		if at.Function != nil { // the others are always listed
 			open[at.File] = append(open[at.File], p)
 		}
 	}
