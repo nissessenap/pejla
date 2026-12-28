@@ -14,6 +14,9 @@ func typeText(code string) string {
 }
 
 func withoutValues(code string) string {
+	if !strings.Contains(code, "Literal") && !strings.Contains(code, "Annotated") {
+		return code
+	}
 	pieces, err := copies.Python.Pieces(code)
 	if err != nil { // in a type in quotes, as the whole file has been read
 		return ""

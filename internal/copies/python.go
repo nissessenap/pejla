@@ -100,7 +100,7 @@ func (t pythonText) inBraces(code string) int {
 	if t.depth > maxDepth {
 		return unclosed
 	}
-	inside := Language{Comment: pythonComment, String: t.pythonStrings.length}
+	inside := Language{Comment: pythonComment, String: t.length}
 	open := 0
 	for at := 0; at < len(code); {
 		n, isToken := inside.next(code[at:])
