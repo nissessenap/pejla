@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -21,6 +22,7 @@ func (f *fixture) save(t *testing.T, run identity.Run, at time.Time) {
   {"file": "b.go", "name": "ok", "parameters": [], "first_line": 1, "column": 1, "last_line": 2, "values": {"complexity": 9}}],
 "problems": [
   {"rule": "complexity", "value": 18, "limit": 9, "linter": "revive", "places": [{"file": "shop/a#b?.go", "function": %[2]q, "first_line": 10, "column": 1, "last_line": 90}]},
+  {"rule": "nesting", "value": 5, "limit": 4, "linter": "revive", "places": [{"file": "shop/a#b?.go", "function": %[2]q, "first_line": 10, "column": 1, "last_line": 90, "line": 33}]},
   {"rule": "complexity", "value": 9, "limit": 9, "linter": "revive", "places": [{"file": "b.go", "function": "ok", "first_line": 1, "column": 1, "last_line": 2, "accepted": {"reason": "hidden", "general": false}}]},
   {"rule": "copy", "value": 12, "limit": 10, "linter": "pejla", "places": [
     {"file": "b.go", "first_line": 1, "column": 1, "last_line": 12, "accepted": {"reason": %[2]q, "general": false}}, {"file": "shop/a#b?.go", "first_line": 30, "column": 1, "last_line": 41}]}]},
@@ -60,16 +62,31 @@ func TestPages(t *testing.T) {
 	f.look(t, "/", []string{`<a href="/repos/7">acme/shop</a>`, "Complexity", "<code>shop/a#b?.go</code>"}, []string{"Old numbers", "<code>b.go</code>"})
 	const github = "https://github.com/acme/shop/blob/0123456789012345678901234567890123456789/"
 	f.look(t, "/repos/7", []string{
-		"2 functions", "2 problems, 7 commits in 12 months", "Complexity 18</strong>, should be below 9", "1 accepted problem is not listed",
+		"2 functions", "3 problems, 7 commits in 12 months", "Complexity 18</strong>, should be below 9", "1 accepted problem is not listed", "should be below 4, see line 33",
 		`href="` + github + `shop/a%23b%3F.go#L10"`, "line 10 &lt;script&gt;alert(1)&lt;/script&gt;",
 		"b.go:1-12", "accepted: &lt;script&gt;",
 	}, []string{"hidden", "Old numbers"})
+
+	if _, body := f.ask("GET", "/repos/7", "", nil); strings.Count(body, "line 10 ") != 1 {
+		t.Errorf("the two problems of the function are not together:\n%s", body)
+	}
 
 	// Another repo takes the name, so there is nothing to link to.
 	f.save(t, identity.Run{RepoID: 8, Repo: "acme/shop", ID: 2, Attempt: 1}, time.Now().AddDate(0, 0, -31))
 	f.look(t, "/", []string{"Repo 7, whose name another repo has now", "Old numbers"}, nil)
 	f.look(t, "/repos/7", []string{"Repo 7, whose name"}, []string{"github.com"})
 	f.look(t, "/repos/8", []string{"Has the repo stopped sending?"}, nil)
+}
+
+func TestNoScripts(t *testing.T) {
+	f := newFixture(t)
+	for _, path := range []string{"/", "/style.css"} {
+		answer := httptest.NewRecorder()
+		f.handler.ServeHTTP(answer, httptest.NewRequest("GET", path, nil))
+		if policy := answer.Header().Get("Content-Security-Policy"); !strings.HasPrefix(policy, "default-src 'none'; style-src 'self';") {
+			t.Errorf("%s: %d, policy %q", path, answer.Code, policy)
+		}
+	}
 }
 
 func TestPageErrors(t *testing.T) {

@@ -230,11 +230,11 @@ The numbers from 2026-12-27, before pejla could find copies. With those, on 2026
 
 One page for each level, made on the server without JavaScript. This is the first page, with real numbers:
 
-> | Repo | Score | Worst category | Start with |
-> |---|---|---|---|
-> | prometheus/prometheus | 4.8 | Complexity 4.4 | promql/engine.go, cmd/prometheus/main.go, promql/functions.go |
-> | caddyserver/caddy | 4.0 | Complexity 3.6 | modules/caddyhttp/reverseproxy/reverseproxy.go, caddyconfig/httpcaddyfile/httptype.go, modules/caddyhttp/server.go |
-> | spf13/cobra | 5.5 | Complexity 6.0 | completions.go |
+> | Repo | Score | Worst category | Start with | Measured commit |
+> |---|---|---|---|---|
+> | prometheus/prometheus | 4.5 | Complexity 4.4 | promql/engine.go, cmd/prometheus/main.go, promql/functions.go | 2026-12-27 |
+> | caddyserver/caddy | 3.9 | Complexity 3.6 | modules/caddyhttp/reverseproxy/reverseproxy.go, modules/caddyhttp/matchers.go, caddyconfig/httpcaddyfile/httptype.go | 2026-12-24 |
+> | spf13/cobra | 5.4 | Complexity 6.0 | completions.go | 2026-12-19 |
 
 - **The order** is the same everywhere: the cost of a file's problems times its commits in the last year. For a repo, all its files are added up. Accepted problems are left out, and files that nobody changed get 0.
   A copy counts here for the file among its places that changed most and isn't a test, so that it isn't hidden by one that nobody touches. For the first page that file is chosen when the report comes in.
@@ -263,6 +263,7 @@ One page for each level, made on the server without JavaScript. This is the firs
 - **HTTPS** is done by the login proxy, or a load balancer in front of it. The CLI refuses to send to an address without it.
 - **Logs** go to stdout, with one line for each report: repo, commit, size and time. Never the document, a token or a reason.
   The login proxy has its own logs, with names and email addresses of those who log in.
+- **To update,** stop the old server before you start the new one. An old one doesn't fill in what a newer page needs.
 - **Backup** is a normal Postgres backup. Without one, the trends are lost but the latest numbers come back with the next push.
 - **If the server is down,** the report job in each repo fails, and nothing else does.
 

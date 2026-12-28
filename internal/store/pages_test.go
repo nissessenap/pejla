@@ -75,6 +75,39 @@ func TestRepos(t *testing.T) {
 	}
 }
 
+// Only the latest report counts, and the attempt says which one that is when the run is the same.
+func TestReposAfterNewReport(t *testing.T) {
+	s, address := open(t)
+	save(t, s, identity.Run{RepoID: 1, Repo: "acme/shop", ID: 1, Attempt: 1}, withFiles("a", map[string]int{"a.go": 3, "gone.go": 9}))
+	save(t, s, identity.Run{RepoID: 1, Repo: "acme/shop", ID: 2, Attempt: 2}, withFiles("c", map[string]int{"b.go": 1, "a.go": 1, "c.go": 1, "d.go": 1}))
+	save(t, s, identity.Run{RepoID: 1, Repo: "acme/shop", ID: 2, Attempt: 1}, withFiles("b", map[string]int{"wrong.go": 9}))
+	const want = "1 \"acme/shop\" 2026-12-27 4 5.0 [a.go b.go c.go]\n" // by name, as the rest is equal
+	if got := list(t, s, time.Now()); got != want {
+		t.Errorf("got  %swant %s", got, want)
+	}
+	if _, document, err := s.Latest(t.Context(), 1); err != nil || document.Commit != "c" {
+		t.Errorf("latest: %+v %v", document, err)
+	}
+
+	month := time.Now().UTC() // the last one where commits from now count
+	if got := list(t, s, time.Date(month.Year(), month.Month()+11, 1, 0, 0, 0, 0, time.UTC)); got != want {
+		t.Errorf("11 months later: %s", got)
+	}
+	if got := list(t, s, time.Date(month.Year(), month.Month()+12, 1, 0, 0, 0, 0, time.UTC)); !strings.Contains(got, "[]") {
+		t.Errorf("a year later: %s", got)
+	}
+
+	pgtest.Exec(t, address, "INSERT INTO repos (id) VALUES (2)") // without reports
+	again, err := Open(t.Context(), address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer again.Close()
+	if got := list(t, again, time.Now()); got != want {
+		t.Errorf("with a repo that has no reports: %s", got)
+	}
+}
+
 func TestLatest(t *testing.T) {
 	s, _ := open(t)
 	save(t, s, identity.Run{RepoID: 1, Repo: "acme/shop", ID: 2, Attempt: 1}, sent("new", "x"))

@@ -53,6 +53,9 @@ func (s *Store) recompute(ctx context.Context) error {
 				return err
 			}
 			document, err := latest(ctx, tx, repo)
+			if errors.Is(err, pgx.ErrNoRows) { // someone is removing it
+				return nil
+			}
 			if err != nil {
 				return err
 			}
@@ -88,7 +91,7 @@ type Repo struct {
 func (s *Store) Repos(ctx context.Context, now time.Time) ([]Repo, error) {
 	rows, err := s.db.Query(ctx, `
 		WITH weighted AS (
-			SELECT repo_id, name, cost, cost * (SELECT coalesce(sum(value::int), 0) FROM jsonb_each_text(commits) WHERE key >= $1) AS weight
+			SELECT repo_id, name, cost, cost * (SELECT coalesce(sum(value::bigint), 0) FROM jsonb_each_text(commits) WHERE key >= $1) AS weight
 			FROM files
 		), ranked AS (
 			SELECT *, row_number() OVER (PARTITION BY repo_id ORDER BY weight DESC, cost DESC, name) AS place FROM weighted WHERE weight > 0
@@ -97,6 +100,7 @@ func (s *Store) Repos(ctx context.Context, now time.Time) ([]Repo, error) {
 		)
 		SELECT id, coalesce(name, ''), time, functions, costs, coalesce(start, '{}')
 		FROM repos LEFT JOIN summed ON repo_id = id
+		WHERE computed IS NOT NULL -- as when an older server took the first report
 		ORDER BY coalesce(weight, 0) DESC, name, id`, score.Since(now))
 	if err != nil {
 		return nil, err

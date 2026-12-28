@@ -99,6 +99,7 @@ func TestIsTest(t *testing.T) {
 func TestToFix(t *testing.T) {
 	document := &format.Document{
 		Report: &format.Report{Problems: []format.Problem{
+			problem(format.Length, 800, 80, "small.go"),  // costs 9.25 x 2, so more than busy.go
 			problem(format.Length, 800, 80, "quiet.go"),  // costs 9.25, and nobody changes it
 			problem(format.Complexity, 9, 9, "busy.go"),  // costs 0.25 x 40
 			problem(format.Complexity, 18, 9, "some.go"), // costs 1.25 x 3
@@ -109,6 +110,7 @@ func TestToFix(t *testing.T) {
 		}},
 		Churn: []format.Churn{
 			{File: "busy.go", Commits: map[string]int{"2026-01": 30, "2026-12": 10, "2025-12": 1000}},
+			{File: "small.go", Commits: map[string]int{"2026-02": 2}},
 			{File: "some.go", Commits: map[string]int{"2026-05": 3}},
 			{File: "quiet.go", Commits: map[string]int{"2025-12": 9}},
 			{File: "a_test.go", Commits: map[string]int{"2026-05": 100}},
@@ -118,7 +120,7 @@ func TestToFix(t *testing.T) {
 	for _, f := range ToFix(document, time.Date(2026, 12, 31, 23, 59, 0, 0, time.UTC)) {
 		got += fmt.Sprintf("%s %v %d %d\n", f.Name, f.Cost, f.Commits, len(f.Problems))
 	}
-	if want := "busy.go 0.25 40 1\nsome.go 1.75 3 3\nquiet.go 9.25 0 1\n"; got != want {
+	if want := "small.go 9.25 2 1\nbusy.go 0.25 40 1\nsome.go 1.75 3 3\nquiet.go 9.25 0 1\n"; got != want {
 		t.Errorf("got\n%swant\n%s", got, want)
 	}
 }
