@@ -1,0 +1,23 @@
+# How ko builds the container image. The image is for `pejla serve`: it has no git, which the other commands need.
+defaultPlatforms:
+  - linux/amd64
+  - linux/arm64
+
+# Has certificates and a user that isn't root, but no C library, so the program must have that inside.
+defaultBaseImage: gcr.io/distroless/static-debian13:nonroot
+
+builds:
+  - main: ./cmd/pejla
+    env:
+      # ko turns C off by default, but tree-sitter is written in C.
+      - CGO_ENABLED=1
+      # ko builds for one platform at a time and sets GOARCH, but has only one CC for all of them.
+      - >-
+        CC=sh -c 'case $GOARCH in amd64) cpu=x86_64;; arm64) cpu=aarch64;; *) exit 1;; esac;
+        exec $cpu-linux-gnu-gcc "$@"' cc
+    flags:
+      - -trimpath
+      # Go's own code to look up addresses and users, as C's can't be put inside the program.
+      - -tags=netgo,osusergo
+    ldflags:
+      - -s -w -linkmode=external -extldflags=-static
