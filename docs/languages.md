@@ -1,19 +1,19 @@
 # What works in each language
 
-Built today: Go and Scala. Files in other languages are not looked at, and nothing says so.
+Built today: Go, Python and Scala. Files in other languages are not looked at, and nothing says so.
 
-| | Go | Scala |
-|---|---|---|
-| Files | `.go` | `.scala`, so not `.sbt` or `.sc` |
-| Complexity, nesting, arguments, function length | Yes | Yes |
-| Long conditions | Yes | Yes, inside a `def` |
-| Copied code | Yes | Yes |
-| Cognitive complexity | Measured, without a limit | No |
-| Length of a file | Yes | No |
-| Read with | Go's own parser | [tree-sitter-scala](https://github.com/tree-sitter/tree-sitter-scala), built into pejla |
-| Counted by | [revive](https://github.com/mgechev/revive), and pejla for the rest | pejla |
-| [Versions](#versions) with a test. [Which ones we support](architecture.md#which-versions-of-a-language) | 1.26 and 1.27 | 2.13, 3.3 LTS, 3.9 LTS and 3.10 |
-| Compared with | revive, as it is the one that counts. Not long conditions and copies | Scalafix's parser, with [our rule for it](../scalafix/README.md) |
+| | Go | Scala | Python |
+|---|---|---|---|
+| Files | `.go` | `.scala`, so not `.sbt` or `.sc` | `.py`, so not `.pyi`, notebooks or scripts without a file ending |
+| Complexity, nesting, arguments, function length | Yes | Yes | Yes |
+| Long conditions | Yes | Yes, inside a `def` | Yes, inside a `def` |
+| Copied code | Yes | Yes | Yes |
+| Cognitive complexity | Measured, without a limit | No | No |
+| Length of a file | Yes | No | No |
+| Read with | Go's own parser | [tree-sitter-scala](https://github.com/tree-sitter/tree-sitter-scala), built into pejla | [tree-sitter-python](https://github.com/tree-sitter/tree-sitter-python), built into pejla |
+| Counted by | [revive](https://github.com/mgechev/revive), and pejla for the rest | pejla | pejla |
+| [Versions](#versions) with a test. [Which ones we support](architecture.md#which-versions-of-a-language) | 1.26 and 1.27 | 2.13, 3.3 LTS, 3.9 LTS and 3.10 | 3.11 to 3.15. Not Python 2 |
+| Compared with | revive, as it is the one that counts. Not long conditions and copies | Scalafix's parser, with [our rule for it](../scalafix/README.md) | Python's own parser, and [ruff](https://docs.astral.sh/ruff/) |
 
 How each thing is counted is in [counting rules](reference/counting-rules.md).
 
@@ -32,7 +32,7 @@ Only what is final in a version is tested, not what it calls preview or experime
 
 **Every Monday, [a job](../.github/workflows/language-versions.yml) compares these files with what each project maintains,** according to [endoflife.date](https://endoflife.date). It opens an issue if a version is new or no longer maintained, and closes it when nothing is left.
 
-**To add a version or a language:** add `<language>/<version>.<suffix>`, and write above each function what pejla should say. [versions_test.go](../cmd/pejla/versions_test.go) finds the file by itself. For a new language, also check the files with its compiler, as `compile-scala.sh` does. If endoflife.date doesn't have the language, say in `compare-maintained.sh` where to look instead. To drop a version, delete its file.
+**To add a version or a language:** add `<language>/<version>.<suffix>`, and write above each function what pejla should say. [versions_test.go](../cmd/pejla/versions_test.go) finds the file by itself. For a new language, also check the files with its compiler, as `compile-scala.sh` and `compile-python.sh` do. If endoflife.date doesn't have the language, say in `compare-maintained.sh` where to look instead. To drop a version, delete its file.
 
 ## Scala
 
@@ -77,15 +77,55 @@ We searched for upstream issues on 2026-12-28 and found none for these. Nothing 
 
 Nothing in the language is missing, as Go's own parser reads the code. [Known gaps](format.md#where-it-comes-from) are about which functions and files are measured.
 
-## Not built yet: Python and TypeScript
+## Python
 
-**Which parser they get is open.** What tree-sitter can't read there today, from our tests on 2026-12-28:
+Every pull request to pejla compares it with two others on five public repos: Django, pandas, pydantic, requests and Python itself. The test fails if anything differs, except in the files in
+[known.txt](../internal/python/testdata/known.txt). On 2026-12-28 that was 153,972 functions in 9,954 files, and 3 files in the list.
 
-| | Missing | Upstream issue |
+- **Python's own parser,** with [a script](../internal/python/testdata/reference.py) that counts by our rules: names, lines and every value.
+- **ruff 0.17.8:** complexity, arguments and nesting. ruff counts some things in another way, listed [below](#where-ruff-counts-in-another-way), and the test takes that into account.
+
+We also compared once with Python's own parser on Home Assistant (`home-assistant/core`, commit `95d583f7b0027c1915a04f98f72a8cb8756e35a1`): 160,421 functions in 21,359 files, and no differences.
+
+**[Issue 65](https://github.com/nissessenap/pejla/issues/65) has every gap that we know of in the parser,** with examples.
+
+**Valid code that pejla can't read:**
+
+- A type with more after its square brackets: `x: a[b][c]`, `x: a[b](c)`, `x: a[b] + c` or `x: a[b] or c`. `a[b] | c` works.
+- A type with both a comma and a colon in square brackets, `x: a[:, b:c]`, or with a colon that has nothing on one side or comes twice, such as `x: a[:]`. In 1 of the 9,954 files, a test in Python itself. It works outside types.
+- What the table below takes care of, when it's in an f-string: `f"{a[*(b)]}"`.
+- `a[*lambda: b]` and `[*(a), b] = c`.
+- Files that aren't UTF-8, also when a comment in them says which encoding they have.
+
+**Broken code can be read as if it were valid.** We broke 2,500 files on purpose, and Python rejected 1,627 of them. pejla accepted 10 of those, such as `f(a=1, b)`. A line that isn't finished, `if a` with `and b:` on the next line, can also pass. Python finds that when it runs, so it only matters for code that doesn't work.
+Wrong indentation and brackets are errors, as pejla checks those itself. tree-sitter alone lets much of it pass.
+
+**Python 2 is an error** where the syntax isn't valid in Python 3, such as `print "a"`, `a <> b` and `0777`.
+
+**Not measured:** code directly in a file or a class, and a `lambda` that isn't in a function. Generated files are measured, as Python has no fixed text that says so. You can [leave them out](guide.md#leave-out-files), for example with `'**/*_pb2.py'`.
+
+**An accept comment above an unusual decorator does nothing,** such as `@a if b else c`, so the problem is still shown. `@a.b(c)`, `@a[0]` and `@(a or b)` work.
+
+**Taken care of,** as tree-sitter alone can't read it, or reads it wrong. pejla changes a copy of the code before tree-sitter reads it:
+
+| | New in Python | Upstream issue |
 |---|---|---|
-| Python | `lazy import` (3.15) | [#335](https://github.com/tree-sitter/tree-sitter-python/issues/335) |
-| Python | `*` and `**` in comprehensions (3.15) | [#352](https://github.com/tree-sitter/tree-sitter-python/issues/352) |
-| Python | Defaults for type parameters, `def f[T = int]` (3.13) | [#346](https://github.com/tree-sitter/tree-sitter-python/issues/346) |
+| `lazy import` | 3.15 | [#335](https://github.com/tree-sitter/tree-sitter-python/issues/335) |
+| `*` and `**` in comprehensions, `[*a for a in b]` | 3.15 | [#352](https://github.com/tree-sitter/tree-sitter-python/issues/352) |
+| `case +1` and `case A(_=1)` | 3.15 for the first | Not searched for |
+| Defaults for type parameters, `def f[T = int]` | 3.13 | [#346](https://github.com/tree-sitter/tree-sitter-python/issues/346) |
+| `a[*b, *(c)]` | 3.11 | Not searched for |
+| `f"{a:=^80}"` | 3.6 | Not searched for |
+| `match [a]:` and `match (a).b:` | 3.10 | Not searched for |
+| Lines in brackets, comments, and lines after a `\`, that are indented in another way than the code around them | Always valid | Not searched for |
+
+### Where ruff counts in another way
+
+| | ruff | pejla |
+|---|---|---|
+| Complexity | Not `and`, `or`, `a if b else c` or the `if` in a comprehension. The `else` of a `try` adds 1. A function inside another adds all of its own complexity | [As in other languages](reference/counting-rules.md#python) |
+| Nesting | `with` is a level, `match` isn't, and an `if` around the whole function counts too | The other way around |
+| Arguments | Not `*args`, `**kwargs` or names such as `_a` | All but `self` and `cls` |
 
 ## Adding a language
 

@@ -310,6 +310,7 @@ func TestBroken(t *testing.T) {
 		"def f = 1\r":                           "carriage return",
 		"def f = 1\r\r\n":                       "carriage return",
 		"\x00\x01":                              "a.scala: ",
+		"\uFEFF= // x\n":                        "a.scala: 1:1",
 		"def f = 1\n\xff\xfe":                   "a.scala: ",
 	} {
 		all := []files.File{{Name: "a.scala", Code: []byte(code)}, {Name: "b.scala", Code: []byte("def g = 1\r\n")}}

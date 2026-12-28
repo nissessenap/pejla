@@ -10,6 +10,9 @@ import (
 	"github.com/NissesSenap/pejla/internal/format"
 )
 
+// ByteOrderMark is what some editors on Windows put first in a file. It's not a part of the code.
+const ByteOrderMark = "\uFEFF"
+
 // File is one file as it is on disk, or an older version of it.
 type File struct {
 	Name string // path from the root of the repo, with /

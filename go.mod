@@ -10,6 +10,7 @@ require (
 	github.com/jackc/pgx/v5 v5.14.1
 	github.com/mgechev/revive v1.18.0
 	github.com/tree-sitter/go-tree-sitter v0.25.0
+	github.com/tree-sitter/tree-sitter-python v0.25.0
 	github.com/tree-sitter/tree-sitter-scala v0.26.15
 	go.yaml.in/yaml/v4 v4.0.0
 )

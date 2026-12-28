@@ -10,6 +10,8 @@ import (
 	"unicode/utf16"
 
 	sitter "github.com/tree-sitter/go-tree-sitter"
+
+	"github.com/NissesSenap/pejla/internal/files"
 )
 
 // Node is a part of the code. Comments are not in the tree.
@@ -146,7 +148,7 @@ func (n *Node) isString() bool { return strings.Contains(n.Kind, "string") }
 // Column counts from 1, in the same way as Java and JavaScript do.
 func (n *Node) Column() int {
 	line := n.file.code[n.file.starts[n.FirstLine-1]:n.start]
-	return 1 + len(utf16.Encode([]rune(line)))
+	return 1 + len(utf16.Encode([]rune(strings.TrimPrefix(line, files.ByteOrderMark))))
 }
 
 // CodeLines adds the lines that have code. A comment has none.
@@ -192,6 +194,23 @@ func (n *Node) first(is func(*Node) bool) *Node {
 		return n.Children[i]
 	}
 	return nil
+}
+
+// NamedChildren is without words and signs that the grammar has no name for.
+func (n *Node) NamedChildren() []*Node {
+	return slices.DeleteFunc(slices.Clone(n.Children), func(c *Node) bool { return !c.Named })
+}
+
+// All gives those of the kind, n itself too. One inside another comes after it.
+func (n *Node) All(is func(*Node) bool) []*Node {
+	var all []*Node
+	if is(n) {
+		all = append(all, n)
+	}
+	for _, c := range n.Children {
+		all = append(all, c.All(is)...)
+	}
+	return all
 }
 
 // TextWithoutComments joins what is around them.

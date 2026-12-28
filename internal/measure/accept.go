@@ -132,12 +132,20 @@ func annotations(tokens []copies.Piece) int {
 	}
 	n := 0
 	for textAt(n) == "@" {
-		n += 2 // with the name
-		for textAt(n) == "." {
-			n += 2
+		n++
+		if textAt(n) != "(" { // @(a) has no name
+			n++
 		}
-		for slices.Contains([]string{"(", "["}, textAt(n)) {
-			n += group(tokens[n:])
+		for {
+			switch textAt(n) {
+			case ".": // with the name after it
+				n += 2
+				continue
+			case "(", "[":
+				n += group(tokens[n:])
+				continue
+			}
+			break
 		}
 	}
 	return min(n, len(tokens))

@@ -1,0 +1,7 @@
+# The files where pejla differs from Python's own parser or ruff, in the repos from get-repos.sh. The test fails if a file is missing here, or
+# shouldn't be here. After the file is what differs: the functions, or that one of them can't read it.
+# What it means for those who use pejla is in docs/languages.md.
+
+python/cpython/Lib/test/test_annotationlib.py: unreadable: a type with both a comma and a colon in square brackets, a[:, b:c]
+python/cpython/Lib/test/test_patma.py: ruff can't read it: case +0, new in Python 3.15
+python/cpython/Lib/test/test_lazy_import/data/badsyntax/lazy_future_import.py: only pejla can read it: lazy from __future__, which is wrong on purpose
