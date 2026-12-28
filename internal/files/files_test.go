@@ -29,7 +29,7 @@ func TestRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := fmt.Sprintf("%s %s", read, skipped); got != "[{a.go code}] [{link.go excluded} {no.go excluded} {out.go excluded}]" {
+	if got := fmt.Sprintf("%s %s", read, skipped); got != "[{a.go code}] [{link.go excluded <nil>} {no.go excluded <nil>} {out.go excluded <nil>}]" {
 		t.Error(got)
 	}
 	for _, name := range []string{"out/secret.go", "folder.go", "missing.go", "../a.go"} {

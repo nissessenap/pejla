@@ -108,6 +108,7 @@ Problems: 1. Functions touched: 1.
 - **The number** is the lines of the longest place. A place can have only a part of the longest one, so look at the lines of each.
 - **A copy can start or end in the middle of a line,** or in the middle of a function.
 - **pejla reads all files in the same language in the repo for this,** also those you didn't change. So it is an error if one of them is missing, as in a sparse checkout, or has a string or comment that never ends.
+  In the last case the other files are still compared.
 
 What counts as a copy is in [counting rules](reference/counting-rules.md#copied-code).
 
@@ -131,6 +132,10 @@ Problems are only a warning, unless you add `--fail`:
 | 0 | No problems, or problems without `--fail` |
 | 1 | Problems, with `--fail` |
 | 2 | pejla couldn't check the code, with or without `--fail`. For example a file that doesn't parse, Scala code without Scalafix installed, or a `--base` that git doesn't know |
+
+If a file that pejla looks at can't be parsed, such as one with a syntax error, the others are still reviewed. The report then has a line with `NOT CHECKED` and the name of the file,
+the error says what is wrong in it, and the exit code is 2. So a short list is not a good result when that line is there.
+With `--base`, most syntax errors in files that you didn't change are not noticed, only a string or comment that never ends.
 
 ## Accept a problem
 

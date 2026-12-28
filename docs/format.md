@@ -7,7 +7,7 @@ together with repo and commit.
 
 ```json
 {
-  "format": 1,
+  "format": 2,
   "linters": [{"name": "revive", "version": "1.18.0"}, {"name": "pejla", "version": "0.1.0"}],
   "functions": [
     {
@@ -108,10 +108,13 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 - **Nesting counts from the start of the function,** not from an `if` around it.
 - **Matching a function with an older version** uses file, name and `parameters`. If those are equal, as for two `init` in one Go file, their order decides.
 - **A function without a name has `""`,** and adds nothing to the names of those inside it. No `function` at all means that the place is not in one that is listed.
-- **Skipped files are listed,** with the reason `generated` or `excluded`. A file that can't be read is an error, and gives no report.
+- **Skipped files are listed,** with the reason `generated`, `excluded` or `broken`.
+- **`broken`** is a file that can't be parsed or measured, or that couldn't be compared with others to find copied code. So it can have problems that aren't listed, though some of its functions can be.
+  It is always an error too, which says why. The format doesn't, as that text can contain code. A report with such a file is not complete, so it must not be sent to the server.
+  A file that can't be opened, or is missing on disk, gives no report at all.
 - **No code and no linter messages,** as a message can contain code. The reason for accepting is the only free text. **Decided:** it is sent to the server too,
   so that the UI can show why.
-- **`format` goes up with every change,** also for a new field or rule name. A server reads all older ones, and answers a newer one with "update the server".
+- **`format` goes up with every change,** also for a new field or rule name. 2 added `broken`. A server reads all older ones, and answers a newer one with "update the server".
 
 ## What a review shows
 
@@ -127,7 +130,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 - Problems for a whole file, or outside any function, in the files it touched.
 - Copied code, when a changed line is in one of the places, or when a change means that one of them is no longer accepted. The places that the change touched come first.
   A shorter copy that is mostly inside a longer one isn't listed by itself, so then the changed line can be just outside the lines of the place. In Scala it can also be in equal code right before or after it. pejla reads all files in the repo for this, so
-  one that is missing or can't be read is an error, also if the change didn't touch it.
+  one that is missing is an error, also if the change didn't touch it. One with a string or comment that never ends is `broken`.
 
 ## Where it comes from
 
@@ -152,9 +155,9 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 
 **Known gaps:**
 
-- **Scala:** a file with a carriage return that has no newline after it is an error, as Scalafix and git count its lines differently. Scalafix must be able to parse every file, and it can't parse some valid Scala. Such a file is an error, also with `--all`.
+- **Scala:** a file with a carriage return that has no newline after it is `broken`, as Scalafix and git count its lines differently. So is one that Scalafix can't parse, and that goes for some valid Scala too. It's the same with `--all`, and the other files are still checked.
   Generated files are measured, as Scala has no fixed text that says so. Code directly in a class or object is not measured.
-- **XML in Scala:** when pejla looks for copied code, `//` and `/*` in the text of an XML literal are read as comments. The rest of the line, or all up to the next `*/`, is then not seen, and a `/*` that never ends is an error. So are strings inside the code of other strings, more than 8 deep.
+- **XML in Scala:** when pejla looks for copied code, `//` and `/*` in the text of an XML literal are read as comments. The rest of the line, or all up to the next `*/`, is then not seen, and with a `/*` that never ends the file is `broken`. So it is with strings inside the code of other strings, more than 8 deep.
 - **The reason in Scala** is a guess when several comments accept the same problem, as Scalafix doesn't say which one it used.
 - **Files that `--base` misses in Go:** those marked `assume-unchanged` or `skip-worktree` in git.
 - **Files moved out of `vendor` or `testdata`** with `git mv`: `--base` only sees the lines that changed, though none of the file was checked before.

@@ -86,15 +86,16 @@ func details(p format.Place) string {
 // leftOut says what the list of problems doesn't cover, so that a short list doesn't look better than it is.
 func leftOut(r *format.Report, shown int) string {
 	var b strings.Builder
+	b.WriteString(brokenFiles(r.Skipped))
 	if hidden := len(r.Problems) - shown; hidden > 0 {
 		fmt.Fprintf(&b, "Accepted problems not shown: %d. List them with --accepted.\n", hidden)
 	}
 	if general := count(r.Problems, func(p format.Problem) bool { _, g := p.Accepted(); return g }); general > 0 {
 		fmt.Fprintf(&b, "Accepted by a comment that doesn't name what it accepts, so it may be about something else: %d.\n", general)
 	}
-	if len(r.Skipped) > 0 {
-		generated := count(r.Skipped, func(s format.Skipped) bool { return s.Reason == format.Generated })
-		fmt.Fprintf(&b, "Files skipped: %d generated, %d excluded. --json lists them.\n", generated, len(r.Skipped)-generated)
+	generated, excluded := skippedAs(r, format.Generated), skippedAs(r, format.Excluded)
+	if generated+excluded > 0 {
+		fmt.Fprintf(&b, "Files skipped: %d generated, %d excluded. --json lists them.\n", generated, excluded)
 	}
 	var linters []string
 	for _, l := range r.Linters {
@@ -107,6 +108,21 @@ func leftOut(r *format.Report, shown int) string {
 		b.WriteString("Not checked yet: the length of Scala files.\n")
 	}
 	return b.String()
+}
+
+// brokenFiles names them here too, as the errors are not in the job summary on GitHub.
+func brokenFiles(skipped []format.Skipped) string {
+	var b strings.Builder
+	for _, s := range skipped {
+		if s.Reason == format.Broken {
+			fmt.Fprintf(&b, "NOT CHECKED, or only partly, because of an error: %s\n", escape(s.File))
+		}
+	}
+	return b.String()
+}
+
+func skippedAs(r *format.Report, reason string) int {
+	return count(r.Skipped, func(s format.Skipped) bool { return s.Reason == reason })
 }
 
 func count[T any](list []T, is func(T) bool) int {

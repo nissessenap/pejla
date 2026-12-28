@@ -22,19 +22,23 @@ const fewTokens = 6
 
 // Find gives one problem for each group of copies in the files, which are all in the same language. A copy has the
 // same tokens in the same order. Comments, spaces and where the lines break make no difference. No place is accepted
-// yet, as that is up to each language.
-func Find(language Language, all []files.File) ([]format.Problem, error) {
+// yet, as that is up to each language. A file with a string or comment that never ends is not compared with the others, but
+// in broken, with the reason.
+func Find(language Language, all []files.File) (problems []format.Problem, broken map[string]error) {
 	c := &corpus{ids: map[string]int{}}
+	broken = map[string]error{}
+	var added []files.File
 	for _, file := range all {
 		if err := c.add(language, file); err != nil {
-			return nil, err
+			broken[file.Name] = err
+			continue
 		}
+		added = append(added, file)
 	}
-	var problems []format.Problem
 	for _, members := range c.group(c.repeats()) {
-		problems = append(problems, c.problem(all, members))
+		problems = append(problems, c.problem(added, members))
 	}
-	return problems, nil
+	return problems, broken
 }
 
 // span is the tokens from start up to but not including end.

@@ -14,7 +14,8 @@ import (
 	"github.com/NissesSenap/pejla/internal/git"
 )
 
-// All measures every Go and Scala file on disk in the repo that dir is in.
+// All measures every Go and Scala file on disk in the repo that dir is in. Files that are broken don't stop it, but are in
+// Skipped, so the caller must look there before it says that all is well.
 func All(ctx context.Context, dir string) (*format.Report, error) {
 	root, names, err := git.Files(ctx, dir, suffixes()...)
 	if err != nil {
@@ -27,20 +28,18 @@ func All(ctx context.Context, dir string) (*format.Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(report.Skipped) == len(names) {
+	if !slices.ContainsFunc(report.Skipped, isBroken) && len(report.Skipped) == len(names) {
 		return nil, errors.New("all files are generated or excluded, so nothing was checked")
 	}
-	found, err := findCopies(root, names)
-	if err != nil {
+	if err := addCopies(report, root, names); err != nil {
 		return nil, err
 	}
-	report.Problems = append(report.Problems, found.problems...)
 	return report, nil
 }
 
 // Run compares the repo that dir is in with the commit where HEAD left base. The report has the functions
 // that the change touched and their problems, problems outside functions in the files it touched, and copied code if it
-// touched one of the places.
+// touched one of the places. Broken files are as in All.
 func Run(ctx context.Context, dir, base string) (*format.Report, error) {
 	root, changes, err := git.Changes(ctx, dir, base, suffixes()...)
 	if err != nil {
@@ -67,15 +66,9 @@ func Run(ctx context.Context, dir, base string) (*format.Report, error) {
 	}
 	was.touchNoLongerAccepted(open, signatures(report), touched)
 	keep(report, touched)
-	checked := checkedLanguages(changes, report.Skipped)
-	if len(checked) == 0 { // nothing that can be a copy was touched
-		return report, nil
-	}
-	problems, err := touchedCopies(ctx, dir, changes, checked)
-	if err != nil {
+	if err := addTouchedCopies(ctx, report, dir, changes); err != nil {
 		return nil, err
 	}
-	report.Problems = append(report.Problems, problems...)
 	return report, nil
 }
 
@@ -89,7 +82,8 @@ func keep(report *format.Report, touched map[place]bool) {
 	})
 }
 
-// measure reads the files from disk. Any file that can't be read, parsed or measured is an error.
+// measure reads the files from disk. One that can't be opened is an error. One that can't be parsed or measured is listed as
+// broken in the report.
 func measure(ctx context.Context, root string, names []string) (*format.Report, error) {
 	read, skipped, err := readFiles(root, names)
 	if err != nil {
@@ -99,17 +93,20 @@ func measure(ctx context.Context, root string, names []string) (*format.Report, 
 	if err != nil {
 		return nil, err
 	}
-	if len(broken) > 0 {
-		var all []string
-		for _, name := range slices.Sorted(maps.Keys(broken)) {
-			all = append(all, broken[name].Error())
-		}
-		return nil, errors.New(strings.Join(all, "; "))
-	}
 	report.Skipped = append(report.Skipped, skipped...)
-	slices.SortFunc(report.Skipped, func(a, b format.Skipped) int { return strings.Compare(a.File, b.File) })
+	addBroken(report, broken)
 	return report, nil
 }
+
+// addBroken also puts all skipped files in order.
+func addBroken(report *format.Report, broken map[string]error) {
+	for file, err := range broken {
+		report.Skipped = append(report.Skipped, format.Skipped{File: file, Reason: format.Broken, Err: err})
+	}
+	slices.SortFunc(report.Skipped, func(a, b format.Skipped) int { return strings.Compare(a.File, b.File) })
+}
+
+func isBroken(s format.Skipped) bool { return s.Reason == format.Broken }
 
 // place is what ties a problem to its function.
 type place struct {

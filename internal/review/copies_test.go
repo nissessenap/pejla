@@ -113,15 +113,22 @@ func TestCopiesAll(t *testing.T) {
 	}
 }
 
-// A file that wasn't changed can be a copy too, so one that can't be read is an error.
+// A file that wasn't changed can be a copy too, so one that can't be read is listed. The others are still compared.
 func TestCopiesUnreadable(t *testing.T) {
 	emptyRepo(t)
-	writeAll(t, map[string]string{"old.go": "package a\n\nvar x = `\n"})
+	writeAll(t, map[string]string{"old.go": "package a\n\nvar x = `\n", "b.go": "package a\n" + function("b", "")})
 	runGit(t, "add .")
 	runGit(t, "commit -qm base")
-	write(t, "package a\n")
-	if _, err := Run(t.Context(), ".", "main"); err == nil || !strings.HasPrefix(err.Error(), "old.go:3: ") {
-		t.Errorf("got %v", err)
+	write(t, "package a\n"+function("a", ""))
+	report, err := Run(t.Context(), ".", "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := copiesIn(report), "a.go:3-17 b.go:3-17"; got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+	if got, want := fmt.Sprint(report.Skipped), "[{old.go broken old.go:3: a string or comment that never ends}]"; got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
 	}
 }
 

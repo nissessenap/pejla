@@ -73,29 +73,43 @@ func TestGitHubErrors(t *testing.T) {
 	inRepo(t)
 	summary := filepath.Join(t.TempDir(), "summary")
 	for _, c := range []struct{ name, code, args, summary, want string }{
-		{"broken file", "package a\nfunc {\n", "--base main --github", summary, "a.go:2"},
 		{"with json", changed, "--base main --github --json", summary, "--json and --github"},
-		{"all, broken file", "package a\nfunc {\n", "--all --github", summary, "a.go:2"},
 		{"no summary file", changed, "--base main --github", filepath.Join(summary, "missing"), "job summary: "},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv(summaryEnv, c.summary)
 			write(t, "a.go", c.code)
 			exit, stdout, stderr := pejla(t, c.args)
-			if exit != exitError || stdout != "" {
-				t.Errorf("exit %d, want an error and no output\n%s", exit, stdout)
+			if exit != exitError || stderr != "" {
+				t.Errorf("exit %d, want an error, and only on stdout\n%s", exit, stderr)
 			}
-			if !strings.Contains(stderr, c.want) {
-				t.Errorf("error %q, want %q", stderr, c.want)
+			if !strings.Contains(stdout, c.want) {
+				t.Errorf("error %q, want %q", stdout, c.want)
 			}
-			if !strings.HasPrefix(stderr, "::error title=pejla::") || strings.Count(stderr, "\n") != 1 {
-				t.Errorf("not one error command: %q", stderr)
+			if !strings.HasPrefix(stdout, "::error title=pejla::") || strings.Count(stdout, "\n") != 1 {
+				t.Errorf("not one error command: %q", stdout)
 			}
 			if _, err := os.Stat(summary); err == nil {
 				t.Error("an error, but also a job summary")
 			}
 		})
 	}
+}
+
+// The other files are still in the job summary, which must say that one is missing.
+func TestGitHubBrokenFile(t *testing.T) {
+	inRepo(t)
+	summary := filepath.Join(t.TempDir(), "summary")
+	t.Setenv(summaryEnv, summary)
+	write(t, "a.go", changed)
+	write(t, "b.go", "package a\nfunc {\n")
+	exit, stdout, _ := pejla(t, "--base main --github")
+	if exit != exitError {
+		t.Errorf("exit %d", exit)
+	}
+	_, commands := splitLog(t, stdout) // the error must come after the report, where GitHub reads commands again
+	checkOutput(t, commands, "::warning file=a.go,line=3", "\n::error title=pejla::could not check everything: b.go:2")
+	checkOutput(t, read(t, summary), "a.go:3 touched", "because of an error: b.go\n")
 }
 
 // A file name that looks like a command must not become one: not in the warnings, and not in the report above them.
