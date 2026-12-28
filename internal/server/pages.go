@@ -77,11 +77,13 @@ type details struct {
 	Files              []file
 	Accepted           int
 	Trend              *trend
+	Map                *fileMap
 }
 
 type category struct{ Rule, Score, Change string }
 
 type file struct {
+	ID       string // to link to it on the page
 	Name     string
 	Commits  int
 	Problems int
@@ -117,12 +119,20 @@ func (s *Server) repo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := time.Now()
+	toFix := score.ToFix(document, now)
+	d := detailsOf(id, name, document, now)
+	d.addFiles(toFix, linkTo(name, document.Commit))
+	folder := r.FormValue("in")
+	d.Map = mapOf(score.Files(document, now), toFix, folder, r.FormValue("by"))
+	if d.Map == nil && folder != "" { // it was in an older commit
+		http.NotFound(w, r)
+		return
+	}
 	history, err := s.Store.History(ctx, id, now, 200)
 	if err != nil {
 		s.failed(w, err)
 		return
 	}
-	d := detailsOf(id, name, document, now)
 	d.addTrend(history[id])
 	s.show(w, "repo.html", d)
 }
@@ -138,12 +148,17 @@ func detailsOf(id int64, name string, document *format.Document, now time.Time) 
 			d.Categories = append(d.Categories, category{Rule: rule, Score: text(s, ok)})
 		}
 	}
-	link := linkTo(name, document.Commit)
-	for _, f := range score.ToFix(document, now) {
-		d.Files = append(d.Files, file{Name: f.Name, Commits: f.Commits, Problems: len(f.Problems), Groups: grouped(f.Problems, link)})
-	}
 	return d
 }
+
+func (d *details) addFiles(toFix []score.File, link func(file string, line int) string) {
+	for i, f := range toFix {
+		d.Files = append(d.Files, file{ID: fixID(i), Name: f.Name, Commits: f.Commits, Problems: len(f.Problems), Groups: grouped(f.Problems, link)})
+	}
+}
+
+// fixID is the place on the page of a file to fix.
+func fixID(i int) string { return fmt.Sprintf("fix-%d", i+1) }
 
 // grouped puts the problems of a function together. They come after each other in the report.
 func grouped(problems []format.Problem, link func(file string, line int) string) []group {

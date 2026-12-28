@@ -241,8 +241,22 @@ One page for each level, made on the server without JavaScript. This is the firs
   A guess: our hotspot test used the complexity of the whole file, and not only of its problems.
 - **Organisation:** the repos, each with the three files to start with. One list of files for all repos doesn't work: prometheus takes 15 of the first 20 places.
 - **Repo:** its files with something to fix, with commits and number of problems that nobody accepted, so that people see why. Each opens to show its functions and problems, as an agent would see them from `pejla review --all`, with links to the code on GitHub. The server doesn't go there itself.
+- **[The map](#the-map)** on a repo's page shows where its code changes.
 - **[The trend](#the-trend)** of the score is on both pages.
 - **Old numbers** are marked when the commit is more than 30 days old, which is a guess. A repo that stopped sending must not look fine.
+
+### The map
+
+Each file is a circle, inside the circles of its folders, as on CodeScene's map of hotspots. A click on a folder shows only that one, and a click on a file with something to fix goes to its problems further down the page.
+
+- **The area is the number of lines,** up to the end of the last function or problem, as the report doesn't have the length of a file.
+- **The colour is the number of commits** in the last 12 months, or, with a link above the map, the number of problems that nobody accepted. The steps are the same for all repos, so that maps can be compared:
+  12 commits is one a month, and 52 is one a week. They are guesses.
+- **A thick outline** is for the first 5 files in the list of what to fix, if anyone changes them.
+- **Tests are left out,** and so are files without functions or problems, as the report doesn't have them.
+- **A copy counts as a problem in all of its files,** but the list of what to fix has it only once. A file with nothing else to fix links to that one.
+- **At most 1,000 files are shown:** the outlined ones, and those with the most commits or problems. A folder shows its own 1,000, and the page links to the folders that have more. It also says how many files directly in a folder there is no room for.
+- **The server works out where the circles go** each time. The page needs no JavaScript for it, and has the same numbers in a table.
 
 ### The trend
 
@@ -343,7 +357,6 @@ git worktree remove "$old"
 - **Different rights for different people.** That comes with [login in pejla](#how-people-log-in).
 - **New, worse or existing** in `pejla review`. It needs a way for laptops to read main's numbers.
 - **Files that change together,** and who knows a file.
-- **A map of hotspots.** A sorted list first.
 - **An official GitHub Action.** The workflow above is enough to start.
 
 ## What the first try taught us

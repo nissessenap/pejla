@@ -30,13 +30,15 @@
 <p class="intro">A trend needs scores for at least two commits from the last 12 months, and one of them must be the latest.</p>
 {{end}}
 
-<h2>What to fix first</h2>
+{{with .Map}}{{template "map" .}}{{end}}
+
+<h2 id="fix">What to fix first</h2>
 {{if .Files}}
 <p class="intro">The worst code that changes most often comes first.{{if .Accepted}} {{.Accepted}} accepted {{if eq .Accepted 1}}problem is{{else}}problems are{{end}} not listed, but {{if eq .Accepted 1}}counts{{else}}count{{end}} in the score.{{end}}</p>
 <ul class="files">
 {{range .Files}}<li><details>
-<summary><code>{{.Name}}</code> <span class="counts">{{.Problems}} {{if eq .Problems 1}}problem{{else}}problems{{end}}, {{.Commits}} {{if eq .Commits 1}}commit{{else}}commits{{end}} in 12 months</span></summary>
-<ul class="problems">
+<summary><code>{{.Name}}</code> <span class="counts">{{template "counts" .}}</span></summary>
+<ul class="problems" id="{{.ID}}">
 {{range .Groups}}<li>
 {{range .Places}}<div>{{if .Link}}<a href="{{.Link}}"><code>{{.Name}}</code></a>{{else}}<code>{{.Name}}</code>{{end}}{{with .Accepted}} accepted: {{.Reason}}{{end}}</div>
 {{end}}<ul>{{range .Problems}}<li><strong>{{label .Rule}} {{.Value}}</strong>, should be below {{.Limit}}{{with index .Places 0}}{{if .Line}}, see line {{.Line}}{{end}}{{end}}</li>{{end}}</ul>

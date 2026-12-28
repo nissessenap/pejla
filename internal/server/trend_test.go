@@ -94,7 +94,7 @@ func TestTrendOnPages(t *testing.T) {
 	now := time.Now()
 	f.saveCommit(t, identity.Run{RepoID: id, Repo: "acme/shop", ID: 1, Attempt: 1}, strings.Repeat("a", 40), now.Add(-time.Hour))
 	f.look(t, "/", []string{"No trend yet"}, []string{"<svg"})
-	f.look(t, "/repos/1099511627776", []string{"A trend needs scores for at least two commits"}, []string{"<svg", `class="change"`})
+	f.look(t, "/repos/1099511627776", []string{"A trend needs scores for at least two commits"}, []string{`class="line`, `class="change"`})
 
 	f.saveCommit(t, identity.Run{RepoID: id, Repo: "acme/shop", ID: 2, Attempt: 1}, strings.Repeat("b", 40), now)
 	f.look(t, "/", []string{"<svg", "No change"}, []string{"No trend yet", "<title>2", `style="`})
