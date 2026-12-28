@@ -54,7 +54,10 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | CLI, storage, UI | Our own |
 | What leaves the repo | Metrics, never code |
 | How a repo proves who it is to the server | [GitHub OIDC](server.md#how-a-repo-proves-who-it-is), so no secrets in the repos |
-| The server | A [design](server.md) is approved before anything is built |
+| Which repos may send to the server | Every repo in the GitHub organisations that the server lists |
+| How people log in to the server | With GitHub, through [oauth2-proxy](server.md#how-people-log-in) in front of it. It is a ready-made program, and we don't build one. No shared password. Everyone who gets in sees all repos |
+| What the server shows first | A simple page, with bad code that changes often at the top |
+| Accepted problems and the score | They lower it, so 10 means no exceptions |
 | Skill for agents | Ships with pejla. Asks what a refactoring should achieve, and if public functions may change. Not for a small fix or one small function, unless the user asks for better code too |
 | Fail or warn | Warn, with a setting in the CLI to fail. Turning pejla on must not break everyone's CI. An error always fails |
 | Limits | Stay close to [CodeScene's](reference/counting-rules.md#limits), for each language. A different limit needs a reason, written down there |
@@ -120,7 +123,7 @@ flowchart LR
 
 ## From repos to the server
 
-**Planned.** Each repo's CI sends its own metrics, and the server never reads the repo. The design, and what a person must decide, is in [the server](server.md).
+**Planned.** Each repo's CI sends its own metrics, and the server never reads the repo. The design, and what is decided, is in [the server](server.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/server-dark.svg">
@@ -136,7 +139,7 @@ The arrows are explained in [the design](server.md#the-picture).
 - **Access:** each repo can only write its own data. Unknown fields are rejected, so that code isn't sent by mistake. The one free text is the
   reason for accepting a problem, so people shouldn't write anything secret there. A newer format than the
   server knows gets a clear error.
-- **Reading:** people log in with GitHub, through [a proxy in front of the server](server.md#how-people-log-in). That is a suggestion, not decided. There is no shared password.
+- **Reading:** people log in with GitHub, through [oauth2-proxy](server.md#how-people-log-in). Later, login in pejla can show people only the repos that they can see on GitHub.
 - **How repos start:** they add a workflow. Later, a GitHub Action makes it shorter. Rules for a whole
   organisation can't do it, as GitHub's required workflows don't run on push to main.
 
@@ -178,7 +181,6 @@ Step 3 can start while step 2 is in use, as trends need time to build up.
 
 ## Open
 
-- **Does the score count accepted problems?** Suggestion: yes, so that 10 means no exceptions. The UI can also show it without them. It is decision 5 in [the server](server.md#decisions).
 - **How does pejla support several versions of a linter?** Which versions, and for how long? What happens with one that isn't supported: an error, or a warning and an answer that can be wrong?
   How do we test them all? A new version can change its texts, and [pejla reads the values from those](reference/linter-output.md#what-this-means-for-the-format). In Scala our own rule writes them, but each version of
   Scalafix must be able to compile it. [0.14 can, and 0.13 can't](reference/wrapping-linters.md#scalafix-from-pejla-2026-12-27). Today pejla shows the version, and any that can't run the rule is an error. Suggestion: test a short list of versions in CI. For any other, show the version and say that it isn't tested, and give an error for output that pejla can't read.

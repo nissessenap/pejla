@@ -3,8 +3,8 @@
 A design for `pejla report` and `pejla serve`. They should answer one question: **where should an organisation focus?**
 The [architecture](architecture.md#from-repos-to-the-server) has the whole plan.
 
-**Decided:** repos prove who they are with [GitHub OIDC](#how-a-repo-proves-who-it-is), and metrics leave the repo but code never does. **Everything else here is planned.** A **guess** is
-something we haven't tested. What a person must choose is under [Decisions](#decisions). Nothing gets built before those are made.
+**Decided:** repos prove who they are with [GitHub OIDC](#how-a-repo-proves-who-it-is), metrics leave the repo but code never does, and the six choices under [Decisions](#decisions). **Everything else here is planned.** A **guess** is
+something we haven't tested. The server isn't built yet, and a person says when to start.
 
 We built a throwaway version first, with tokens instead of OIDC, and ran it on cobra, caddy and prometheus. [What it taught us](#what-the-first-try-taught-us) is at the end.
 
@@ -16,25 +16,27 @@ We built a throwaway version first, with tokens instead of OIDC, and ran it on c
 </picture>
 
 1. **GitHub gives the job a signed token.** It says "this is repo X, on main".
-2. **`pejla report` sends the numbers and the token.** The login proxy lets reports pass without a login, as no person is there to log in. pejla checks the token instead.
+2. **`pejla report` sends the numbers and the token.** The login proxy is [oauth2-proxy](#how-people-log-in), a ready-made program. It lets reports pass without a login, as no person is there to log in. pejla checks the token instead.
 3. **pejla gets GitHub's public keys,** to check that GitHub really signed the token. So nobody can send numbers for a repo that isn't theirs. The keys are public, and pejla keeps them, so it doesn't ask for each report.
 4. **pejla saves the report in Postgres.**
 5. **You open the page in your browser.** The login proxy sends you to GitHub to log in, and lets you through to pejla if you belong to the organisation. pejla stores nothing about you.
 
 ## Decisions
 
-| # | Question | Options | Suggestion |
+**Decided on 2026-12-28.** The other options are kept, to show what was turned down.
+
+| # | Question | Options | Decided |
 |---|---|---|---|
 | 1 | Which repos may send? | **A.** Every repo in the GitHub organisations that the server lists. **B.** Each repo must be added by hand | **A.** A repo joins by adding a workflow. With B someone has to run a command for each, and a repo that nobody added is easy to miss. But with A, anyone who can create a repo in the organisation can add one to the list |
-| 2 | How do people log in to read? | **B.** A ready-made login proxy in front of pejla, with GitHub login. **C.** GitHub login built into pejla | **B first, C later.** B needs no login code in pejla, but [everyone who gets in sees all repos](#how-people-log-in). With C, people see the repos that they can see on GitHub. A shared password was option A, and is **ruled out** |
+| 2 | How do people log in to read? | **A.** One shared password. **B.** [oauth2-proxy](https://github.com/oauth2-proxy/oauth2-proxy), a ready-made program, in front of pejla. People log in with GitHub. **C.** GitHub login built into pejla | **B.** We don't build a proxy of our own. C is planned for later. B needs no login code in pejla, but [everyone who gets in sees all repos](#how-people-log-in). With C, people see the repos that they can see on GitHub. We don't share passwords, so not A |
 | 3 | What shows the answer? | **A.** A simple page from the server. **B.** Only the API, and the page later | **A.** Nobody chooses what to fix from JSON, so with B we don't learn if the answer is any good. It moves the first part of the UI from step 4 to step 3 |
 | 4 | Which code comes first? | **A.** Bad code that changes often. **B.** The repo with the lowest score | **A.** It says where bad code costs the most now. Large, busy repos come first. The score is shown next to it |
 | 5 | Do accepted problems lower the score? | **A.** Yes. **B.** No | **A.** 10 then means no exceptions. The lists of what to fix leave them out |
-| 6 | May we change the rule in [CLAUDE.md](../CLAUDE.md) about network calls? It only allows the user's own server and the update check | **A.** Yes, to also allow [two calls to GitHub](#how-a-repo-proves-who-it-is) for OIDC. **B.** No | **A.** OIDC doesn't work without them |
+| 6 | May we change the rule in [CLAUDE.md](../CLAUDE.md) about network calls? It only allowed the user's own server and the update check | **A.** Yes, to also allow [two calls to GitHub](#how-a-repo-proves-who-it-is) for OIDC. **B.** No | **A.** OIDC doesn't work without them |
 
-1 and 2 are about who gets in, so they matter most before anyone uses it. 3 to 5 can be changed later without losing data.
+3 to 5 can be changed later without losing data.
 
-We also chose these, so say if one is wrong:
+These are planned:
 
 - **Tests are left out** of the score and the lists, as in our [hotspot test](reference/hotspots-and-score.md). They are stored. 40% of the problems in prometheus are in tests.
 - **Nothing is deleted.** See [the sizes](#storage).
@@ -110,7 +112,7 @@ The server checks, and refuses the report if any of them is wrong:
 | `sha` | The commit in the report | The numbers are for the commit that was pushed. A guess: GitHub shows this field but doesn't describe it |
 
 - **`repository_id` is the repo,** so it keeps its history when it is renamed. The name is stored for showing it, and updated with each report.
-- **The first report adds the repo.** With suggestion A for [decision 1](#decisions), nothing else is needed.
+- **The first report adds the repo.** Nothing else is needed.
 - **`run_id` decides which report is the latest,** and then `run_attempt`. So it doesn't matter if CI finishes in the wrong order, or if main is rewritten. Commit dates can't be trusted for that. A guess:
   GitHub doesn't promise that the number grows, but it did in the 200 runs of two repos that we looked at.
 - **A repo that moves to another organisation** can't send any more, unless that one is in the list too. Its old numbers stay until someone removes it.
@@ -131,10 +133,9 @@ We'd use [go-oidc](https://github.com/coreos/go-oidc) to check tokens, and not w
 
 ## How people log in
 
-There is no shared password. The suggestion for [decision 2](#decisions) has two steps.
+There is no shared password, and we don't write a proxy ourselves.
 
-**First version: a ready-made proxy.** People log in with their own GitHub account, and must be a member of the organisation. We'd use [oauth2-proxy](https://github.com/oauth2-proxy/oauth2-proxy),
-which has [GitHub login and a check of the organisation](https://oauth2-proxy.github.io/oauth2-proxy/configuration/providers/github). Any proxy that does the same works, also with the company's own login.
+**First version: oauth2-proxy, decided.** [oauth2-proxy](https://github.com/oauth2-proxy/oauth2-proxy) is a ready-made open source program that runs in front of pejla. People log in with their own GitHub account, and must be a member of the organisation. It has [GitHub login and a check of the organisation](https://oauth2-proxy.github.io/oauth2-proxy/configuration/providers/github). Any proxy that does the same works, also with the company's own login.
 
 - **Everyone who gets in sees all repos.** Until pejla has its own login, don't connect a repo that is secret inside the company.
 - **Only two addresses pass without a login:** `PUT /api/v1/report`, which has its own token, and `GET /healthz`. List those two and nothing else, so that a new page is behind the login from the start.
@@ -160,7 +161,7 @@ It also needs a client ID and a client secret from an OAuth app on GitHub, and a
 **Tried on 2026-12-28** with oauth2-proxy 7.15.6, but with stand-ins for GitHub and pejla. A member got in and someone else didn't, though they saw a plain error 500. A report of 60 MB passed with its token, and everything else we tried
 without a login was sent to log in. **Not tried:** the real GitHub, and organisations with single sign-on (SAML).
 
-**Later: login in pejla,** where you see a repo only if you can see it on GitHub. pejla would ask GitHub which repos you can read, and compare with the `repository_id` it already stores, so no reports need to be sent again.
+**Later, planned: login in pejla,** where you see a repo only if you can see it on GitHub. pejla would ask GitHub which repos you can read, and compare with the `repository_id` it already stores, so no reports need to be sent again.
 A guess: a GitHub App that may only read metadata is enough. pejla would then call GitHub for more than in [decision 6](#decisions), so that rule needs another look then.
 
 ## Storage
@@ -205,7 +206,7 @@ score            = 1 + 9 / (1 + P / 10)    for one category, with its own costs
 score, the total = 1 + 9 / (1 + P / 20)    with the costs of all categories
 ```
 
-**What counts:** all code except tests, also accepted problems (suggestion A for [decision 5](#decisions)). A test is a file ending in `_test.go` in Go. For Scala it is a file under `src/test`, which is a guess. A copy costs
+**What counts:** all code except tests, also accepted problems ([decision 5](#decisions)). A test is a file ending in `_test.go` in Go. For Scala it is a file under `src/test`, which is a guess. A copy costs
 once, in the first of its files that isn't a test. A repo without functions gets no score, and neither does a category that pejla doesn't measure in that language, such as file length in Scala.
 
 The numbers from 2026-12-27, before pejla could find copies. With those the totals will be lower:
@@ -224,7 +225,7 @@ The numbers from 2026-12-27, before pejla could find copies. With those the tota
 
 ## How the answer is shown
 
-One page for each level, made on the server without JavaScript. This is the first page, with real numbers and the suggestions above:
+One page for each level, made on the server without JavaScript. This is the first page, with real numbers:
 
 > | Repo | Score | Worst category | Start with |
 > |---|---|---|---|
@@ -241,7 +242,7 @@ One page for each level, made on the server without JavaScript. This is the firs
 
 ## Running it
 
-- **Three parts:** `pejla serve`, a Postgres database, and [the login proxy](#how-people-log-in) in front.
+- **Three parts:** `pejla serve`, a Postgres database, and [oauth2-proxy](#how-people-log-in) in front.
 - **Settings** come from the environment: the database, the server's own address, the owners' IDs, the branch if it isn't `main`, and where to listen if it isn't `127.0.0.1`.
   The server doesn't start if one of the first three is missing. The proxy has its own settings, and pejla never sees its secrets.
 - **GitHub's runners must reach it.** Unless you have your own runners inside the network, `/api/v1/report` has to be open to the internet. The rest doesn't, so a firewall or load balancer can keep it inside.
