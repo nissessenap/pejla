@@ -78,7 +78,7 @@ What follows from this:
 **Decided on 2026-12-28:** pejla supports the versions that the language's own project still maintains, plus Scala 2.13. Two exceptions, decided the same day:
 
 - **Not Scala 2.12.** Its project still maintains it, but only with security fixes and support for new versions of Java.
-- **Only the latest TypeScript.** Microsoft only fixes that one. Many repos are on an older one, so we also test how much older code pejla can read, but promise nothing.
+- **Only the latest TypeScript.** Microsoft only fixes that one. Many repos are on an older one, so we will also test how much older code pejla can read, but promise nothing.
 
 When a new version comes or an old one is dropped, the list changes with it.
 
@@ -95,7 +95,7 @@ What that means that day, from [Go](https://go.dev/doc/devel/release#policy), [S
 - **It doesn't mean that every file can be read.** [Languages](languages.md) lists the gaps that we know of.
 - **pejla doesn't look at which version a repo uses,** and has no setting for it.
 - **A file with syntax that the parser can't read,** such as when it's too new, is `NOT CHECKED` with exit code 2. A parser can also [read valid code wrong](languages.md#scala) without an error, and then a number can be wrong.
-- **Versions that are no longer maintained** often work too, as most old syntax is still valid. We just don't test it.
+- **Versions that are no longer maintained** often work too, as most old syntax is still valid. We promise nothing and don't test it, except for older TypeScript.
 
 **How it is tested. Planned:** end-to-end tests in CI, with a small file for each supported version that has the syntax it added. They come next to the comparison with a linter on public repos, as those may not use the newest syntax yet.
 The tests must check the numbers too, and not only that the file could be read. Until they exist, "yes" in the table builds on the public repos, which are not split by version.
