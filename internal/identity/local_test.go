@@ -18,7 +18,7 @@ func TestLocal(t *testing.T) {
 		return run
 	}
 	first, again, other := check(LocalToken("a", "acme/ett åäö:%")), check(LocalToken("b", "acme/ett åäö:%")), check(LocalToken("a", "acme/other"))
-	if first.Repo != "acme/ett åäö:%" || first.Commit != "a" || first.RepoID < 1 {
+	if first.Repo != "acme/ett åäö:%" || first.Commit != "a" || first.RepoID >= 0 {
 		t.Errorf("got %+v", first)
 	}
 	if again.RepoID != first.RepoID || again.ID < first.ID {
@@ -28,7 +28,7 @@ func TestLocal(t *testing.T) {
 		t.Errorf("two repos have the ID %d", other.RepoID)
 	}
 	github := githubtest.New(t)
-	for _, token := range []string{"", "local:", "local:a:", "local:a:%zz", "a:b", github.Sign(t, github.Claims(nil))} {
+	for _, token := range []string{"", "local:", "local:a:", "local:a:%zz", "local:a:%ff", "a:b", github.Sign(t, github.Claims(nil))} {
 		if run, err := (Local{}).Check(t.Context(), token); !errors.Is(err, ErrToken) {
 			t.Errorf("%q: %+v %v", token, run, err)
 		}

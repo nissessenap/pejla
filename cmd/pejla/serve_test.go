@@ -14,6 +14,7 @@ import (
 
 	"github.com/NissesSenap/pejla/internal/identity"
 	"github.com/NissesSenap/pejla/internal/pgtest"
+	"github.com/NissesSenap/pejla/internal/store"
 )
 
 func env(changes ...string) func(string) string {
@@ -137,6 +138,23 @@ func TestServeLocal(t *testing.T) {
 	if strings.Count(page, "acme/shop") != 1 || !strings.Contains(page, "a.go") {
 		t.Errorf("the page:\n%s", page)
 	}
+	link := regexp.MustCompile(`/repos/-\d+`).FindString(page)
+	if page := get(t, address+link); link == "" || !strings.Contains(page, "<h1>acme/shop") {
+		t.Errorf("%q:\n%s", link, page)
+	}
+	request, err := http.NewRequest(http.MethodGet, address, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Host = "evil.example.com"
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close() //nolint:errcheck // nothing was read
+	if response.StatusCode != http.StatusForbidden {
+		t.Errorf("another name for this computer gives %s", response.Status)
+	}
 	stop()
 }
 
@@ -151,5 +169,22 @@ func TestServeErrors(t *testing.T) {
 		if exit != exitError || stdout != "" || !strings.Contains(stderr, want) || strings.Contains(stderr, "hidden") {
 			t.Errorf("exit %d\n%s%s", exit, stdout, stderr)
 		}
+	}
+}
+
+func TestServeRefusesUncheckedReports(t *testing.T) {
+	address := pgtest.Database(t)
+	db, err := store.Open(t.Context(), address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	pgtest.Exec(t, address, "INSERT INTO repos (id, name) VALUES (-1, 'acme/shop')") // as --local does
+	t.Setenv("PEJLA_DATABASE_URL", address)
+	t.Setenv("PEJLA_ADDRESS", "https://pejla.example.com")
+	t.Setenv("PEJLA_OWNERS", "42")
+	t.Setenv("PEJLA_LISTEN", "nowhere") // so that it never waits for reports
+	if exit, stdout, stderr := execute(t, "serve"); exit != exitError || !strings.Contains(stderr, "without checking them") {
+		t.Errorf("exit %d\n%s%s", exit, stdout, stderr)
 	}
 }

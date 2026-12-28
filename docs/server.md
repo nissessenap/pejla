@@ -274,6 +274,7 @@ One page for each level, made on the server without JavaScript. This is the firs
 ```sh
 podman run -d --name pejla-db -e POSTGRES_USER=pejla -e POSTGRES_PASSWORD=pejla \
   -p 127.0.0.1:5432:5432 docker.io/library/postgres:18
+until podman exec pejla-db pg_isready -q -h 127.0.0.1; do sleep 1; done
 export PEJLA_DATABASE_URL='postgres://pejla:pejla@127.0.0.1:5432/pejla?sslmode=disable'
 pejla serve --local
 ```
@@ -286,12 +287,13 @@ PEJLA_SERVER=http://localhost:8080 pejla report
 
 The page is at <http://localhost:8080>. `podman rm -f -v pejla-db` removes the database and all in it.
 
-- **It believes what is sent,** as there is no token to check. So it only listens on the computer itself, and refuses what came through a proxy or was sent to another name than `localhost` or `127.0.0.1`.
-  Everyone who is logged in to that computer can still use it.
-- **It doesn't start with a real server's settings,** such as `PEJLA_OWNERS`. Give it a database of its own, as repos get other IDs there than on GitHub.
+- **It believes what is sent,** as there is no token to check. So it only listens on the computer itself, and refuses what was sent to another name than `localhost` or `127.0.0.1`.
+  Everyone who is logged in to that computer can still use it. Don't put a proxy or a tunnel in front of it, as it only notices some of them.
+- **It doesn't start with a real server's settings,** such as `PEJLA_OWNERS`, or with a database that has a real server's reports. A real server doesn't start with a database from here either.
 - **A real server never takes what is sent this way,** as it isn't signed by GitHub.
 - **`pejla report` measures the last commit** on the branch that you are on, and needs all of git's history. Send again after a new commit, and the page shows that one.
 - **The name of the repo** is the one on GitHub, if `origin` is there. Otherwise it is the name of the folder, and then the page has no links to the code.
+  Two folders with the same name count as one repo, and the last one sent is shown.
 
 ## Privacy
 

@@ -15,6 +15,7 @@ func TestLocalAnswersOnlyThisComputer(t *testing.T) {
 		{"localhost:8080", "", 200}, {"127.0.0.1:8080", "", 200}, {"[::1]:8080", "", 200},
 		{"pejla.example.com", "", 403}, {"localhost.example.com:8080", "", 403}, {"10.0.0.1:8080", "", 403}, {"", "", 403},
 		{"localhost:8080", "X-Forwarded-For", 403}, {"localhost:8080", "x-forwarded-host", 403}, {"localhost:8080", "Forwarded", 403},
+		{"localhost:8080", "Via", 403}, {"localhost:8080", "X-Real-IP", 403},
 	} {
 		request := httptest.NewRequest("GET", "/", nil)
 		request.Host = c.host

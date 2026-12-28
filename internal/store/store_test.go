@@ -133,3 +133,24 @@ func TestOpen(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckLocal(t *testing.T) {
+	s, _ := open(t)
+	check := func(local, want bool) {
+		t.Helper()
+		if err := s.CheckLocal(t.Context(), local); (err == nil) != want {
+			t.Errorf("local %v: %v", local, err)
+		}
+	}
+	check(true, true) // it's empty
+	check(false, true)
+	save(t, s, identity.Run{RepoID: 1, Repo: "acme/shop", ID: 1, Attempt: 1}, sent("a", "real"))
+	check(true, false)
+	check(false, true)
+	run, err := identity.Local{}.Check(t.Context(), identity.LocalToken("a", "acme/other"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	save(t, s, *run, sent("a", "local"))
+	check(false, false)
+}
