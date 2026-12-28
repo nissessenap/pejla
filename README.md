@@ -35,7 +35,7 @@ own server. Auto-update is planned: it will check for new releases, and can be t
 
 ## Status
 
-Pre-alpha. `pejla review` works for Go, with [revive](https://github.com/mgechev/revive) built in, and for Scala, with your own [Scalafix](https://scalacenter.github.io/scalafix/):
+Pre-alpha. `pejla review` works for Go, with [revive](https://github.com/mgechev/revive) built in, and for Scala, with our own rules. [What works in each language](docs/languages.md):
 
 ```sh
 go install github.com/NissesSenap/pejla/cmd/pejla@main

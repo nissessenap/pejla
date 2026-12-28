@@ -1,0 +1,33 @@
+# The files where pejla and Scalafix differ, in the repos from get-repos.sh. The test fails if a file is missing here, or shouldn't be here.
+# After the file are the functions that differ.
+# What it means for those who use pejla is in docs/languages.md.
+
+# Valid Scala that tree-sitter can't read, so pejla lists the file as not checked.
+typelevel/cats/core/src/main/scala/cats/Eval.scala: unreadable: a val with a lambda as value, before one with an annotated type
+typelevel/cats/core/src/main/scala/cats/instances/queue.scala: unreadable: the body of a large class that starts with "with X {" on a line of its own
+typelevel/cats/core/src/main/scala/cats/instances/seq.scala: unreadable: as in queue.scala
+typelevel/cats/core/src/main/scala-2.13+/cats/instances/arraySeq.scala: unreadable: as in queue.scala
+lichess-org/lila/modules/clas/src/main/ClasApi.scala: unreadable: .value on a line that is indented less than the for above it
+lichess-org/lila/modules/forum/src/main/ForumPostApi.scala: unreadable: as in ClasApi.scala
+lichess-org/lila/modules/history/src/main/RatingChartApi.scala: unreadable: as in ClasApi.scala
+
+# tree-sitter ends an expression, a loop or a function without braces too early or too late.
+scala/scala3/compiler/src/dotty/tools/dotc/cc/Capability.scala: Capabilities.Capability.subsumes: || on the line after an indented block
+scala/scala3/compiler/src/dotty/tools/dotc/core/TypeComparer.scala: TypeComparer.recur.compareTypeParamRef, TypeComparer.recur.thirdTry.compareRefined.isSubInfo, TypeComparer.recur.compareAppliedType2: as in Capability.scala
+scala/scala3/compiler/src/dotty/tools/dotc/printing/PlainPrinter.scala: PlainPrinter.isElidableUniversal: as in Capability.scala
+scala/scala3/compiler/src/dotty/tools/dotc/typer/Typer.scala: Typer.checkLegalValue, Typer.checkStatementPurity: as in Capability.scala
+scala/scala3/compiler/src/dotty/tools/dotc/transform/init/Objects.scala: Objects.patternMatch.evalPattern: else after a line with only ()
+scala/scala3/compiler/src/dotty/tools/dotc/util/CommentParsing.scala: CommentParsing.skipVariable: a while with () on the next line, not indented
+scala/scala3/repl/test/dotty/tools/repl/DocTests.scala: DocTests.docOfExtension1, DocTests.docOfExtension1.docOfExtension2, DocTests.docOfExtension1.docOfExtension3: a comment before def on the same line, after a function without braces
+
+# XML in the code. Scalafix counts some of its blank lines, and pejla none.
+apache/spark/core/src/main/scala/org/apache/spark/deploy/master/ui/ApplicationPage.scala: ApplicationPage.render: length
+apache/spark/core/src/main/scala/org/apache/spark/deploy/master/ui/MasterPage.scala: MasterPage.render: length
+apache/spark/core/src/main/scala/org/apache/spark/ui/PagedTable.scala: PagedTable.pageNavigation: length
+apache/spark/core/src/main/scala/org/apache/spark/ui/jobs/StagePage.scala: StagePage.makeTimeline: length
+apache/spark/core/src/main/scala/org/apache/spark/ui/jobs/TaskThreadDumpPage.scala: TaskThreadDumpPage.render: length
+apache/spark/core/src/main/scala/org/apache/spark/ui/storage/RDDPage.scala: RDDPage.render: length
+apache/spark/sql/core/src/main/scala/org/apache/spark/sql/execution/ui/ExecutionPage.scala: ExecutionPage.planVisualization: length
+
+# Scalafix gets it wrong.
+apache/spark/core/src/main/scala/org/apache/spark/rdd/OrderedRDDFunctions.scala: OrderedRDDFunctions.sortByKey: a body like "self.withScope" with { on the next line. It ends the function before the {

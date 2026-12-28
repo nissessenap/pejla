@@ -11,40 +11,49 @@ import (
 )
 
 // AcceptsCopies gives a function that says why lines, which are a copy of others, are accepted. It gives nil if they aren't.
-// A comment is for the definition below it.
 func AcceptsCopies(file files.File) (func(first, last int) *format.Accepted, error) {
-	var all []acceptedLines
-	if bytes.Contains(file.Code, []byte(accept.Word)) {
-		pieces, err := copies.Scala.Pieces(string(file.Code))
-		if err != nil {
-			return nil, err
-		}
-		all = acceptedIn(pieces)
+	all, err := acceptedLinesIn(file.Code)
+	if err != nil {
+		return nil, err
 	}
+	all = slices.DeleteFunc(all, func(a acceptedLines) bool { return !slices.Contains(a.Rules, format.Copy) })
 	return func(first, last int) *format.Accepted { return copyAccepted(all, first, last) }, nil
-}
-
-func acceptedIn(pieces []copies.Piece) []acceptedLines {
-	var all []acceptedLines
-	lineBefore := 0
-	for i, p := range pieces {
-		isFirst := p.Line > lineBefore // after other code it's not above anything
-		lineBefore = p.LastLine()
-		comment, _ := accept.Parse(p.Text)
-		if !isFirst || !slices.Contains(comment.Rules, format.Copy) {
-			continue
-		}
-		if last := lastLineBelow(pieces[i:]); last > 0 {
-			all = append(all, acceptedLines{p.Line, last, comment.Reason})
-		}
-	}
-	return all
 }
 
 // acceptedLines are those from a comment to the end of the definition below it.
 type acceptedLines struct {
+	accept.Comment
 	first, last int
-	reason      string
+}
+
+// acceptedLinesIn reads all comments in the code.
+func acceptedLinesIn(code []byte) ([]acceptedLines, error) {
+	if !bytes.Contains(code, []byte(accept.Word)) {
+		return nil, nil
+	}
+	pieces, err := copies.Scala.Pieces(string(code))
+	if err != nil {
+		return nil, err
+	}
+	var all []acceptedLines
+	tokens := slices.DeleteFunc(slices.Clone(pieces), func(p copies.Piece) bool { return !p.IsToken })
+	lineBefore := 0
+	for i, p := range pieces {
+		isFirst := p.Line > lineBefore // after other code it's not above anything
+		lineBefore = p.LastLine()
+		if p.IsToken {
+			tokens = tokens[1:] // so they are those after p
+			continue
+		}
+		comment, ok := accept.Parse(p.Text)
+		if !isFirst || !ok {
+			continue
+		}
+		if last := lastLineBelow(pieces[i:], tokens); last > 0 {
+			all = append(all, acceptedLines{comment, p.Line, last})
+		}
+	}
+	return all, nil
 }
 
 // copyAccepted needs most of the lines to have a comment. What is left must be too short to be a copy, as
@@ -57,7 +66,7 @@ func copyAccepted(all []acceptedLines, first, last int) *format.Accepted {
 		if i < 0 {
 			left++
 		} else if accepted == nil {
-			accepted = &format.Accepted{Reason: all[i].reason}
+			accepted = &format.Accepted{Reason: all[i].Reason}
 		}
 	}
 	if left >= copies.MinLines || 2*left >= last-first+1 {
@@ -66,11 +75,10 @@ func copyAccepted(all []acceptedLines, first, last int) *format.Accepted {
 	return accepted
 }
 
-// lastLineBelow gives the last line of the definition below a comment, which is the first piece, or 0 if there is none.
-// We have no parser for Scala here. So a definition goes on until a line isn't indented more than its first one. For code with an
+// lastLineBelow gives the last line of the definition below a comment, which is the first piece, or 0 if there is none. The tokens are those after it.
+// It works from words and signs, as copies are also found in code that we can't parse. So a definition goes on until a line isn't indented more than its first one. For code with an
 // odd layout that can be too early, so that a copy is shown and not hidden.
-func lastLineBelow(pieces []copies.Piece) int {
-	tokens := slices.DeleteFunc(slices.Clone(pieces), func(p copies.Piece) bool { return !p.IsToken })
+func lastLineBelow(pieces, tokens []copies.Piece) int {
 	tokens = tokens[annotations(tokens):]
 	if len(tokens) == 0 {
 		return 0

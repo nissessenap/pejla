@@ -27,11 +27,12 @@ object Sample {
 
   def longCondition(a: Int, b: Int): Boolean = a > 1 && b > 1 && a != b
 
-  // scalafix:off Pejla.arguments; the callers need all of them
+  // pejla:accept arguments; the callers need all of them
   def accepted(a: Int, b: Int, c: Int, d: Int, e: Int): Boolean = a > b && c > d && d > e
-  // scalafix:on Pejla.arguments
 
-  def acceptedOnTheLine(a: Int, b: Int, c: Int, d: Int, e: Int): Int = a + b + c + d + e // scalafix:ok Pejla.arguments; so do these
+  // scalafix:off Pejla.arguments; that is for Scalafix, and pejla has its own
+  def acceptedForScalafix(a: Int, b: Int, c: Int, d: Int, e: Int): Int = a + b + c + d + e
+  // scalafix:on Pejla.arguments
 
   // Just below the limits, so nothing is found below here.
 

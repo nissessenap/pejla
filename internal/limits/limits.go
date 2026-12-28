@@ -20,7 +20,7 @@ var Go = []Limit{
 	{format.FileLength, 1000},
 }
 
-// Scala is what our Scalafix rule gets in its config, so it must know all of these.
+// Scala has none for the length of a file yet, as that is not measured.
 var Scala = []Limit{
 	{format.Complexity, 9},
 	{format.Nesting, 4},
