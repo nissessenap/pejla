@@ -136,6 +136,9 @@ The server checks, and refuses the report if any of them is wrong:
 **Two calls to GitHub are new,** see [decision 6](#decisions): the CLI asks for the token, and the server gets GitHub's public keys.
 We'd use [go-oidc](https://github.com/coreos/go-oidc) to check tokens, and not write that ourselves.
 
+**Tried on 2026-12-28 with the real GitHub,** with pejla at commit `92428a2`, on a laptop behind [ngrok](#trying-it-with-the-real-github). A run started by hand on main was stored. One on another branch got 403, and a made-up token 401.
+**Not tried:** a run started by a push, and the same job run again, as GitHub never started those runs, and we don't know why. Nor an owner that isn't in the list. Tests with a stand-in for GitHub cover the push and the owner.
+
 ## How people log in
 
 There is no shared password, and we don't write a proxy ourselves.
@@ -296,9 +299,9 @@ With 50 repos that have 5,000 reports each, getting the numbers for the first pa
   |---|---|
   | `PEJLA_DATABASE_URL` | Postgres, such as `postgres://pejla:password@localhost/pejla`. The user must be allowed to create tables |
   | `PEJLA_ADDRESS` | The server's own address, such as `https://pejla.example.com`. The repos must have the same in `PEJLA_SERVER` |
-  | `PEJLA_OWNERS` | The IDs of the GitHub organisations whose repos may send, with a comma between. `gh api users/NAME --jq .id` gives the ID |
+  | `PEJLA_OWNERS` | The IDs of the GitHub organisations whose repos may send, with a comma between. `gh api users/NAME --jq .id` gives the ID, also for a personal account |
   | `PEJLA_BRANCH` | The branch that may send, if it isn't `main` |
-  | `PEJLA_BRANCHES` | Other branches for some repos, by ID: `123=master,456=trunk`. `gh api repos/OWNER/NAME --jq .id` gives the ID |
+  | `PEJLA_BRANCHES` | Other branches for some repos, by ID: `123=master,456=trunk`. `gh api repos/OWNER/NAME --jq .id` gives the ID. To let only some repos send, list them here and set `PEJLA_BRANCH` to a name that no branch has |
   | `PEJLA_LISTEN` | Where to listen, if it isn't `127.0.0.1:8080` |
 
 - **Image:** `ghcr.io/nissessenap/pejla:TAG`, for Linux on Intel and ARM. TAG is the release's, such as `0.1.0`, and there is no `latest`. Anyone can pull it, without logging in. Run it with the argument `serve`. It has no git, so the other commands don't work in it.
@@ -354,6 +357,42 @@ for commit in $(git rev-list --first-parent --reverse -10 HEAD); do
 done
 git worktree remove "$old"
 ```
+
+## Trying it with the real GitHub
+
+This tests the token from GitHub Actions, but not the login. The server runs on your computer, and [ngrok](https://ngrok.com/) gives it an address with HTTPS. Use a repo that you can throw away.
+
+pejla has no login, so ngrok must only let reports through. Save this as `policy.yml`:
+
+```yaml
+on_http_request:
+  - expressions:
+      - "!(req.method == 'PUT' && req.url.path == '/api/v1/report')"
+    actions:
+      - type: deny
+        config:
+          status_code: 403
+```
+
+```sh
+ngrok http 127.0.0.1:8080 --traffic-policy-file policy.yml --inspect=false # or ngrok keeps the tokens, to show them
+```
+
+Start Postgres as in [the section above](#trying-it-on-one-computer), but with a new database, as a real server refuses one from `--local`. Then, in another terminal:
+
+```sh
+export PEJLA_DATABASE_URL='postgres://pejla:pejla@127.0.0.1:5432/pejla?sslmode=disable'
+export PEJLA_ADDRESS=https://YOUR-NAME.ngrok-free.dev         # what ngrok says
+export PEJLA_OWNERS=$(gh api users/OWNER --jq .id)
+export PEJLA_BRANCH=no-such-branch                            # so that only the repo below can send
+export PEJLA_BRANCHES=$(gh api repos/OWNER/REPO --jq .id)=main
+pejla serve
+```
+
+In the repo, add [the workflow](#what-the-cli-sends-and-when) with `workflow_dispatch:` under `on:` too, and set the variable `PEJLA_SERVER` to the same address as `PEJLA_ADDRESS`. Then start it on main, and on another branch to see it refused.
+
+- **The page** is at <http://localhost:8080>, only on your computer. The address from ngrok answers 403 there.
+- **In a public repo** everyone can read the address in the job's log. Stop ngrok when you are done.
 
 ## Privacy
 
