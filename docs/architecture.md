@@ -97,8 +97,8 @@ What that means that day, from [Go](https://go.dev/doc/devel/release#policy), [S
 - **A file with syntax that the parser can't read,** such as when it's too new, is `NOT CHECKED` with exit code 2. A parser can also [read valid code wrong](languages.md#scala) without an error, and then a number can be wrong.
 - **Versions that are no longer maintained** often work too, as most old syntax is still valid. We promise nothing and don't test it, except for older TypeScript.
 
-**How it is tested. Planned:** end-to-end tests in CI, with a small file for each supported version that has the syntax it added. They come next to the comparison with a linter on public repos, as those may not use the newest syntax yet.
-The tests must check the numbers too, and not only that the file could be read. Until they exist, "yes" in the table builds on the public repos, which are not split by version.
+**How it is tested. Built for Go and Scala:** end-to-end tests in CI, with a small file for each supported version that has the syntax it added. They check the numbers, and that the language's own compiler accepts the file. They come next to the comparison with a linter on public repos, as those may not use the newest syntax yet.
+A weekly job opens an issue when a language has a new version, or drops one. [How it works](languages.md#versions).
 
 ## In one repo: from code to one list
 

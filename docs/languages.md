@@ -12,12 +12,27 @@ Built today: Go and Scala. Files in other languages are not looked at, and nothi
 | Length of a file | Yes | No |
 | Read with | Go's own parser | [tree-sitter-scala](https://github.com/tree-sitter/tree-sitter-scala), built into pejla |
 | Counted by | [revive](https://github.com/mgechev/revive), and pejla for the rest | pejla |
-| Versions | What the Go version that pejla is built with can read, now 1.27 | 2.13 and 3, see [which ones](architecture.md#which-versions-of-a-language) |
+| [Versions](#versions) with a test. [Which ones we support](architecture.md#which-versions-of-a-language) | 1.26 and 1.27 | 2.13, 3.3 LTS, 3.9 LTS and 3.10 |
 | Compared with | revive, as it is the one that counts. Not long conditions and copies | Scalafix's parser, with [our rule for it](../scalafix/README.md) |
 
 How each thing is counted is in [counting rules](reference/counting-rules.md).
 
 **When pejla can't read a file,** it says `NOT CHECKED` with the name, and the exit code is 2. The other files are still checked. So what is missing never looks healthy, but valid code that pejla can't read fails the job in CI too, unless you [leave out the file](guide.md#leave-out-files).
+
+## Versions
+
+**Each version in the table has a file with the syntax that was new in it,** in [testdata/versions](../cmd/pejla/testdata/versions). On every pull request:
+
+- pejla reviews the files, and must give the right values for every function in them.
+- The language's own compiler must accept each file, and an older one must not. So we know that the code is right, and that something in it is new.
+- Code that pejla can't read is in the folders called `unreadable`, and must give `NOT CHECKED`.
+
+This shows that pejla reads what we thought of. How it does on real code is what the comparison with another linter is for.
+Only what is final in a version is tested, not what it calls preview or experimental.
+
+**Every Monday, [a job](../.github/workflows/language-versions.yml) compares these files with what each project maintains,** according to [endoflife.date](https://endoflife.date). It opens an issue if a version is new or no longer maintained, and closes it when nothing is left.
+
+**To add a version or a language:** add `<language>/<version>.<suffix>`, and write above each function what pejla should say. [versions_test.go](../cmd/pejla/versions_test.go) finds the file by itself. For a new language, also check the files with its compiler, as `compile-scala.sh` does. If endoflife.date doesn't have the language, say in `compare-maintained.sh` where to look instead. To drop a version, delete its file.
 
 ## Scala
 
@@ -32,11 +47,10 @@ Every pull request to pejla compares it with Scalafix on six public repos: bootz
 |---|---|---|
 | Some long bodies of `new B { ... }`. In 4 files in cats | Yes | Yes |
 | A line that starts with `.`, such as `.value`, and is indented less than the code above it, in a body without braces. In 3 files in lila | Yes | Yes |
-| `a &&[Int] b` | Yes | Yes |
-| `using` as a name first in parentheses, as in `def f(using: Int)` or `g(using)` | Yes | Yes |
+| `a &&[Int] b` | Yes | Not valid |
+| `using` as a name first in parentheses, as in `def f(using: Int)` or `g(using)` | Yes | Not valid |
 | `inline` as a name in `inline { a }`, `inline (3)` and `s"${ inline(3) }"` | Yes | Not valid |
-| `a match { ... } && b` | Not valid | Yes |
-| `\|\|` or `&&` first on the line after a `match` | Not in practice | Yes |
+| `opaque into type A = B`. `into opaque type` works | Not valid | Yes, from 3.9 |
 | Some of the experimental syntax for capture checking, such as `uses` after the parameters. In 1 file in scala3, which Scalafix can't read either | Not valid | Yes |
 
 **Code that pejla reads in another way than Scala does,** so that a value can be wrong. In 7 files, all in the scala3 repo. pejla can't tell when it happens:
