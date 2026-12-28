@@ -60,7 +60,7 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 	flags.BoolVar(&o.all, "all", false, "check every function in the repo, and not only what a change touched")
 	flags.BoolVar(&o.json, "json", false, "write the format in docs/format.md. Accepted problems are always in it")
 	flags.BoolVar(&o.github, "github", false, "for GitHub Actions: also write a warning for each problem that nobody accepted, and add the report to the job summary")
-	flags.BoolVar(&o.accepted, "accepted", false, "also show accepted problems, such as those with //nolint or scalafix:off, and count them for --fail")
+	flags.BoolVar(&o.accepted, "accepted", false, "also show accepted problems, such as those with //nolint, scalafix:off or pejla:accept, and count them for --fail")
 	// Problems are a warning by default, so that turning pejla on breaks no CI. Errors always fail.
 	flags.BoolVar(&o.fail, "fail", false, "exit with 1 when there are problems")
 
