@@ -176,24 +176,34 @@ type Measured struct {
 	Name    string
 	Lines   int // to the end of the last function or problem, as the report doesn't have the length of the file
 	Commits int // in the last 12 months
+	// Problems are those that nobody accepted. A copy counts in all of its files, unlike in ToFix.
+	Problems int
 }
 
 // Files gives all of them, and first those that change most.
 func Files(document *format.Document, now time.Time) []Measured {
-	lines := map[string]int{}
+	lines, problems := map[string]int{}, map[string]int{}
 	for _, f := range document.Report.Functions {
 		lines[f.File] = max(lines[f.File], f.LastLine)
 	}
 	for _, p := range document.Report.Problems {
+		accepted, _ := p.Accepted()
+		in := map[string]bool{}
 		for _, place := range p.Places {
 			lines[place.File] = max(lines[place.File], place.LastLine)
+			in[place.File] = true
+		}
+		for name := range in {
+			if !accepted {
+				problems[name]++
+			}
 		}
 	}
 	commits := commitsSince(document.Churn, Since(now))
 	files := make([]Measured, 0, len(lines))
 	for name, n := range lines {
 		if !IsTest(name) {
-			files = append(files, Measured{name, n, commits[name]})
+			files = append(files, Measured{name, n, commits[name], problems[name]})
 		}
 	}
 	slices.SortFunc(files, func(a, b Measured) int {

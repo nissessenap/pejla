@@ -1,9 +1,12 @@
 package server
 
 import (
+	"cmp"
 	"fmt"
+	"maps"
 	"net/url"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/NissesSenap/pejla/internal/bubbles"
@@ -48,7 +51,8 @@ type fileMap struct {
 	Legend  []string // what each colour means
 	Folders []spot
 	Files   []spot
-	Hidden  int // how many files there wasn't room for
+	Hidden  int    // how many files there wasn't room for
+	Others  []link // to the folders that those are in
 }
 
 type link struct{ Name, To string } // To is empty for where we are
@@ -62,10 +66,11 @@ type spot struct {
 	Level                    int  // of the colour
 	First                    bool // one of those to fix first
 	Lines, Commits, Problems int
+	value                    int // Commits or Problems, whichever the colour shows
 }
 
 // mapOf gives nil if there are no files in the folder.
-func mapOf(files []score.Measured, toFix []file, folder, by string) *fileMap {
+func mapOf(files []score.Measured, toFix []score.File, folder, by string) *fileMap {
 	files = within(files, folder)
 	if len(files) == 0 {
 		return nil
@@ -84,10 +89,40 @@ func mapOf(files []score.Measured, toFix []file, folder, by string) *fileMap {
 		}
 		m.Choices = append(m.Choices, choice)
 	}
-	files = files[:len(files)-m.Hidden]
 	m.Files = spotsOf(files, toFix, chosen)
+	m.hide(folder)
 	m.draw()
 	return m
+}
+
+// hide keeps the files that matter most for this map, if there are too many: those to fix first, and then those with the
+// strongest colours. Their folders may not be on the map, so the page links to them.
+func (m *fileMap) hide(folder string) {
+	if m.Hidden == 0 {
+		return
+	}
+	slices.SortStableFunc(m.Files, func(a, b spot) int { return cmp.Or(first(b)-first(a), b.value-a.value) })
+	folders := map[string]bool{}
+	for _, f := range m.Files[mostOnMap:] {
+		start := 0
+		if folder != "" {
+			start = len(folder) + 1
+		}
+		if name, _, inFolder := strings.Cut(f.Name[start:], "/"); inFolder {
+			folders[f.Name[:start]+name] = true
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(folders)) {
+		m.Others = append(m.Others, link{name, mapLink(name, m.By)})
+	}
+	m.Files = m.Files[:mostOnMap]
+}
+
+func first(s spot) int {
+	if s.First {
+		return 1
+	}
+	return 0
 }
 
 func within(files []score.Measured, folder string) []score.Measured {
@@ -104,24 +139,38 @@ func within(files []score.Measured, folder string) []score.Measured {
 }
 
 // spotsOf gives the files, without their places on the map.
-func spotsOf(files []score.Measured, toFix []file, colours scale) []spot {
-	place := map[string]int{}
-	for i, f := range toFix {
-		place[f.Name] = i
+func spotsOf(files []score.Measured, toFix []score.File, colours scale) []spot {
+	links := linksTo(toFix)
+	most := map[string]bool{}
+	for _, f := range toFix[:min(outlined, len(toFix))] {
+		most[f.Name] = f.Commits > 0
 	}
 	spots := make([]spot, 0, len(files))
 	for _, f := range files {
-		s := spot{Name: f.Name, Lines: f.Lines, Commits: f.Commits}
-		if i, ok := place[f.Name]; ok {
-			s.To, s.Problems, s.First = "#"+toFix[i].ID, toFix[i].Problems, i < outlined && f.Commits > 0
-		}
-		s.Level = colours.level(s.Commits)
+		s := spot{Name: f.Name, To: links[f.Name], First: most[f.Name], Lines: f.Lines, Commits: f.Commits, Problems: f.Problems, value: f.Commits}
 		if colours.By == "problems" {
-			s.Level = colours.level(s.Problems)
+			s.value = f.Problems
 		}
+		s.Level = colours.level(s.value)
 		spots = append(spots, s)
 	}
 	return spots
+}
+
+// linksTo says where on the page the problems of a file are. A copy is only listed for one of its files, so the others link there.
+func linksTo(toFix []score.File) map[string]string {
+	links := map[string]string{}
+	for i, f := range slices.Backward(toFix) { // so that the first one wins
+		for _, p := range f.Problems {
+			for _, place := range p.Places {
+				links[place.File] = "#" + fixID(i)
+			}
+		}
+	}
+	for i, f := range toFix {
+		links[f.Name] = "#" + fixID(i)
+	}
+	return links
 }
 
 func (m *fileMap) draw() {
@@ -135,7 +184,8 @@ func (m *fileMap) draw() {
 	var walk func(folder *bubbles.Bubble)
 	walk = func(folder *bubbles.Bubble) {
 		for _, b := range folder.Inside {
-			if f := byName[b.Path]; f != nil {
+			if len(b.Inside) == 0 {
+				f := byName[b.Path]
 				f.Circle = rounded(b.Circle)
 				f.label(b.Y)
 				continue

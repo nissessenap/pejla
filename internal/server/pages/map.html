@@ -9,7 +9,7 @@
 {{end}}{{range .Folders}}{{template "name" .}}{{end}}{{range .Files}}{{template "name" .}}{{end}}</svg>
 <ul class="legend" aria-label="{{range .Choices}}{{if not .To}}{{.Name}}{{end}}{{end}} for each colour">{{range $level, $text := .Legend}}<li><span class="swatch level-{{$level}}"></span>{{$text}}</li>{{end}}</ul>
 </div>
-{{if .Hidden}}<p class="intro">Only the {{len .Files}} files that changed most are here. {{.Hidden}} more are left out. Open a folder to see more of its files.</p>{{end}}
+{{if .Hidden}}<p class="intro">There is only room for {{len .Files}} files, those to fix first and those with the most {{.By}}. {{.Hidden}} more are left out{{with .Others}}, in {{range $i, $folder := .}}{{if $i}}, {{end}}<a href="{{.To}}"><code>{{.Name}}</code></a>{{end}}{{end}}.</p>{{end}}
 <details>
 <summary>The same as a table</summary>
 <div class="wide"><table>
