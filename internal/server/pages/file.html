@@ -16,6 +16,17 @@
 {{end}}
 <h2>Problems</h2>
 {{if .Groups}}{{template "problems" .Groups}}{{else}}<p class="intro">None.</p>{{end}}
-</main>
+
+<h2>Who has changed it</h2>
+{{if .People}}<p class="intro">In the 12 months before the last report. Commits inside merged branches count too, so there can be more than above.</p>
+<table class="people">
+<thead><tr><th scope="col">Name</th><th scope="col" class="number">Commits</th></tr></thead>
+<tbody>
+{{range .People}}<tr><td>{{.Name}}</td><td class="number">{{.Commits}}</td></tr>
+{{end}}</tbody>
+</table>
+{{else if .Names}}<p class="intro">Nobody in the 12 months before the last report. Bots are not counted.</p>
+{{else}}<p class="intro">The last report has no names. They come with a newer pejla in the repo's CI.</p>
+{{end}}</main>
 </body>
 </html>

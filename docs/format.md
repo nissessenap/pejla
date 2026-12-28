@@ -3,11 +3,11 @@
 **Built for Go and Scala.** The rest is planned. What revive and our own rules find is turned into this. The CLI, the server and the UI know only this format, and not where it comes from.
 
 It has the linters and parsers that were used, the functions with their values, the problems, and the files that were skipped. This is what `pejla report` sends,
-together with the commit and [how often each file changed](server.md#what-the-cli-sends-and-when).
+together with the commit, and [how often each file changed and who changed it](server.md#what-the-cli-sends-and-when).
 
 ```json
 {
-  "format": 2,
+  "format": 3,
   "linters": [{"name": "revive", "version": "1.18.0"}, {"name": "pejla", "version": "0.1.0"}],
   "functions": [
     {

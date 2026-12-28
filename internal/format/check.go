@@ -27,7 +27,8 @@ const (
 	maxObjects = 1_000_000
 	maxTokens  = 10_000_000 // names, values and brackets
 	maxPath    = 2000       // bytes. Postgres can't have much longer ones in an index
-	maxCommits = 1_000_000  // that touch a file in a month
+	maxName    = 200        // bytes, of a person
+	maxCommits = 1_000_000  // that touch a file in a month, or that a person made to it
 )
 
 // checkSize looks at the text one token at a time. An empty object or a null takes a lot more space in memory than in the text,
@@ -81,6 +82,9 @@ func Parse(text []byte) (*Document, error) {
 // linter is a name or a version, such as 0.0.0-20261227204606-2182cfd75427+dirty or (devel).
 var linter = regexp.MustCompile(`^[0-9A-Za-z._+()-]{1,100}$`)
 
+// address is what looks like an email address, which must not be sent.
+var address = regexp.MustCompile(`[^\s@]@\S`)
+
 var commitID = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 
 // Check gives an error if something in the document breaks the format, or if it isn't complete.
@@ -98,7 +102,10 @@ func (d *Document) Check() error {
 	if err := c.report(d.Report); err != nil {
 		return err
 	}
-	return c.churn(d.Churn)
+	if err := c.churn(d.Churn); err != nil {
+		return err
+	}
+	return c.people(d.People)
 }
 
 // at is where a function starts, which no other one does.
@@ -230,6 +237,35 @@ func (c *checker) churn(all []Churn) error {
 		}
 	}
 	return nil
+}
+
+func (c *checker) people(all []People) error {
+	seen := map[string]bool{}
+	for _, people := range all {
+		if !c.files[people.File] || seen[people.File] {
+			return fmt.Errorf("people has %q twice, or it is not in the report", people.File)
+		}
+		seen[people.File] = true
+		for name, commits := range people.Commits {
+			if err := checkPerson(name, commits); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func checkPerson(name string, commits int) error {
+	if name == "" || len(name) > maxName {
+		return fmt.Errorf("the name of a person has %d bytes, and not 1 to %d", len(name), maxName)
+	}
+	if commits < 1 || commits > maxCommits {
+		return fmt.Errorf("a person has %d commits", commits)
+	}
+	if address.MatchString(name) {
+		return errors.New("a person has an email address as the name")
+	}
+	return checkText(name)
 }
 
 func checkLines(file string, firstLine, column, lastLine int) error {

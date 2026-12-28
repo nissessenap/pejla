@@ -31,11 +31,10 @@ func Commit(ctx context.Context, dir string, now time.Time) (*format.Document, e
 	if err := report.Complete(); err != nil {
 		return nil, err
 	}
-	churn, err := churnOf(ctx, commit, report, now)
-	if err != nil {
+	document := &format.Document{Commit: commit.ID, Time: commit.Time, Report: report}
+	if err := addHistory(ctx, commit, document, now); err != nil {
 		return nil, err
 	}
-	document := &format.Document{Commit: commit.ID, Time: commit.Time, Report: report, Churn: churn}
 	return document, document.Check() // what the server would say, but before anything is sent
 }
 
@@ -78,8 +77,28 @@ func commitSettings(ctx context.Context, commit *git.Commit) (settings.Settings,
 	return settings.Parse(code)
 }
 
-// churnOf is for the files with functions or problems.
-func churnOf(ctx context.Context, commit *git.Commit, report *format.Report, now time.Time) ([]format.Churn, error) {
+// addHistory adds how often the files with functions or problems changed, and who changed them.
+func addHistory(ctx context.Context, commit *git.Commit, document *format.Document, now time.Time) error {
+	files := slices.Collect(maps.Keys(measuredIn(document.Report)))
+	churn, err := commit.Churn(ctx, files, now)
+	if err != nil {
+		return err
+	}
+	people, err := commit.People(ctx, files, now)
+	if err != nil {
+		return err
+	}
+	document.Churn = []format.Churn{}
+	for _, file := range slices.Sorted(maps.Keys(churn)) {
+		document.Churn = append(document.Churn, format.Churn{File: file, Commits: churn[file]})
+	}
+	for _, file := range slices.Sorted(maps.Keys(people)) {
+		document.People = append(document.People, format.People{File: file, Commits: people[file]})
+	}
+	return nil
+}
+
+func measuredIn(report *format.Report) map[string]bool {
 	measured := map[string]bool{}
 	for _, f := range report.Functions {
 		measured[f.File] = true
@@ -89,13 +108,5 @@ func churnOf(ctx context.Context, commit *git.Commit, report *format.Report, now
 			measured[at.File] = true
 		}
 	}
-	counts, err := commit.Churn(ctx, slices.Collect(maps.Keys(measured)), now)
-	if err != nil {
-		return nil, err
-	}
-	churn := []format.Churn{}
-	for _, file := range slices.Sorted(maps.Keys(counts)) {
-		churn = append(churn, format.Churn{File: file, Commits: counts[file]})
-	}
-	return churn, nil
+	return measured
 }
