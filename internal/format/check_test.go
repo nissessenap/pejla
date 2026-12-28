@@ -1,0 +1,111 @@
+package format
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+// valid has one of each thing in docs/format.md.
+const valid = `{
+  "commit": "0123456789012345678901234567890123456789", "time": "2026-12-27T20:43:51Z",
+  "report": {
+    "format": 2,
+    "linters": [{"name": "revive", "version": "1.18.0"}],
+    "functions": [
+      {"file": "a.go", "name": "(*Server).Start", "parameters": ["string"], "first_line": 10, "column": 1, "last_line": 95,
+       "values": {"complexity": 23, "cognitive": 31, "nesting": 4, "arguments": 1, "length": 84, "conditional": 0}},
+      {"file": "a.go", "name": "", "parameters": [], "first_line": 10, "column": 20, "last_line": 12, "values": {}}
+    ],
+    "problems": [
+      {"rule": "nesting", "value": 4, "limit": 4, "linter": "revive",
+       "places": [{"file": "a.go", "function": "(*Server).Start", "first_line": 10, "column": 1, "last_line": 95, "line": 61}]},
+      {"rule": "file-length", "value": 1240, "limit": 1000, "linter": "revive",
+       "places": [{"file": "b.go", "first_line": 1, "column": 1, "last_line": 1240, "accepted": {"reason": "<b>why</b>", "general": false}}]},
+      {"rule": "copy", "value": 19, "limit": 10, "linter": "pejla",
+       "places": [{"file": "a.go", "first_line": 3, "column": 9, "last_line": 21}, {"file": "c/d.go", "first_line": 40, "column": 9, "last_line": 58}]}
+    ],
+    "skipped": [{"file": "api.pb.go", "reason": "generated"}]
+  },
+  "churn": [{"file": "a.go", "commits": {"2026-11": 9, "2026-12": 4}}, {"file": "c/d.go", "commits": {"2026-12": 1}}]
+}`
+
+func TestRead(t *testing.T) {
+	document, err := Read(strings.NewReader(valid))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(document.Report.Problems) != 3 || document.Churn[0].Commits["2026-11"] != 9 {
+		t.Errorf("got %+v", document)
+	}
+	text, err := json.Marshal(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Read(strings.NewReader(string(text))); err != nil {
+		t.Errorf("can't read what it wrote: %v", err)
+	}
+	if _, err := Read(strings.NewReader(strings.Replace(valid, `"format": 2`, `"format": 1`, 1))); err != nil {
+		t.Errorf("can't read an older format: %v", err)
+	}
+}
+
+func TestReadErrors(t *testing.T) {
+	for _, c := range []struct{ old, new, want string }{
+		{valid, "", "unexpected end"},
+		{valid, valid + valid, "after top-level value"},
+		{valid, "null", "commit"},
+		{`"commit"`, `"code": "x", "commit"`, `unknown field "code"`},
+		{`"rule": "copy"`, `"message": "x", "rule": "copy"`, `unknown field "message"`},
+		{`"format": 2`, `"format": 3, "new": 1`, "Update the server"},
+		{`"format": 2`, `"format": 0`, "format 0"},
+		{`"0123`, `"X123`, "ID of a commit"},
+		{`"0123456789`, `"`, "ID of a commit"},
+		{`"time": "2026-12-27T20:43:51Z",`, "", "time is missing"},
+		{`"churn": [`, `"churn": null, "x": [`, "unknown field"},
+		{`"linters": [{"name": "revive", "version": "1.18.0"}],`, "", "is missing"},
+		{`"skipped": [{"file": "api.pb.go", "reason": "generated"}]`, `"skipped": null`, "is missing"},
+		{`"reason": "generated"`, `"reason": "broken"`, "not complete"},
+		{`"reason": "generated"`, `"reason": "why not"`, "unknown reason"},
+		{`"api.pb.go"`, `"../api.pb.go"`, "not a path"},
+		{`"api.pb.go"`, `"/api.pb.go"`, "not a path"},
+		{`"api.pb.go"`, `""`, "not a path"},
+		{`"api.pb.go"`, `"a\u0000.go"`, "zero byte"},
+		{`<b>why</b>`, `\u0000`, "zero byte"},
+		{`"version": "1.18.0"`, `"version": "\u0000"`, "zero byte"},
+		{`["string"]`, `["\u0000"]`, "zero byte"},
+		{`"conditional": 0`, `"conditional": -1`, "below 0"},
+		{`"conditional": 0`, `"copy": 0`, "unknown value"},
+		{`"column": 20`, `"column": 1`, "two functions"},
+		{`"column": 20`, `"column": 0`, "wrong lines"},
+		{`"last_line": 12`, `"last_line": 9`, "wrong lines"},
+		{`"rule": "copy"`, `"rule": "ugly"`, "unknown rule"},
+		{`"rule": "copy"`, `"rule": "length"`, "2 places"},
+		{`"rule": "nesting"`, `"rule": "copy"`, "1 places"},
+		{`"value": 4,`, `"value": 3,`, "value 3 and limit 4"},
+		{`"value": 4, "limit": 4`, `"value": 4, "limit": 0`, "limit 0"},
+		{`"line": 61`, `"line": 96`, "outside the place"},
+		{`"function": "(*Server).Start"`, `"function": "other"`, "not in the list"},
+		{`"file": "a.go", "function"`, `"file": "b.go", "function"`, "not in the list"},
+		{`{"file": "c/d.go", "commits"`, `{"file": "a.go", "commits"`, "twice"},
+		{`{"file": "c/d.go", "commits"`, `{"file": "api.pb.go", "commits"`, "not in the report"},
+		{`"2026-11": 9`, `"2026-13": 9`, `"2026-13"`},
+		{`"2026-11": 9`, `"2026-11": 0`, `"2026-11"`},
+	} {
+		text := strings.Replace(valid, c.old, c.new, 1)
+		if text == valid {
+			t.Fatalf("%q is not in the text", c.old)
+		}
+		if document, err := Read(strings.NewReader(text)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s -> %s: got %v, want %q (%v)", c.old[:min(len(c.old), 60)], c.new[:min(len(c.new), 60)], err, c.want, document != nil)
+		}
+	}
+	document, err := Read(strings.NewReader(valid))
+	if err != nil {
+		t.Fatal(err)
+	}
+	document.Churn = nil
+	if document.Check() == nil {
+		t.Error("no error without churn")
+	}
+}

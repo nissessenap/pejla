@@ -4,7 +4,7 @@ A design for `pejla report` and `pejla serve`. They should answer one question: 
 The [architecture](architecture.md#from-repos-to-the-server) has the whole plan.
 
 **Decided:** repos prove who they are with [GitHub OIDC](#how-a-repo-proves-who-it-is), metrics leave the repo but code never does, and the six choices under [Decisions](#decisions). **Everything else here is planned.** A **guess** is
-something we haven't tested. **State:** `pejla report` is built. The server is next.
+something we haven't tested. **State:** `pejla report` is built, and `pejla serve` takes reports and [stores them](#storage). The score and the page are next, and the table `files` comes with them.
 
 We built a throwaway version first, with tokens instead of OIDC, and ran it on cobra, caddy and prometheus. [What it taught us](#what-the-first-try-taught-us) is at the end.
 
@@ -190,7 +190,7 @@ A guess: a GitHub App that may only read metadata is enough. pejla would then ca
 | `GET /` and `GET /repos/{id}` | People, after [the login proxy](#how-people-log-in) | [The pages](#how-the-answer-is-shown) |
 | `GET /healthz` | Anyone | 200 if the database answers |
 
-Errors in `/api` are `{"error": "…"}`: 400 for a report that breaks the format, 401 for a bad token, 403 for a repo, branch or event that isn't allowed, and 413 for a report over 64 MB, also when it is that large only after gzip is undone.
+Errors in `/api` are `{"error": "…"}`: 400 for a report that breaks the format, 401 for a bad token, 403 for a repo, branch or event that isn't allowed, 503 if GitHub's keys can't be fetched, and 413 for a report over 64 MB, also when it is that large only after gzip is undone.
 The token is checked before the report is read.
 
 **The server checks the whole document.** Unknown fields, rules and reasons for skipping a file are refused, so that code isn't sent by mistake. A report with a [`broken`](format.md) file is refused too, as it isn't complete. If a place names a function, that one must be in the list. Names, and the reasons for accepting, can be any text.
@@ -245,10 +245,20 @@ One page for each level, made on the server without JavaScript. This is the firs
 ## Running it
 
 - **Three parts:** `pejla serve`, a Postgres database, and [oauth2-proxy](#how-people-log-in) in front.
-- **Settings** come from the environment: the database, the server's own address, the owners' IDs, the branch if it isn't `main`, and where to listen if it isn't `127.0.0.1`.
-  The server doesn't start if one of the first three is missing. The proxy has its own settings, and pejla never sees its secrets.
+- **Settings** come from the environment, and `pejla serve --help` lists them too. The server doesn't start if one of the first three is missing. The proxy has its own settings, and pejla never sees its secrets.
+
+  | | |
+  |---|---|
+  | `PEJLA_DATABASE_URL` | Postgres, such as `postgres://pejla:password@localhost/pejla`. The user must be allowed to create tables |
+  | `PEJLA_ADDRESS` | The server's own address, such as `https://pejla.example.com`. The repos must have the same in `PEJLA_SERVER` |
+  | `PEJLA_OWNERS` | The IDs of the GitHub organisations whose repos may send, with a comma between. `gh api users/NAME --jq .id` gives the ID |
+  | `PEJLA_BRANCH` | The branch that may send, if it isn't `main` |
+  | `PEJLA_BRANCHES` | Other branches for some repos, by ID: `123=master,456=trunk`. `gh api repos/OWNER/NAME --jq .id` gives the ID |
+  | `PEJLA_LISTEN` | Where to listen, if it isn't `127.0.0.1:8080` |
+
+- **Postgres:** tested with 16 and 18.
 - **GitHub's runners must reach it.** Unless you have your own runners inside the network, `/api/v1/report` has to be open to the internet. The rest doesn't, so a firewall or load balancer can keep it inside.
-- **Limit how often one address can call `/api/v1/report`,** if you have a load balancer. Anyone can send it a made-up token, and go-oidc then asks GitHub for the keys again. For those without a load balancer, pejla itself asks at most once a minute.
+- **Limit how often one address can call `/api/v1/report`,** if you have a load balancer. Anyone can send it a made-up token, and go-oidc then asks GitHub for the keys again. For those without a load balancer, pejla itself asks at most once a minute, or 5 seconds after GitHub didn't answer.
 - **HTTPS** is done by the login proxy, or a load balancer in front of it. The CLI refuses to send to an address without it.
 - **Logs** go to stdout, with one line for each report: repo, commit, size and time. Never the document, a token or a reason.
   The login proxy has its own logs, with names and email addresses of those who log in.
@@ -263,7 +273,7 @@ One page for each level, made on the server without JavaScript. This is the firs
 - **Names and reasons are shown as plain text** on the page, as a repo could put HTML in them.
 - **Everyone who gets in sees all repos** in the first version. If a repo is secret inside the company, don't connect it.
 - **Who reads is not stored** by pejla. The login proxy knows it, and puts names and email addresses in its logs.
-- **Removing a repo** deletes everything about it. In the first version that is an SQL command in the docs. Remove its workflow first, or the next push adds it again.
+- **Removing a repo** deletes everything about it, with an SQL command: `DELETE FROM repos WHERE name = 'acme/shop';`. Remove its workflow first, or the next push adds it again.
 - The server sends nothing anywhere, and only fetches GitHub's public keys. The login proxy asks GitHub who you are and which organisations and teams you belong to.
 
 ## Not in the first version

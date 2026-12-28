@@ -1,0 +1,96 @@
+package main
+
+import (
+	"bufio"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"reflect"
+	"regexp"
+	"strings"
+	"syscall"
+	"testing"
+
+	"github.com/NissesSenap/pejla/internal/identity"
+	"github.com/NissesSenap/pejla/internal/pgtest"
+)
+
+func env(changes ...string) func(string) string {
+	all := map[string]string{"PEJLA_DATABASE_URL": "postgres://x", "PEJLA_ADDRESS": "https://pejla.example.com/", "PEJLA_OWNERS": "42"}
+	for i := 0; i < len(changes); i += 2 {
+		all[changes[i]] = changes[i+1]
+	}
+	return func(name string) string { return all[name] }
+}
+
+func TestSettings(t *testing.T) {
+	got, err := readSettings(env())
+	want := settings{"postgres://x", "127.0.0.1:8080", identity.Rules{Address: "https://pejla.example.com", Owners: []int64{42}, Branch: "main", Branches: map[int64]string{}}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v %v", got, err)
+	}
+	got, err = readSettings(env("PEJLA_OWNERS", "42, 43", "PEJLA_BRANCH", "master", "PEJLA_BRANCHES", "1=main, 2=a/b=c", "PEJLA_LISTEN", ":80"))
+	want = settings{"postgres://x", ":80", identity.Rules{
+		Address: "https://pejla.example.com", Owners: []int64{42, 43}, Branch: "master", Branches: map[int64]string{1: "main", 2: "a/b=c"},
+	}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v %v", got, err)
+	}
+	for _, c := range [][]string{
+		{"PEJLA_DATABASE_URL", ""}, {"PEJLA_ADDRESS", ""}, {"PEJLA_ADDRESS", "http://pejla.example.com"},
+		{"PEJLA_OWNERS", ""}, {"PEJLA_OWNERS", "acme"}, {"PEJLA_OWNERS", "42,"}, {"PEJLA_OWNERS", "0"},
+		{"PEJLA_BRANCHES", "acme/shop=main"}, {"PEJLA_BRANCHES", "1"}, {"PEJLA_BRANCHES", "1="},
+	} {
+		if got, err := readSettings(env(c...)); err == nil || !strings.Contains(err.Error(), c[0]) {
+			t.Errorf("%q: %+v %v", c, got, err)
+		}
+	}
+}
+
+// The real binary starts, answers, and stops when it is asked to.
+func TestServe(t *testing.T) {
+	cmd := exec.Command(binary, "serve")
+	cmd.Env = append(os.Environ(), "PEJLA_DATABASE_URL="+pgtest.Database(t), "PEJLA_ADDRESS=https://pejla.example.com", "PEJLA_OWNERS=42", "PEJLA_LISTEN=127.0.0.1:0")
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer cmd.Process.Kill() //nolint:errcheck // only if the test stopped early
+	line, _ := bufio.NewReader(stdout).ReadString('\n')
+	address := regexp.MustCompile(`address=(\S+)`).FindStringSubmatch(line)
+	if address == nil {
+		t.Fatalf("no address in %q", line)
+	}
+	response, err := http.Get("http://" + address[1] + "/healthz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close() //nolint:errcheck // it has been read
+	if body, _ := io.ReadAll(response.Body); string(body) != "ok\n" {
+		t.Errorf("healthz: %s", body)
+	}
+	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Errorf("after SIGTERM: %v", err)
+	}
+}
+
+func TestServeErrors(t *testing.T) {
+	t.Setenv("PEJLA_ADDRESS", "https://pejla.example.com")
+	t.Setenv("PEJLA_OWNERS", "42")
+	for database, want := range map[string]string{
+		"": "PEJLA_DATABASE_URL is not set", "postgres://pejla:hidden@127.0.0.1:1/x": "preparing the database",
+	} {
+		t.Setenv("PEJLA_DATABASE_URL", database)
+		exit, stdout, stderr := execute(t, "serve")
+		if exit != exitError || stdout != "" || !strings.Contains(stderr, want) || strings.Contains(stderr, "hidden") {
+			t.Errorf("exit %d\n%s%s", exit, stdout, stderr)
+		}
+	}
+}
