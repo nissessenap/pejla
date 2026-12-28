@@ -105,7 +105,7 @@ func leftOut(r *format.Report, shown int) string {
 	if len(linters) > 0 {
 		fmt.Fprintf(&b, "Measured with %s.\n", strings.Join(linters, " and "))
 	}
-	if slices.ContainsFunc(r.Linters, func(l format.Linter) bool { return l.Name == scala.Grammar }) {
+	if slices.ContainsFunc(r.Linters, func(l format.Linter) bool { return l.Name == scala.Language.Parser }) {
 		b.WriteString("Not checked yet: the length of Scala files.\n")
 	}
 	return b.String()
