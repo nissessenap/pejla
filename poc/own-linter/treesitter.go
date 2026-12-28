@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	ts "github.com/tree-sitter/go-tree-sitter"
+	java "github.com/tree-sitter/tree-sitter-java/bindings/go"
 	python "github.com/tree-sitter/tree-sitter-python/bindings/go"
 	scala "github.com/tree-sitter/tree-sitter-scala/bindings/go"
 )
@@ -69,6 +70,7 @@ func (t *tree) inside(kinds ...string) *tree {
 func (t *tree) isText() bool { return t.kind == "string" || t.kind == "interpolated_string" }
 
 var languages = map[string]*ts.Language{
+	".java":  ts.NewLanguage(java.Language()),
 	".scala": ts.NewLanguage(scala.Language()),
 	".py":    ts.NewLanguage(python.Language()),
 }

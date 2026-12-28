@@ -69,7 +69,7 @@ func measure(root, file, ext string) result {
 	} else if err == nil {
 		var t *tree
 		if t, err = parse(code, ext); err == nil {
-			n = map[string]func(*tree) *node{".scala": readScala, ".py": readPython}[ext](t)
+			n = map[string]func(*tree) *node{".scala": readScala, ".py": readPython, ".java": readJava}[ext](t)
 		}
 	}
 	if err != nil {
