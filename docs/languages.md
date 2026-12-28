@@ -31,20 +31,21 @@ Every pull request to pejla compares it with Scalafix on six public repos: bootz
 | | Scala 2.13 | Scala 3 |
 |---|---|---|
 | Some long bodies of `new B { ... }`. In 4 files in cats | Yes | Yes |
-| `.value` on a line of its own, indented less than the code above but more than the `def`. In 3 files in lila | Yes | Yes |
+| A line that starts with `.`, such as `.value`, and is indented less than the code above it, in a body without braces. In 3 files in lila | Yes | Yes |
 | `a &&[Int] b` | Yes | Yes |
-| A parameter or value called `using` | Yes | Yes |
+| `using` as a name first in parentheses, as in `def f(using: Int)` or `g(using)` | Yes | Yes |
 | `inline` as a name in `inline { a }`, `inline (3)` and `s"${ inline(3) }"` | Yes | Not valid |
 | `a match { ... } && b` | Not valid | Yes |
-| The experimental syntax for capture checking, such as `uses`. Scalafix can't read that either | Not valid | Yes |
+| `\|\|` or `&&` first on the line after a `match` | Not in practice | Yes |
+| Some of the experimental syntax for capture checking, such as `uses` after the parameters. In 1 file in scala3, which Scalafix can't read either | Not valid | Yes |
 
 **Code that pejla reads in another way than Scala does,** so that a value can be wrong. In 7 files, all in the scala3 repo. pejla can't tell when it happens:
 
 | | Scala 2.13 | Scala 3 |
 |---|---|---|
-| A comment before `def` on the same line, as in `/* a */ def f`, after a function without braces: the first function then goes on for too long | Yes | Yes |
-| `while` with `()` on the next line, not indented: what comes after it is counted as if it were inside | Yes | Yes |
-| `\|\|` or `&&` first on a line after an indented block or a `match`: can be counted as a condition of its own | No | Yes |
+| A comment before a definition on the same line, as in `/* a */ def f`, after a function whose body is on the lines below, without braces: the first function then goes on for too long | Yes | Yes |
+| `if`, `else`, `for` or `while` with its body on the next line, without braces and not indented: what comes after it is counted as if it were inside | Yes | Yes |
+| `\|\|` or `&&` first on the line after a block that starts with `:`, or after code with a `match`: can be counted as a condition of its own | Not in practice | Yes |
 | `else` after a line with only `()`: can give the wrong nesting | Not seen | Yes |
 | A `{` first on a line that isn't indented more than the line before: always belongs to that line, as in Scala 2, but can be a statement of its own. No file in these repos has that | No | Yes |
 
