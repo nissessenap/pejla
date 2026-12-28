@@ -1,6 +1,13 @@
 // Package format has the types for docs/format.md. Everything after the linters knows only these.
 package format
 
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+)
+
 // Version goes up with every change to the types here, also a new field or rule name.
 const Version = 2
 
@@ -22,6 +29,20 @@ const (
 	// Broken is for a file that can't be read, or only partly. Unlike the others it is an error, as it can hide problems.
 	Broken = "broken"
 )
+
+// Document is what pejla report sends to the server. Version covers this too.
+type Document struct {
+	Commit string    `json:"commit"`
+	Time   time.Time `json:"time"` // the commit's committer date
+	Report *Report   `json:"report"`
+	Churn  []Churn   `json:"churn"`
+}
+
+// Churn is how many commits touched a file, by month, such as 2026-12. Files and months without any are left out.
+type Churn struct {
+	File    string         `json:"file"`
+	Commits map[string]int `json:"commits"`
+}
 
 type Report struct {
 	Format    int        `json:"format"`
@@ -96,4 +117,18 @@ func (p Problem) Accepted() (accepted, general bool) {
 		general = general || place.Accepted.General
 	}
 	return true, general
+}
+
+// Complete gives an error if any file is broken, so that a report without all files never passes.
+func (r *Report) Complete() error {
+	var all []string
+	for _, s := range r.Skipped {
+		if s.Reason == Broken {
+			all = append(all, fmt.Sprint(s.Err))
+		}
+	}
+	if len(all) == 0 {
+		return nil
+	}
+	return errors.New("could not check everything: " + strings.Join(all, "; "))
 }

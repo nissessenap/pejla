@@ -22,11 +22,7 @@ type copied struct {
 }
 
 // findCopies looks in the files. Those in one language are never a copy of those in another. Generated files don't count.
-func findCopies(root string, names []string) (*copied, error) {
-	read, _, err := readFiles(root, names)
-	if err != nil {
-		return nil, err
-	}
+func findCopies(read []files.File) *copied {
 	found := &copied{files: map[string]*copyFile{}, broken: map[string]error{}}
 	for _, l := range languages {
 		ours := slices.DeleteFunc(slices.Clone(read), func(f files.File) bool { return path.Ext(f.Name) != l.suffix || l.generated(f.Code) })
@@ -34,7 +30,7 @@ func findCopies(root string, names []string) (*copied, error) {
 		maps.Copy(found.broken, broken)
 		found.add(problems, ours)
 	}
-	return found, nil
+	return found
 }
 
 // add also says which places are accepted.
@@ -67,14 +63,10 @@ func checkedLanguages(changes map[string]git.Change, skipped []format.Skipped) [
 }
 
 // addCopies adds all copies in the files to the report.
-func addCopies(report *format.Report, root string, names []string) error {
-	found, err := findCopies(root, withoutBroken(names, report))
-	if err != nil {
-		return err
-	}
+func addCopies(report *format.Report, read []files.File) {
+	found := findCopies(slices.DeleteFunc(slices.Clone(read), func(f files.File) bool { return knownBroken(f.Name, report) }))
 	report.Problems = append(report.Problems, found.problems...)
 	addBroken(report, found.broken)
-	return nil
 }
 
 // addTouchedCopies adds the copies with a place that the change touched, and those places first. Any file
@@ -88,10 +80,12 @@ func addTouchedCopies(ctx context.Context, report *format.Report, dir string, ch
 	if err != nil {
 		return err
 	}
-	found, err := findCopies(root, withoutBroken(names, report))
+	names = slices.DeleteFunc(names, func(name string) bool { return knownBroken(name, report) })
+	read, _, err := readFiles(root, names)
 	if err != nil {
 		return err
 	}
+	found := findCopies(read)
 	old, err := found.oldVersions(ctx, root, changes)
 	if err != nil {
 		return err
@@ -121,11 +115,9 @@ func (c *copied) touched(changes map[string]git.Change, old map[string]*copyFile
 	return problems
 }
 
-// withoutBroken leaves out the files that are already known to be broken.
-func withoutBroken(names []string, report *format.Report) []string {
-	return slices.DeleteFunc(slices.Clone(names), func(name string) bool {
-		return slices.ContainsFunc(report.Skipped, func(s format.Skipped) bool { return s.File == name && isBroken(s) })
-	})
+// knownBroken says if the report already lists the file as broken.
+func knownBroken(name string, report *format.Report) bool {
+	return slices.ContainsFunc(report.Skipped, func(s format.Skipped) bool { return s.File == name && isBroken(s) })
 }
 
 func split(places []format.Place, by func(format.Place) bool) (yes, no []format.Place) {
