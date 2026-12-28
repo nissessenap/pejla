@@ -36,7 +36,10 @@ func Find(language Language, all []files.File) (problems []format.Problem, broke
 		added = append(added, file)
 	}
 	for _, members := range c.group(c.repeats()) {
-		problems = append(problems, c.problem(added, members))
+		// addTo can leave out the only place that had enough lines.
+		if p := c.problem(added, members); p.Value >= MinLines && len(p.Places) > 1 {
+			problems = append(problems, p)
+		}
 	}
 	return problems, broken
 }

@@ -34,7 +34,8 @@ func Commit(ctx context.Context, dir string, now time.Time) (*format.Document, e
 	if err != nil {
 		return nil, err
 	}
-	return &format.Document{Commit: commit.ID, Time: commit.Time, Report: report, Churn: churn}, nil
+	document := &format.Document{Commit: commit.ID, Time: commit.Time, Report: report, Churn: churn}
+	return document, document.Check() // what the server would say, but before anything is sent
 }
 
 // readCommit gives the files in the commit, and those that are skipped for the same reasons as on disk.
