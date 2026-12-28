@@ -8,6 +8,8 @@ maintained() { # <language>
 	case $1 in
 	# Decided: not Scala 2.12, which only gets minimal maintenance.
 	scala) from_endoflife scala | grep -vx 2.12 ;;
+	# Decided: only the latest TypeScript. endoflife.date doesn't have it.
+	typescript) curl -fsS --retry 3 https://registry.npmjs.org/typescript/latest | jq -er '.version | split(".")[:2] | join(".")' ;;
 	*) from_endoflife "$1" ;; # an error if it doesn't know the language. Then add where to look here
 	esac
 }

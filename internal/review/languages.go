@@ -14,6 +14,7 @@ import (
 	"github.com/NissesSenap/pejla/internal/golang"
 	"github.com/NissesSenap/pejla/internal/scala"
 	"github.com/NissesSenap/pejla/internal/settings"
+	"github.com/NissesSenap/pejla/internal/typescript"
 )
 
 // language is how to check the files in one language.
@@ -41,6 +42,11 @@ var languages = []language{
 		suffixes: []string{".scala"}, excluded: func(string) bool { return false },
 		measure: scala.Language.Measure,
 		copies:  copies.Scala, generated: func([]byte) bool { return false }, acceptsCopies: scala.Language.AcceptsCopies,
+	},
+	{
+		suffixes: typescript.Suffixes, excluded: typescript.Excluded,
+		measure: typescript.Language.Measure,
+		copies:  typescript.Language.Copies, generated: typescript.Generated, acceptsCopies: typescript.Language.AcceptsCopies,
 	},
 }
 

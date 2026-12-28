@@ -1,19 +1,19 @@
 # What works in each language
 
-Built today: Go and Scala. Files in other languages are not looked at, and nothing says so.
+Built today: Go, Scala and TypeScript. Files in other languages are not looked at, and nothing says so.
 
-| | Go | Scala |
-|---|---|---|
-| Files | `.go` | `.scala`, so not `.sbt` or `.sc` |
-| Complexity, nesting, arguments, function length | Yes | Yes |
-| Long conditions | Yes | Yes, inside a `def` |
-| Copied code | Yes | Yes |
-| Cognitive complexity | Measured, without a limit | No |
-| Length of a file | Yes | No |
-| Read with | Go's own parser | [tree-sitter-scala](https://github.com/tree-sitter/tree-sitter-scala), built into pejla |
-| Counted by | [revive](https://github.com/mgechev/revive), and pejla for the rest | pejla |
-| [Versions](#versions) with a test. [Which ones we support](architecture.md#which-versions-of-a-language) | 1.26 and 1.27 | 2.13, 3.3 LTS, 3.9 LTS and 3.10 |
-| Compared with | revive, as it is the one that counts. Not long conditions and copies | Scalafix's parser, with [our rule for it](../scalafix/README.md) |
+| | Go | Scala | TypeScript |
+|---|---|---|---|
+| Files | `.go` | `.scala`, so not `.sbt` or `.sc` | `.ts`, `.tsx`, `.mts` and `.cts`, so not JavaScript or `.vue` |
+| Complexity, nesting, arguments, function length | Yes | Yes | Yes |
+| Long conditions | Yes | Yes, inside a `def` | Yes, inside a function |
+| Copied code | Yes | Yes | Yes, also between the four kinds of files |
+| Cognitive complexity | Measured, without a limit | No | No |
+| Length of a file | Yes | No | Yes |
+| Read with | Go's own parser | [tree-sitter-scala](https://github.com/tree-sitter/tree-sitter-scala), built into pejla | [Microsoft's own parser](https://github.com/microsoft/TypeScript) from TypeScript 7, through [a small module](../internal/typescript/bridge/README.md) |
+| Counted by | [revive](https://github.com/mgechev/revive), and pejla for the rest | pejla | pejla |
+| [Versions](#versions) with a test. [Which ones we support](architecture.md#which-versions-of-a-language) | 1.26 and 1.27 | 2.13, 3.3 LTS, 3.9 LTS and 3.10 | 7.1. Older code [mostly works too](#typescript) |
+| Compared with | revive, as it is the one that counts. Not long conditions and copies | Scalafix's parser, with [our rule for it](../scalafix/README.md) | [ESLint](https://eslint.org) with [typescript-eslint](https://typescript-eslint.io). Not copies |
 
 How each thing is counted is in [counting rules](reference/counting-rules.md).
 
@@ -30,9 +30,9 @@ How each thing is counted is in [counting rules](reference/counting-rules.md).
 This shows that pejla reads what we thought of. How it does on real code is what the comparison with another linter is for.
 Only what is final in a version is tested, not what it calls preview or experimental.
 
-**Every Monday, [a job](../.github/workflows/language-versions.yml) compares these files with what each project maintains,** according to [endoflife.date](https://endoflife.date). It opens an issue if a version is new or no longer maintained, and closes it when nothing is left.
+**Every Monday, [a job](../.github/workflows/language-versions.yml) compares these files with what each project maintains,** according to [endoflife.date](https://endoflife.date), or to npm for TypeScript. It opens an issue if a version is new or no longer maintained, and closes it when nothing is left.
 
-**To add a version or a language:** add `<language>/<version>.<suffix>`, and write above each function what pejla should say. [versions_test.go](../cmd/pejla/versions_test.go) finds the file by itself. For a new language, also check the files with its compiler, as `compile-scala.sh` does. If endoflife.date doesn't have the language, say in `compare-maintained.sh` where to look instead. To drop a version, delete its file.
+**To add a version or a language:** add `<language>/<version>.<suffix>`, and write above each function what pejla should say. [versions_test.go](../cmd/pejla/versions_test.go) finds the file by itself. For a new language, also check the files with its compiler, as `compile-scala.sh` and `compile-typescript.sh` do. If endoflife.date doesn't have the language, say in `compare-maintained.sh` where to look instead. To drop a version, delete its file.
 
 ## Scala
 
@@ -73,13 +73,48 @@ Every pull request to pejla compares it with Scalafix on six public repos: bootz
 
 We searched for upstream issues on 2026-12-28 and found none for these. Nothing is reported yet.
 
+## TypeScript
+
+Every pull request to pejla compares it with ESLint on five public repos: vue, excalidraw, trpc, nest and angular, and on old versions of vscode, angular and grafana. The test fails if any function gets another line or value, or if only one of them can read a file.
+On 2026-12-28 that was 204,391 functions in 14,788 files, without a difference. [The exact commits](../internal/typescript/testdata/get-repos.sh).
+
+**[Issue 67](https://github.com/nissessenap/pejla/issues/67) has every gap,** with examples, and the files where we saw them.
+
+**Which versions.** pejla promises the latest, 7.1. It reads code for older ones with the same parser, so we tested ten old versions of public repos, written for TypeScript 1.8 to 5.1: 15,020 of 15,021 files could be read, and the last one is
+broken in every version. Of 41 kinds of syntax that we tried one by one, TypeScript 7.1 has removed two, and a file with one of them is `NOT CHECKED`:
+
+| | Write this instead |
+|---|---|
+| `import a from "./a.json" assert { type: "json" }`, also in types | `with` instead of `assert`, from TypeScript 5.3 |
+| Octal numbers such as `010` and `"\010"` | `0o10` and `"\x08"` |
+
+**What the parser can't read.** We found no valid code for 7.1 that it can't. In seven public repos it was 17 of 38,408 files, all in vscode and broken on purpose, to test an editor.
+pejla itself can't use a file with a carriage return that has no newline after it, as TypeScript and git count its lines differently. That was 2 files, also in vscode.
+
+**Not measured:**
+
+- **Code outside functions:** directly in a file, a class or a `static` block. Nor are long conditions there.
+- **Functions without a body,** such as in an interface, an overload or a `.d.ts` file.
+- **The length of a function given to `describe`, `suite` or `context`,** as it is long when there are many tests, and not when one of them is. The other values are, and the length of each test. ESLint has no such exception, so our test leaves it out too.
+
+**Works in another way than you may expect:**
+
+- **A function given to another function has no name,** also in `const Row = memo((props) => ...)`. The output says `(no name, column 18)`, as in ESLint. So a React component wrapped like that has no name.
+- **Every such function is measured on its own,** and its complexity is not added to the function around it.
+- **`{/* pejla:accept nesting; reason */}` inside JSX does nothing.** Put the comment above the statement instead. It then covers all of it.
+- **An accept comment needs its own `//` or `/* */`.** On a line inside a longer `/** ... */` it does nothing. For a function with overloads, put it above the one with the body.
+- **A template is one word when pejla looks for copied code,** however long it is, with the code in it.
+- **Generated files are skipped** if a comment above all code has `@generated` alone on a line or before `by`, `from` or `SignedSource`, or has `Code generated ... DO NOT EDIT`, first on a line. TypeScript has no fixed text for it. `node_modules` is always skipped.
+
+**Other files that end with `.ts`,** such as translations for Qt, are read as TypeScript, and are then an error. [Leave them out](guide.md#leave-out-files).
+
 ## Go
 
 Nothing in the language is missing, as Go's own parser reads the code. [Known gaps](format.md#where-it-comes-from) are about which functions and files are measured.
 
-## Not built yet: Python and TypeScript
+## Not built yet: Python
 
-**Which parser they get is open.** What tree-sitter can't read there today, from our tests on 2026-12-28:
+**Which parser it gets is open.** What tree-sitter can't read there today, from our tests on 2026-12-28:
 
 | | Missing | Upstream issue |
 |---|---|---|

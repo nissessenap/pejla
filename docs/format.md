@@ -1,6 +1,6 @@
 # The format
 
-**Built for Go and Scala.** The rest is planned. What revive and our own rules find is turned into this. The CLI, the server and the UI know only this format, and not where it comes from.
+**Built for Go, Scala and TypeScript.** The rest is planned. What revive and our own rules find is turned into this. The CLI, the server and the UI know only this format, and not where it comes from.
 
 It has the linters and parsers that were used, the functions with their values, the problems, and the files that were skipped. This is what `pejla report` sends,
 together with the commit, and [how often each file changed and who changed it](server.md#what-the-cli-sends-and-when).
@@ -139,13 +139,14 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 |---|---|---|---|
 | Go | revive, built in, with limit 0, but 1 for `length` and `file-length`, as 0 turns those off. For nesting, one rule for each level | Go's parser | Go's parser finds the comments |
 | Scala | pejla, from the tree that tree-sitter-scala gives. Not `cognitive` or `file-length` yet | The same tree | pejla's own comment, for all rules |
-| Python and TypeScript, planned | pejla, as for Scala | The parser's tree | pejla's own comment, for all rules |
+| TypeScript | pejla, from the tree that Microsoft's own parser gives. Not `cognitive` yet | The same tree | pejla's own comment, for all rules |
+| Python, planned | pejla, as for Scala | The parser's tree | pejla's own comment, for all rules |
 
 - **`copy`** comes from pejla's own check. The rules are in [counting rules](reference/counting-rules.md#copied-code).
 - **`length` 1, and `arguments` without names,** come from Go's parser. revive can't give a length of 1, and counts `func f(int, string)` as 0 arguments.
 - **`nesting`** in Go also covers functions in the first line of a statement, such as `if err := retry(func() error {...}); err != nil`. revive skips those, so pejla runs revive's rule on them.
 - **`conditional`** is every `&&` and `||` in a whole condition, also in parentheses and in the arguments of a call. A function inside the condition is counted on its own. In Go,
-  pejla counts with Go's parser, and outside any function the place is the whole file, with `line`. In Scala it only looks inside a `def`, and also counts a block, `if`, `match`, `try` and `for`
+  pejla counts with Go's parser, and outside any function the place is the whole file, with `line`. In TypeScript it only looks inside a function, and also counts `a ? b : c` and JSX inside the condition on their own. In Scala it only looks inside a `def`, and also counts a block, `if`, `match`, `try` and `for`
   inside the condition on their own.
 - **A linter's own ignore comments** hide a problem completely, such as `//revive:disable`. pejla gives the linter a copy of those files where the
   comment does nothing. For Go it then runs revive once more with the comments on, and what disappears is accepted.
@@ -155,6 +156,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 
 - **Scala:** a file with a carriage return that has no newline after it is `broken`, as Scala and git count its lines differently. So is one that pejla can't parse, and that goes for [some valid Scala](languages.md#scala) too. It's the same with `--all`, and the other files are still checked.
   Generated files are measured, as Scala has no fixed text that says so. Code directly in a class or object is not measured.
+- **TypeScript:** a file is `broken` in the same way if it has such a carriage return, a syntax error, or isn't UTF-8. What isn't measured is in [languages](languages.md#typescript).
 - **XML in Scala:** when pejla looks for copied code, `//` and `/*` in the text of an XML literal are read as comments. The rest of the line, or all up to the next `*/`, is then not seen, and with a `/*` that never ends the file is `broken`. So it is with strings inside the code of other strings, more than 8 deep.
 - **Files that `--base` misses in Go:** those marked `assume-unchanged` or `skip-worktree` in git.
 - **Files moved out of `vendor`, `testdata` or a folder that [the repo leaves out](guide.md#leave-out-files)** with `git mv`: `--base` only sees the lines that changed, though none of the file was checked before. It's the same when `.pejla.yml` no longer leaves out a file.
@@ -194,15 +196,16 @@ To accept only `arguments`, use revive's own comment on the line above: `//reviv
 
 revive is general as it has many rules, and most have nothing to do with size. Names of other linters, such as `errcheck`, are fine but accept nothing here.
 
-## Accepted problems in Scala
+## Accepted problems in Scala and TypeScript
 
-With pejla's own comment for every rule, as pejla does all the counting: `// pejla:accept nesting, copy; reason`. It always has names, so none is general. `scalafix:` comments and `@SuppressWarnings` do nothing.
+With pejla's own comment for every rule, as pejla does all the counting: `// pejla:accept nesting, copy; reason`. It always has names, so none is general. `scalafix:` and `eslint-disable` comments and `@SuppressWarnings` do nothing.
 
 - **It covers the definition below it,** such as a function or an object, and not what comes after that. Other comments and annotations can be between them. After code on the same line it does nothing.
 - **The indentation says where a definition ends,** and not the parser, as copies are also found in files that it can't read. A definition ends before the first line that isn't indented more than its first one, unless that line starts with a closing bracket, `else` or something like that at the same indentation. If the comment
   is indented more than what comes after it, it does nothing. With tabs and spaces mixed, it can go wrong.
 - **A function is accepted when its first line is covered.** A place with a copy is when most of it is, and what is left is shorter than 10 lines, as a copy can start or end a bit outside the function. So in one that goes through several functions, each long one needs the comment.
 - **Without the semicolon** before the reason, the comment does nothing if there is a reason.
+- **`file-length`** is only accepted by a comment above all code in the file, and is only in TypeScript.
 
 ## How well it's tested
 

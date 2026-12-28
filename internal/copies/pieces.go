@@ -11,6 +11,7 @@ type Piece struct {
 	Offset       int // the same, in the whole code
 	Text         string
 	IsToken      bool
+	IsProse      bool // a token with text between tags, where a word is no code, and spaces make no difference
 }
 
 // LastLine is where it ends.
@@ -27,7 +28,7 @@ func (l Language) Pieces(code string) ([]Piece, error) {
 		}
 		text := code[at : at+n]
 		if isToken || strings.TrimSpace(text) != "" {
-			all = append(all, Piece{line, at - lineStart + 1, at, text, isToken})
+			all = append(all, Piece{Line: line, Column: at - lineStart + 1, Offset: at, Text: text, IsToken: isToken})
 		}
 		if newline := strings.LastIndexByte(text, '\n'); newline >= 0 {
 			line += strings.Count(text, "\n")
@@ -40,6 +41,9 @@ func (l Language) Pieces(code string) ([]Piece, error) {
 
 // Bracket is 1 if it opens one, -1 if it closes one, and else 0.
 func (p Piece) Bracket() int {
+	if p.IsProse {
+		return 0
+	}
 	switch p.Text {
 	case "(", "[", "{":
 		return 1

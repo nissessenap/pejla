@@ -23,7 +23,7 @@ const (
 	exitError    = 2
 )
 
-const usage = `pejla review --base <ref> lists the problems in the Go and Scala functions that a change touched.
+const usage = `pejla review --base <ref> lists the problems in the Go, Scala and TypeScript functions that a change touched.
 pejla review --all lists the problems in the whole repo.
 pejla report sends the numbers for the last commit, and never code, to your own server. See pejla report --help.
 pejla serve is that server. See pejla serve --help.

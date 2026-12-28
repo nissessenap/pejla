@@ -5,6 +5,7 @@ package score
 import (
 	"cmp"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -42,8 +43,8 @@ func Of(report *format.Report) Health {
 		}
 		h.Functions++
 		h.Costs[format.Copy] += 0
-		if strings.HasSuffix(f.File, ".go") {
-			h.Costs[format.FileLength] += 0 // the only language where it is measured
+		if !strings.HasSuffix(f.File, ".scala") {
+			h.Costs[format.FileLength] += 0 // the only language where it isn't measured
 		}
 		for rule := range f.Values {
 			if rule != format.Cognitive { // it has no limit yet, so it would always look healthy
@@ -95,12 +96,15 @@ func cost(p format.Problem) float64 {
 	return 0.25 + float64(p.Value-p.Limit)/float64(p.Limit)
 }
 
-// IsTest says if the file only has tests. For Scala it is a guess, as that is up to the build.
+// testInTypeScript has what Jest and Vitest look for, and Playwright and Cypress.
+var testInTypeScript = regexp.MustCompile(`(?:\.(?:test|spec|cy)|(?:^|/)__tests__/.*)\.[cm]?tsx?$`)
+
+// IsTest says if the file only has tests. For Scala and TypeScript it is a guess, as that is up to the build.
 func IsTest(file string) bool {
 	if strings.HasSuffix(file, ".scala") {
 		return strings.Contains("/"+file, "/src/test/")
 	}
-	return strings.HasSuffix(file, "_test.go")
+	return strings.HasSuffix(file, "_test.go") || testInTypeScript.MatchString(file)
 }
 
 func notTest(p format.Place) bool { return !IsTest(p.File) }

@@ -55,3 +55,12 @@ jobs:
         env:
           PEJLA_NEEDS_SCALAFIX: 1
           PEJLA_REPOS: ${{ runner.temp }}/repos
+
+      # The same for TypeScript and ESLint. In this job as main requires it.
+      - run: cmd/pejla/testdata/versions/compile-typescript.sh
+      - run: npm ci --prefix internal/typescript/testdata/eslint --ignore-scripts
+      - run: internal/typescript/testdata/get-repos.sh "$RUNNER_TEMP/typescript"
+      - run: go test -v -run SameAsESLint ./internal/typescript
+        env:
+          PEJLA_NEEDS_ESLINT: 1
+          PEJLA_REPOS: ${{ runner.temp }}/typescript

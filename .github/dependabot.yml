@@ -24,3 +24,11 @@ updates:
     ignore: # as above
       - dependency-name: org.scala-lang:scala-library
         update-types: [version-update:semver-major]
+  - package-ecosystem: npm
+    directory: /internal/typescript/testdata/eslint
+    schedule: { interval: daily }
+    cooldown: { default-days: 7 }
+    groups: { eslint: { patterns: ['*'] } } # they only work together
+    ignore: # typescript-eslint can't use the parser in TypeScript 7
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
