@@ -60,7 +60,7 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | Installing linters | As little as possible. Go needs nothing but pejla and git, and Scala needs Java and Scalafix. pejla uses what is on the machine, and gives an error if something it needs is missing |
 | Linter versions | pejla must be able to support several versions of the same linter, for those that people install themselves, such as Scalafix. revive is built in, so there pejla chooses |
 | Accepting a problem | With the linter's own way, such as `//nolint`. pejla has no way of its own. Agents and people may both do it, always with a reason. Agents only when every fix left would make the code worse |
-| Accepting a copy in Go and Scala | `//nolint:dupl` in Go and `// scalafix:off Pejla.copy; reason` in Scala. pejla reads those comments itself, as the check for copies runs outside the linters |
+| Accepting a copy in Scala | `// scalafix:off Pejla.copy; reason`. pejla reads the comment itself, as the check for copies runs outside Scalafix |
 | Showing accepted problems | Two modes: with them, or without. The UI gets a filter for it |
 | What a change touched | Whole functions. Go's parser says where they start and end |
 | New, worse or existing | Not in the first version. Later, by comparing with the numbers that main has stored |
@@ -181,7 +181,7 @@ Step 3 can start while step 2 is in use, as trends need time to build up.
 ## Open
 
 - **Does the score count accepted problems?** Suggestion: yes, so that 10 means no exceptions. The UI can also show it without them.
-- **How does someone accept a copy in Python and TypeScript?** Our check for copies runs outside their linters. Suggestion: as in [Go and Scala](#decided), pejla reads each linter's own comment itself.
+- **How does someone accept a copy in Python and TypeScript?** Our check for copies runs outside their linters. In Go it's `//nolint:dupl`. Suggestion: as in [Scala](#decided), pejla reads each linter's own comment itself.
 - **How does pejla support several versions of a linter?** Which versions, and for how long? What happens with one that isn't supported: an error, or a warning and an answer that can be wrong?
   How do we test them all? A new version can change its texts, and [pejla reads the values from those](reference/linter-output.md#what-this-means-for-the-format). In Scala our own rule writes them, but each version of
   Scalafix must be able to compile it. [0.14 can, and 0.13 can't](reference/wrapping-linters.md#scalafix-from-pejla-2026-12-27). Today pejla shows the version, and any that can't run the rule is an error. Suggestion: test a short list of versions in CI. For any other, show the version and say that it isn't tested, and give an error for output that pejla can't read.

@@ -185,7 +185,7 @@ def price(a: Int, b: Int, c: Int, d: Int, e: Int): Int = a + b + c + d + e // sc
 
 - **The name** is `Pejla.` and then the rule: `Pejla.complexity`, `Pejla.nesting`, `Pejla.arguments`, `Pejla.length` or `Pejla.conditional`. Put a comma between several.
 - **Don't forget the semicolon.** Without it Scalafix reads the reason as names of rules, and the comment does nothing.
-- **For copied code,** use `// scalafix:off Pejla.copy; reason` above each of the copies. You can turn it on again below with `// scalafix:on Pejla.copy`. Only that works, and not `scalafix:ok`.
+- **For copied code,** use `// scalafix:off Pejla.copy; reason` above each of the copies. Turn it on again below with `// scalafix:on Pejla.copy`, or it covers the rest of the file, and Scalafix calls the next such comment unused. Only that works, and not `scalafix:ok`.
 - **For more code,** use `// scalafix:off Pejla.nesting; reason` above it and `// scalafix:on Pejla.nesting` below.
 
 More about where the comment can be is in [the README of the rule](../scalafix/README.md#accept-a-problem).
