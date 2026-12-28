@@ -12,6 +12,7 @@ import (
 	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/golang"
+	"github.com/NissesSenap/pejla/internal/python"
 	"github.com/NissesSenap/pejla/internal/scala"
 	"github.com/NissesSenap/pejla/internal/settings"
 )
@@ -36,6 +37,11 @@ var languages = []language{
 			return golang.Measure(all)
 		},
 		copies: copies.Go, generated: golang.Generated, acceptsCopies: golang.AcceptsCopies,
+	},
+	{
+		suffixes: []string{".py"}, excluded: func(string) bool { return false },
+		measure: python.Language.Measure,
+		copies:  copies.Python, generated: func([]byte) bool { return false }, acceptsCopies: python.Language.AcceptsCopies,
 	},
 	{
 		suffixes: []string{".scala"}, excluded: func(string) bool { return false },

@@ -8,9 +8,9 @@ something to decided.
 
 ## Start here
 
-- **State:** `pejla review` works for Go and Scala. The first version of the [server](server.md) is built and released as 0.1.0, but nobody uses it yet. The
+- **State:** `pejla review` works for Go, Python and Scala. The first version of the [server](server.md) is built and released as 0.1.0, but nobody uses it yet. The
   [skill for agents](../skills/healthy-code/SKILL.md) exists and works with any linter.
-- **Next:** Python, TypeScript and more of the UI, see [the way forward](#the-way-forward). For a new language, read [the format](format.md),
+- **Next:** TypeScript and more of the UI, see [the way forward](#the-way-forward). For a new language, read [the format](format.md),
   [counting rules](reference/counting-rules.md) and [languages](languages.md) first.
 - **What we know from tests:** the [reference pages](reference/README.md). They are results, not decisions.
 - **Rules for the code,** such as how to call git: [CLAUDE.md](../CLAUDE.md).
@@ -30,14 +30,14 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | What | Choice |
 |---|---|
 | Rules for Go | An existing linter, revive |
-| Rules for all other languages | Our own, in pejla. A ready-made parser reads the code, and we only count. **Planned:** the parser that fits each language best, such as tree-sitter for Python and Microsoft's own for TypeScript |
+| Rules for all other languages | Our own, in pejla. A ready-made parser reads the code, and we only count. **Planned:** the parser that fits each language best, such as Microsoft's own for TypeScript. **Planned, and built:** tree-sitter for Python |
 | revive's config | Ours, and not the repo's own. A small adapter turns our limits into its settings, and its output into [the format](format.md) |
 | Go linter | [revive](https://github.com/mgechev/revive), built into pejla as a library and not run through golangci-lint |
 | Nesting in Go | As revive counts it, also that each `else if` is one level deeper. pejla uses the same rule on [functions that revive skips](format.md#where-it-comes-from) |
 | Parser for Scala | [tree-sitter](https://github.com/tree-sitter/tree-sitter-scala), so developers need neither Java nor Scalafix |
 | Our own rules | Each language is compared with an established linter in end-to-end tests, such as Scalafix for Scala. [Languages](languages.md) says what each one supports and what is missing, with links to upstream issues |
 | Copied code | A small check of our own in pejla, the same for all languages. It finds exact copies |
-| Long conditions in Go and Scala | pejla counts them: with Go's parser, and tree-sitter's for Scala |
+| Long conditions | pejla counts them: with Go's parser, and tree-sitter's for Python and Scala |
 | CLI, storage, UI | Our own |
 | What leaves the repo | Metrics, and the names of [those who changed each file](server.md#what-the-cli-sends-and-when). Never code |
 | How a repo proves who it is to the server | [GitHub OIDC](server.md#how-a-repo-proves-who-it-is), so no secrets in the repos |
@@ -51,7 +51,7 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | Fail or warn | Warn, with a setting in the CLI to fail. Turning pejla on must not break everyone's CI. An error always fails |
 | Limits | Stay close to [CodeScene's](reference/counting-rules.md#limits), for each language. A different limit needs a reason, written down there |
 | A value at the limit | Is a problem, so complexity 9 is |
-| What people install | As little as possible. Go and Scala need only pejla and git, as revive and the parser are built in. **Planned:** the same for every other language |
+| What people install | As little as possible. Go, Python and Scala need only pejla and git, as revive and the parsers are built in. **Planned:** the same for every other language |
 | Language versions | Those that the language's own project still maintains, plus Scala 2.13. Not Scala 2.12, and only the latest TypeScript. [More about it](#which-versions-of-a-language) |
 | Linter and parser versions | pejla chooses, as they are built in. So people can't pick another one, and we only test one |
 | Accepting a problem | With the linter's own comment for what revive finds in Go, such as `//nolint`. For what pejla finds itself, see the next row. Agents and people may both do it, always with a reason. Agents only when every fix left would make the code worse |
@@ -70,7 +70,7 @@ What follows from this:
 - revive must run so that accepted problems are still reported. [How](format.md#where-it-comes-from).
 - The version of pejla decides the answer. New syntax in a language, or a new revive, needs a new release of pejla.
 - **pejla needs a C compiler to be built,** as tree-sitter is written in C. Building in GitHub Actions worked on Linux (Intel and ARM), Windows and Intel Macs on 2026-12-28. ARM Macs are not tested, as GitHub had no free machine. Releases should have ready-made programs, so that nobody else needs the compiler. 0.1.0 only has a container image for the server.
-- **tree-sitter can't read all valid Scala.** Such a file is an error, as decided below. In six public repos it was 7 of 9,304 files. The Scalafix rule stays in the repo, only to compare with.
+- **tree-sitter can't read all valid code.** Such a file is an error, as decided below. In public repos it was 7 of 9,304 files in Scala, and 1 of 9,954 in Python. The Scalafix rule stays in the repo, only to compare with.
 - Near copies are not found. Reviewers missed those most in [our trials](reference/agent-trials.md#scala-three-files-from-gitbucket), so the skill still tells agents to look for them.
 
 ## Which versions of a language
@@ -88,7 +88,7 @@ What that means that day, from [Go](https://go.dev/doc/devel/release#policy), [S
 |---|---|---|
 | Go | 1.26 and 1.27 | Yes |
 | Scala | 2.13, 3.3 LTS, 3.9 LTS and 3.10 | Yes |
-| Python | 3.11 to 3.15 | Not yet |
+| Python | 3.11 to 3.15 | Yes |
 | TypeScript | 7.1 | Not yet |
 
 - **"Supported" is about the syntax.** pejla only reads the code, so it makes no difference which compiler builds it, or which libraries it uses.
@@ -97,12 +97,12 @@ What that means that day, from [Go](https://go.dev/doc/devel/release#policy), [S
 - **A file with syntax that the parser can't read,** such as when it's too new, is `NOT CHECKED` with exit code 2. A parser can also [read valid code wrong](languages.md#scala) without an error, and then a number can be wrong.
 - **Versions that are no longer maintained** often work too, as most old syntax is still valid. We promise nothing and don't test it, except for older TypeScript.
 
-**How it is tested. Built for Go and Scala:** end-to-end tests in CI, with a small file for each supported version that has the syntax it added. They check the numbers, and that the language's own compiler accepts the file. They come next to the comparison with a linter on public repos, as those may not use the newest syntax yet.
+**How it is tested. Built for Go, Python and Scala:** end-to-end tests in CI, with a small file for each supported version that has the syntax it added. They check the numbers, and that the language's own compiler accepts the file. They come next to the comparison with a linter on public repos, as those may not use the newest syntax yet.
 A weekly job opens an issue when a language has a new version, or drops one. [How it works](languages.md#versions).
 
 ## In one repo: from code to one list
 
-**Planned,** and built for Go and Scala. The CLI measures the languages it finds, and turns the result into one format.
+**Planned,** and built for Go, Python and Scala. The CLI measures the languages it finds, and turns the result into one format.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/one-repo-dark.svg">

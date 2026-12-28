@@ -37,11 +37,8 @@ func isFunction(n *syntax.Node) bool {
 // functionsIn also gives those inside another one, after it.
 func functionsIn(n *syntax.Node) []function {
 	var all []function
-	if isFunction(n) {
-		all = append(all, function{n})
-	}
-	for _, c := range n.Children {
-		all = append(all, functionsIn(c)...)
+	for _, f := range n.All(isFunction) {
+		all = append(all, function{f})
 	}
 	return all
 }

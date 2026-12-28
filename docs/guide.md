@@ -1,17 +1,17 @@
 # Using pejla
 
-`pejla review` lists the problems in the Go and Scala functions that your change touched, or in the whole repo: too complex, too deeply nested, too long, and so on.
+`pejla review` lists the problems in the Go, Python and Scala functions that your change touched, or in the whole repo: too complex, too deeply nested, too long, and so on.
 What each rule measures, and its limit, is in [the table of rules](format.md#rule-names).
 
 **What doesn't work yet:**
 
-- **Only Go and Scala.** What works in each, and what doesn't, is in [languages](languages.md). In short: for Scala, the length of a file is not checked, and pejla can't read a few files with unusual syntax. It always says which. Only files that end with `.scala` are checked, so not `build.sbt`.
+- **Only Go, Python and Scala.** What works in each, and what doesn't, is in [languages](languages.md). In short: for Python and Scala, the length of a file is not checked, and pejla can't read a few files with unusual syntax. It always says which. Only files that end with `.py` or `.scala` are checked, so not `.pyi` or `build.sbt`.
 - **[The server](server.md) is new,** and not tried with real tokens and logins from GitHub.
 - **There is no ready-made program to download.** The releases only have [a container image](server.md#running-it) for the server. You build the CLI from source, and it doesn't update itself.
 
 ## Install
 
-You need git, Go 1.21 or later, and a C compiler such as gcc or clang, as the parser for Scala is written in C. pejla is built with Go 1.27, which an older Go downloads by itself unless `GOTOOLCHAIN` is `local`.
+You need git, Go 1.21 or later, and a C compiler such as gcc or clang, as the parsers for Python and Scala are written in C. pejla is built with Go 1.27, which an older Go downloads by itself unless `GOTOOLCHAIN` is `local`.
 
 ```sh
 go install github.com/NissesSenap/pejla/cmd/pejla@main
@@ -27,7 +27,7 @@ GONOPROXY=github.com/NissesSenap/pejla go install github.com/NissesSenap/pejla/c
 If the shell can't find `pejla` afterwards, add `$(go env GOPATH)/bin` to your `PATH`.
 
 - **`build constraints exclude all Go files`,** or `undefined` names in `tree-sitter`, means that Go found no C compiler. Install one: `xcode-select --install` on a Mac, `gcc` on Linux, or [MinGW-w64](https://www.mingw-w64.org/) on Windows. Also check that `go env CGO_ENABLED` is 1.
-- **Nothing else is needed for Scala,** neither Java nor Scalafix. pejla only reads the files, so sbt, Gradle or anything else makes no difference.
+- **Nothing else is needed for Python and Scala,** neither Python itself, ruff, Java nor Scalafix. pejla only reads the files, so sbt, Gradle or anything else makes no difference.
 
 ## Review a change
 
@@ -71,7 +71,7 @@ func Shipping(orders []Order, home string, free, member bool, limit int) int {
 - **0 functions touched** means that no function was checked, not that the code is healthy. Are you on the right branch, with the right `--base`?
 - **It's always the repo that the folder is in,** also in a git hook. If `GIT_DIR` is set to another repo, that is an error.
 - **Copied code** is listed when you touched one of the copies, see [below](#copied-code).
-- **In Go, generated files, `vendor` and `testdata` are skipped.** The output says how many files. In Scala only links are skipped. You can [leave out more](#leave-out-files).
+- **In Go, generated files, `vendor` and `testdata` are skipped.** The output says how many files. In Python and Scala only links are skipped, so [leave out](#leave-out-files) generated code such as `*_pb2.py` yourself.
 
 `--json` gives [JSON](format.md) for scripts. It always has the [accepted problems](#accept-a-problem) too, so don't just count the problems in it.
 
@@ -104,7 +104,7 @@ pejla review --all
 ```
 
 It works like `--base`, with the same output and options, and also reads the files on disk. It doesn't need any git history. Files that git ignores are left out, and so is code in submodules.
-It is an error if there are no Go or Scala files to check, or if some are missing because of a sparse checkout.
+It is an error if there are no Go, Python or Scala files to check, or if some are missing because of a sparse checkout.
 
 ## Fail instead of warn
 
@@ -122,7 +122,7 @@ With `--base`, most syntax errors in files that you didn't change are not notice
 
 ## Accept a problem
 
-Some code is best left as it is. Say so in a comment, with the reason. This is how in Go, and [Scala is below](#in-scala). The comment is above the function, and the reason after a second `//`, or after a semicolon in pejla's own comment:
+Some code is best left as it is. Say so in a comment, with the reason. This is how in Go, and [Python and Scala are below](#in-python-and-scala). The comment is above the function, and the reason after a second `//`, or after a semicolon in pejla's own comment:
 
 ```go
 //nolint:nestif // the rules read best in one place
@@ -159,7 +159,7 @@ Measured with revive 1.18.0 and pejla 0.0.0-20261227204606-2182cfd75427.
 
 `//nolint` without a name accepts everything from a linter, so avoid it. There is more in [accepted problems in Go](format.md#accepted-problems-in-go).
 
-### In Scala
+### In Python and Scala
 
 pejla does all the counting itself, so every rule has pejla's own comment. It goes above the function, with the reason after a semicolon:
 
@@ -171,9 +171,10 @@ def price(a: Int, b: Int, c: Int, d: Int, e: Int): Int = a + b + c + d + e
 - **The names** are the rules in the output: `complexity`, `nesting`, `arguments`, `length`, `conditional` and `copy`. Put a comma between several.
 - **Don't forget the semicolon.** Without it the comment does nothing if there is a reason.
 - **It covers the function, class or object below it,** and everything in that. Annotations and other comments can be between them. At the end of a line with code it does nothing.
+- **In Python it starts with `#`,** as in `# pejla:accept arguments; reason`, and goes above the decorators or between them and `def`. `# noqa` does nothing, so if you also run ruff, that needs its own comment.
 - **Did you use `scalafix:ok Pejla.nesting` before?** pejla no longer reads Scalafix's comments, nor `@SuppressWarnings`, so write `pejla:accept nesting; reason` instead.
 
-There is more in [accepted problems in Scala](format.md#accepted-problems-in-scala).
+There is more in [accepted problems in Python and Scala](format.md#accepted-problems-in-python-and-scala).
 
 ## Leave out files
 
@@ -256,7 +257,7 @@ Other agents that read `SKILL.md` files have their own folder for them.
 The skill works with any check, so tell the agent which one you use, in `CLAUDE.md` or `AGENTS.md`:
 
 ```markdown
-Code health check for Go and Scala, for refactorings, clean-ups, features and larger fixes. Skip it for a small fix or one small function,
+Code health check for Go, Python and Scala, for refactorings, clean-ups, features and larger fixes. Skip it for a small fix or one small function,
 unless the user asks for better code too. Before the first edit, `pejla review --all` lists the problems that are already in the repo.
 After each change, and before you say that you are done, run `pejla review --base origin/main`. It only lists functions that
 this branch has touched. For a refactoring or clean-up, add `--accepted` to both, to also see the problems that someone accepted.
