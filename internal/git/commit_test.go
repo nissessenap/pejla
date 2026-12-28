@@ -1,6 +1,7 @@
 package git
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -144,6 +145,52 @@ func TestChurn(t *testing.T) {
 	}
 	if _, err := os.Stat(ran); err == nil {
 		t.Error("git ran a command from the config")
+	}
+}
+
+func TestPeople(t *testing.T) {
+	dir, git, write := repo(t)
+	n := 0
+	commit := func(who, date string, files ...string) {
+		t.Helper()
+		at(t, date)
+		for _, name := range files {
+			n++
+			old, _ := os.ReadFile(filepath.Join(dir, name))
+			write(name, string(old)+fmt.Sprint(n, "\n1\n2\n3\n4\n5\n6\n"))
+		}
+		git("add", ".")
+		git("commit", "-q", "--allow-empty", "-m", date, "--author", who)
+	}
+	commit("Old <old@x>", "2025-12-31T23:59:59Z", "a", "old") // too old by a second
+	commit("ada <ADA@x>", "2026-01-01T00:00:00Z", "a", "old")
+	commit("dependabot[bot] <bot@x>", "2026-01-02T00:00:00Z", "a", "bots")
+	git("mv", "old", "new")
+	commit("Bo <bo@x>", "2026-02-01T00:00:00Z")
+	git("checkout", "-qb", "work")
+	commit("Bo <bo@x>", "2026-03-01T00:00:00Z", "a")
+	commit("Bo <bo@x>", "2026-03-02T00:00:00Z", "a")
+	git("checkout", "-q", "main")
+	commit("Ada Å <ada@x>", "2026-04-01T00:00:00Z", "new")
+	at(t, "2026-05-01T00:00:00Z")
+	git("merge", "-q", "--no-edit", "work") // by someone who changed nothing
+	commit("Ada Å <ada@home>", "2026-06-01T00:00:00Z", "a")
+	commit(strings.Repeat("å", 150)+" <long@x>", "2026-07-01T00:00:00Z", "long")
+	git("config", "i18n.logOutputEncoding", "ISO-8859-1")
+
+	head, err := Head(t.Context(), dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := head.People(t.Context(), []string{"a", "new", "bots", "long"}, time.Date(2026, 12, 31, 23, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]map[string]int{
+		"a": {"Ada Å": 2, "Bo": 2}, "new": {"Ada Å": 2, "Bo": 1}, "long": {strings.Repeat("å", 100): 1},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %v\nwant %v", got, want)
 	}
 }
 

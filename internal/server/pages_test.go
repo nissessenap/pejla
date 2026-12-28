@@ -31,7 +31,8 @@ func (f *fixture) saveCommit(t *testing.T, run identity.Run, commit string, at t
   {"rule": "complexity", "value": 9, "limit": 9, "linter": "revive", "places": [{"file": "b.go", "function": "ok", "first_line": 1, "column": 1, "last_line": 2, "accepted": {"reason": "hidden", "general": false}}]},
   {"rule": "copy", "value": 12, "limit": 10, "linter": "pejla", "places": [
     {"file": "b.go", "first_line": 1, "column": 1, "last_line": 12, "accepted": {"reason": %[2]q, "general": false}}, {"file": "shop/a#b?.go", "first_line": 30, "column": 1, "last_line": 41}]}]},
-"churn": [{"file": "shop/a#b?.go", "commits": {%[3]q: 7}}]}`, at.Format(time.RFC3339), evil, month, commit)
+"churn": [{"file": "shop/a#b?.go", "commits": {%[3]q: 7}}],
+"people": [{"file": "shop/a#b?.go", "commits": {"Ada": 2, %[2]q: 5}}]}`, at.Format(time.RFC3339), evil, month, commit)
 	document, err := format.Parse([]byte(text))
 	if err != nil {
 		t.Fatal(err)

@@ -27,6 +27,7 @@ const valid = `{
     ],
     "skipped": [{"file": "api.pb.go", "reason": "generated"}]
   },
+  "people": [{"file": "a.go", "commits": {"Ada": 3}}, {"file": "c/d.go", "commits": {"Bo": 1}}],
   "churn": [{"file": "a.go", "commits": {"2026-11": 9, "2026-12": 4}}, {"file": "c/d.go", "commits": {"2026-12": 1}}]
 }`
 
@@ -62,7 +63,7 @@ func TestParseErrors(t *testing.T) {
 		{`"2026-11": 9`, `"2026-11": 3000000000`, `"2026-11"`},
 		{`"commit"`, `"code": "x", "commit"`, `unknown field "code"`},
 		{`"rule": "copy"`, `"message": "x", "rule": "copy"`, `unknown field "message"`},
-		{`"format": 2`, `"format": 3, "new": 1`, "Update the server"},
+		{`"format": 2`, `"format": 4, "new": 1`, "Update the server"},
 		{`"format": 2`, `"format": 0`, "format 0"},
 		{`"0123`, `"X123`, "ID of a commit"},
 		{`"0123456789`, `"`, "ID of a commit"},
@@ -100,6 +101,12 @@ func TestParseErrors(t *testing.T) {
 		{`"file": "a.go", "function"`, `"file": "b.go", "function"`, "not in the list"},
 		{`{"file": "c/d.go", "commits"`, `{"file": "a.go", "commits"`, "twice"},
 		{`{"file": "c/d.go", "commits"`, `{"file": "api.pb.go", "commits"`, "not in the report"},
+		{`{"file": "c/d.go", "commits": {"Bo"`, `{"file": "a.go", "commits": {"Bo"`, "people has"},
+		{`{"file": "c/d.go", "commits": {"Bo"`, `{"file": "api.pb.go", "commits": {"Bo"`, "not in the report"},
+		{`"Ada": 3`, `"": 3`, "0 bytes"},
+		{`"Ada": 3`, `"` + strings.Repeat("a", 201) + `": 3`, "201 bytes"},
+		{`"Ada": 3`, `"Ada": 0`, "0 commits"},
+		{`"Ada": 3`, `"A\u0000": 3`, "zero byte"},
 		{`"2026-11": 9`, `"2026-13": 9`, `"2026-13"`},
 		{`"2026-11": 9`, `"2026-11": 0`, `"2026-11"`},
 	} {

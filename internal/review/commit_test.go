@@ -83,6 +83,17 @@ func TestCommit(t *testing.T) {
 	}
 }
 
+func TestCommitHasPeople(t *testing.T) {
+	inNewRepo(t, map[string]string{"a.go": wide, "empty.go": "package a\n"})
+	document, err := Commit(t.Context(), ".", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := fmt.Sprint(document.People), "[{a.go map[t:1]}]"; got != want { // without empty.go, as in Churn
+		t.Errorf("got %s, want %s", got, want)
+	}
+}
+
 func TestCommitErrors(t *testing.T) {
 	for name, c := range map[string]struct {
 		files map[string]string

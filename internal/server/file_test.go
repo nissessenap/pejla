@@ -22,7 +22,9 @@ func TestFilePage(t *testing.T) {
 
 	f.saveCommit(t, identity.Run{RepoID: 7, Repo: "acme/shop", ID: 2, Attempt: 1}, strings.Repeat("b", 40), now)
 	f.look(t, page, []string{"<svg", "No change", ">Lines</th>", "commit aaaaaaaaaaaa</title>"}, []string{"A trend needs", `style="`})
-	f.look(t, "/repos/7/file?path=b.go", []string{"b.go:1-12", "accepted: hidden"}, nil) // accepted problems lower the score, so they are here
+	f.look(t, page, []string{`<tr><td>&lt;script&gt;alert(1)&lt;/script&gt;</td><td class="number">5</td></tr>
+<tr><td>Ada</td><td class="number">2</td></tr>`}, nil)
+	f.look(t, "/repos/7/file?path=b.go", []string{"Nobody in the 12 months", "b.go:1-12", "accepted: hidden"}, nil) // accepted problems lower the score, so they are here
 
 	f.save(t, identity.Run{RepoID: 8, Repo: "acme/old", ID: 1, Attempt: 1}, now.AddDate(0, 0, -31))
 	f.look(t, "/repos/8/file?path=b.go", []string{"Has the repo stopped sending?"}, nil)

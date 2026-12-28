@@ -1,10 +1,12 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/NissesSenap/pejla/internal/format"
@@ -22,6 +24,13 @@ type filePage struct {
 	Lines, Commits int
 	Groups         []group
 	Trend          *trend
+	People         []person
+	Names          bool // if the report had any
+}
+
+type person struct {
+	Name    string
+	Commits int
 }
 
 func (s *Server) file(w http.ResponseWriter, r *http.Request) {
@@ -43,6 +52,12 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request) {
 		s.failed(w, err)
 		return
 	}
+	people, err := s.Store.People(ctx, latest.ID)
+	if err != nil {
+		s.failed(w, err)
+		return
+	}
+	page.People, page.Names = mostFirst(people[page.Name]), len(people) > 0
 	page.Trend = fileTrend(history, latest.Document.Commit)
 	s.show(w, "file.html", page)
 }
@@ -64,6 +79,15 @@ func filePageOf(document *format.Document, name string, link func(file string, l
 		Name: name, Link: link(name, 1), Commit: document.Commit[:12], Date: document.Time.UTC().Format(time.DateOnly), Old: now.Sub(document.Time) > oldAfter,
 		Score: text(score.OfFile(problems), true), Lines: files[i].Lines, Commits: files[i].Commits, Groups: grouped(problems, link),
 	}
+}
+
+func mostFirst(commits map[string]int) []person {
+	var people []person
+	for name, n := range commits {
+		people = append(people, person{name, n})
+	}
+	slices.SortFunc(people, func(a, b person) int { return cmp.Or(b.Commits-a.Commits, strings.Compare(a.Name, b.Name)) })
+	return people
 }
 
 // fileTrend gives nil if there is nothing to compare, or if the last one isn't what the page shows.

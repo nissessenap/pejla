@@ -113,7 +113,9 @@ const saveTimeout = 30 * time.Second
 // Save stores the report completely or not at all. If the commit has one already, it is replaced, but not by an older run.
 // Then stored is false.
 func (s *Store) Save(ctx context.Context, run *identity.Run, document *format.Document) (stored bool, err error) {
-	text, err := json.Marshal(document)
+	stripped := *document
+	stripped.People = nil // which are only kept for the latest report, in a table of their own
+	text, err := json.Marshal(stripped)
 	if err != nil {
 		return false, err
 	}
@@ -156,6 +158,9 @@ func showLatest(ctx context.Context, tx pgx.Tx, run *identity.Run, document *for
 		return err
 	}
 	if _, err := tx.Exec(ctx, "UPDATE repos SET name = $2 WHERE id = $1", run.RepoID, run.Repo); err != nil {
+		return err
+	}
+	if err := savePeople(ctx, tx, run.RepoID, document.People); err != nil {
 		return err
 	}
 	return compute(ctx, tx, run.RepoID, document)

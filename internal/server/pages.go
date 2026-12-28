@@ -145,7 +145,12 @@ func (s *Server) repo(w http.ResponseWriter, r *http.Request) {
 	toFix := score.ToFix(document, now)
 	d := detailsOf(id, latest.Name, document, now)
 	d.addFiles(id, toFix, latest.link())
-	v := view{Repo: id, Folder: r.FormValue("in"), By: r.FormValue("by")}
+	people, err := s.Store.People(ctx, id)
+	if err != nil {
+		s.failed(w, err)
+		return
+	}
+	v := view{Repo: id, Folder: r.FormValue("in"), By: r.FormValue("by"), People: people}
 	d.Map = mapOf(score.Files(document, now), toFix, v)
 	if d.Map == nil && v.Folder != "" { // it was in an older commit
 		http.NotFound(w, r)
