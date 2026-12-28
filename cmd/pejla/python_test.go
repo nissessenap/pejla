@@ -41,7 +41,10 @@ FILE:51 accepted_for_ruff
 	if want = strings.ReplaceAll(want, "FILE", pythonFile); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
-	checkOutput(t, rest, "Functions: 11.", "tree-sitter-python 0.", "Not checked yet: the length of Python files.")
+	checkOutput(t, rest, "Functions: 11.", "tree-sitter-python 0.")
+	if strings.Contains(rest, "Not checked yet") {
+		t.Error("the length of Python files is checked")
+	}
 }
 
 // Only what the change touched, together with the other languages.
@@ -65,6 +68,17 @@ func TestPythonAboveTheFunction(t *testing.T) {
 	reviewed(t, exitProblems, "Problems: 1. Functions touched: 1.")
 	change(t, pythonFile, "# pejla:accept arguments; the callers need all of them\n", "")
 	reviewed(t, exitProblems, "Problems: 3. Functions touched: 2.")
+}
+
+// The limit is another one than in Go.
+func TestPythonFileLength(t *testing.T) {
+	pythonApp(t)
+	write(t, "long.py", strings.Repeat("\n", 599))
+	reviewed(t, exitOK, "Problems: 0.")
+	write(t, "long.py", strings.Repeat("\n", 600))
+	reviewed(t, exitProblems, "long.py", "file-length 600, should be below 600", "Problems: 1.")
+	write(t, "long.py", "# pejla:accept file-length; a table\na = 1\n"+strings.Repeat("\n", 600))
+	reviewed(t, exitOK, "Accepted problems not shown: 1.")
 }
 
 func TestPythonBrokenFile(t *testing.T) {

@@ -60,6 +60,7 @@ In Scala, copies of 50-75 tokens were mostly argument lists. From 75 they were b
   `def f = a` is 1, where a Go function on one line is 0. CodeScene doesn't say how it counts.
 - **Conditional:** every `&&` and `||` in one expression, also in parentheses and in the arguments of a call. As in Go, a function inside it is counted on its own. So is what
   Go can't have inside an expression: a block, `if`, `match`, `try` and `for`.
+- **Length of a file:** every line, as in Go, also blank ones, comments and docstrings. From 600 it is a problem.
 - **What is a function:** every `def`. A `def` inside another counts on its own. `val route = ...` was not measured.
 
 ## Python

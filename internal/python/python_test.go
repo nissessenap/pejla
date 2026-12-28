@@ -242,6 +242,8 @@ func TestLimits(t *testing.T) {
 			return indent(strings.Repeat("a\n", n))
 		case format.Conditional:
 			return indent("a" + strings.Repeat(" and a", n))
+		case format.FileLength:
+			return strings.Repeat("a\n", n-1) + "a"
 		}
 		return ""
 	}
@@ -252,6 +254,25 @@ func TestLimits(t *testing.T) {
 		p := measureCode(t, code(l.Rule, l.Value)).Problems
 		if len(p) != 1 || p[0].Rule != l.Rule || p[0].Value != l.Value || p[0].Limit != l.Value || p[0].Linter != "pejla" {
 			t.Errorf("%s at the limit: %v", l.Rule, p)
+		}
+	}
+}
+
+// Only a comment above all code is about the file. The text that describes the file is code here.
+func TestFileLength(t *testing.T) {
+	const comment = "# pejla:accept file-length; why\n"
+	lines := strings.Repeat("a\n", 600)
+	for code, want := range map[string]string{
+		lines:                          "600 <nil>",
+		"\n# b\n" + lines + "\n":       "603 <nil>",
+		"#!/bin/a\n" + comment + lines: "602 &{why false}",
+		"\uFEFF" + comment + lines:     "601 &{why false}",
+		"'b'\n" + comment + lines:      "602 <nil>",
+	} {
+		p := measureCode(t, code).Problems[0]
+		at := p.Places[0]
+		if got := fmt.Sprint(p.Value, " ", at.Accepted); got != want || at.Function != nil || at.FirstLine != 1 || at.LastLine != p.Value {
+			t.Errorf("got %s %+v, want %s", got, at, want)
 		}
 	}
 }

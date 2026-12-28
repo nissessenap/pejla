@@ -84,9 +84,11 @@ func TestNoScore(t *testing.T) {
 	} else if got, _ := h.Total(); got != 10 {
 		t.Errorf("no problems, but %v", got)
 	}
-	h = Of(&format.Report{Functions: []format.Function{function("a.ts", format.Complexity)}})
-	if got, ok := h.Category(format.FileLength); !ok || got != 10 {
-		t.Errorf("no file in TypeScript is too long, but %v", got)
+	for _, name := range []string{"a.go", "a.py", "a.ts"} {
+		h = Of(&format.Report{Functions: []format.Function{function(name, format.Complexity)}})
+		if got, ok := h.Category(format.FileLength); !ok || got != 10 {
+			t.Errorf("%s is not too long, but %v", name, got)
+		}
 	}
 }
 

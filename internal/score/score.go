@@ -44,7 +44,7 @@ func Of(report *format.Report) Health {
 		}
 		h.Functions++
 		h.Costs[format.Copy] += 0
-		if !slices.Contains([]string{".py", ".scala"}, path.Ext(f.File)) {
+		if path.Ext(f.File) != ".scala" {
 			h.Costs[format.FileLength] += 0 // measured in the other languages
 		}
 		for rule := range f.Values {
