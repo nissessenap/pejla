@@ -254,8 +254,8 @@ Each file is a circle, inside the circles of its folders, as on CodeScene's map 
   12 commits is one a month, and 52 is one a week. They are guesses.
 - **A thick outline** is for the first 5 files in the list of what to fix, if anyone changes them.
 - **Tests are left out,** and so are files without functions or problems, as the report doesn't have them.
-- **A copy counts as a problem in all of its files,** but the list of what to fix has it only once. The others link to that one.
-- **At most 1,000 files are shown:** the outlined ones, and those with the most commits or problems. The page links to the folders of the rest, and a folder shows its own 1,000.
+- **A copy counts as a problem in all of its files,** but the list of what to fix has it only once. A file with nothing else to fix links to that one.
+- **At most 1,000 files are shown:** the outlined ones, and those with the most commits or problems. A folder shows its own 1,000, and the page links to the folders that have more. It also says how many files directly in a folder there is no room for.
 - **The server works out where the circles go** each time. The page needs no JavaScript for it, and has the same numbers in a table.
 
 ### The trend

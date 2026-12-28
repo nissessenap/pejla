@@ -97,6 +97,25 @@ func TestMapOfTooManyFiles(t *testing.T) {
 	}
 }
 
+func TestHiddenFilesOnPage(t *testing.T) {
+	files := []score.Measured{{Name: "x/s/a.go", Lines: 1}}
+	for i := range mostOnMap + 2 {
+		files = append(files, score.Measured{Name: fmt.Sprintf("x/%d.go", i), Lines: 1, Commits: 1})
+	}
+	for folder, want := range map[string]string{
+		"x": `3 more are left out, 2 of them directly in this folder and the rest in <a href="?by=commits&amp;in=x%2Fs#map"><code>x/s</code></a>.`,
+		"":  `3 more are left out, in <a href="?by=commits&amp;in=x#map"><code>x</code></a>.`,
+	} {
+		var page strings.Builder
+		if err := templates.ExecuteTemplate(&page, "map", mapOf(files, nil, folder, "commits")); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(page.String(), want) {
+			t.Errorf("%q: no %s", folder, want)
+		}
+	}
+}
+
 // git can't have both, but a report can.
 func TestMapOfFileAndFolderWithTheSameName(t *testing.T) {
 	m := mapOf([]score.Measured{{Name: "a", Lines: 1}, {Name: "a/b.go", Lines: 1}}, nil, "", "")

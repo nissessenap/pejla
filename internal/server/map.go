@@ -52,7 +52,8 @@ type fileMap struct {
 	Folders []spot
 	Files   []spot
 	Hidden  int    // how many files there wasn't room for
-	Others  []link // to the folders that those are in
+	Direct  int    // how many of those are in this folder itself
+	Others  []link // to the folders that the rest of those are in
 }
 
 type link struct{ Name, To string } // To is empty for where we are
@@ -110,6 +111,8 @@ func (m *fileMap) hide(folder string) {
 		}
 		if name, _, inFolder := strings.Cut(f.Name[start:], "/"); inFolder {
 			folders[f.Name[:start]+name] = true
+		} else {
+			m.Direct++
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(folders)) {
