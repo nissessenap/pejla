@@ -17,6 +17,7 @@ Only to a release. Take the commit of its tag, as Microsoft has no tags that Go 
 
 ```sh
 commit=$(git ls-remote https://github.com/microsoft/TypeScript refs/tags/v7.1.2 | cut -f1)
+curl -fsSL "https://raw.githubusercontent.com/microsoft/TypeScript/$commit/NOTICE.txt" -o internal/typescript/bridge/NOTICE.txt
 (cd internal/typescript/bridge && go get "github.com/microsoft/TypeScript/tsc@$commit" && go mod tidy)
 go mod tidy
 go test ./...
@@ -26,4 +27,4 @@ Dependabot doesn't update it, as there are no such tags. The [weekly job](../../
 
 ## Licence
 
-Microsoft's code is Apache-2.0, the same as pejla, with a [notice](https://github.com/microsoft/TypeScript/blob/main/NOTICE.txt) about the code in it from others.
+Microsoft's code is Apache-2.0, the same as pejla. `NOTICE.txt` is theirs, about the code in it from others. It's here as it isn't in their module, and must follow with every program that we hand out.
