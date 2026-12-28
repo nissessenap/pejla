@@ -8,7 +8,7 @@ something to decided.
 
 ## Start here
 
-- **State:** `pejla review` works for Go and Scala. The
+- **State:** `pejla review` works for Go and Scala. `pejla report` is built, and the [server](server.md) is being built. The
   [skill for agents](../skills/healthy-code/SKILL.md) exists and works with any linter.
 - **Next:** the rest of step 2 in [the way forward](#the-way-forward). Read [the format](format.md),
   [linter output](reference/linter-output.md), [linter setup](reference/linter-setup/README.md) and
@@ -89,7 +89,7 @@ What follows from this:
 
 ## In one repo: from linters to one list
 
-**Planned,** and built for Go and Scala, except `report`. The CLI runs the linters for the languages it finds, and turns their output into one format.
+**Planned,** and built for Go and Scala. The CLI runs the linters for the languages it finds, and turns their output into one format.
 
 ```mermaid
 flowchart LR

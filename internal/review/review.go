@@ -20,19 +20,27 @@ func All(ctx context.Context, dir string) (*format.Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(names) == 0 {
-		return nil, errors.New("found no Go or Scala files, and pejla checks nothing else yet")
-	}
-	report, err := measure(ctx, root, names)
+	read, skipped, err := readFiles(root, names)
 	if err != nil {
 		return nil, err
 	}
-	if !slices.ContainsFunc(report.Skipped, isBroken) && len(report.Skipped) == len(names) {
-		return nil, errors.New("all files are generated or excluded, so nothing was checked")
+	return whole(ctx, read, skipped)
+}
+
+// whole measures all files in a repo. It is an error if there is nothing to measure, as that would look healthy.
+func whole(ctx context.Context, read []files.File, skipped []format.Skipped) (*format.Report, error) {
+	all := len(read) + len(skipped)
+	if all == 0 {
+		return nil, errors.New("found no Go or Scala files, and pejla checks nothing else yet")
 	}
-	if err := addCopies(report, root, names); err != nil {
+	report, err := measure(ctx, read, skipped)
+	if err != nil {
 		return nil, err
 	}
+	if !slices.ContainsFunc(report.Skipped, isBroken) && len(report.Skipped) == all {
+		return nil, errors.New("all files are generated or excluded, so nothing was checked")
+	}
+	addCopies(report, read)
 	return report, nil
 }
 
@@ -44,7 +52,11 @@ func Run(ctx context.Context, dir, base string) (*format.Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	report, err := measure(ctx, root, slices.Sorted(maps.Keys(changes)))
+	read, skipped, err := readFiles(root, slices.Sorted(maps.Keys(changes)))
+	if err != nil {
+		return nil, err
+	}
+	report, err := measure(ctx, read, skipped)
 	if err != nil {
 		return nil, err
 	}
@@ -84,13 +96,8 @@ func keep(report *format.Report, touched map[place]bool) {
 	})
 }
 
-// measure reads the files from disk. One that can't be opened is an error. One that can't be parsed or measured is listed as
-// broken in the report.
-func measure(ctx context.Context, root string, names []string) (*format.Report, error) {
-	read, skipped, err := readFiles(root, names)
-	if err != nil {
-		return nil, err
-	}
+// measure gives a report where a file that can't be parsed or measured is listed as broken. skipped are those that were not read.
+func measure(ctx context.Context, read []files.File, skipped []format.Skipped) (*format.Report, error) {
 	report, broken, err := measureFiles(ctx, read)
 	if err != nil {
 		return nil, err
