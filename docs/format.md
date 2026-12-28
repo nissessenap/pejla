@@ -159,7 +159,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
   Generated files are measured, as Scala has no fixed text that says so. Code directly in a class or object is not measured.
 - **XML in Scala:** when pejla looks for copied code, `//` and `/*` in the text of an XML literal are read as comments. The rest of the line, or all up to the next `*/`, is then not seen, and with a `/*` that never ends the file is `broken`. So it is with strings inside the code of other strings, more than 8 deep.
 - **Files that `--base` misses in Go:** those marked `assume-unchanged` or `skip-worktree` in git.
-- **Files moved out of `vendor` or `testdata`** with `git mv`: `--base` only sees the lines that changed, though none of the file was checked before.
+- **Files moved out of `vendor`, `testdata` or a folder that [the repo leaves out](guide.md#leave-out-files)** with `git mv`: `--base` only sees the lines that changed, though none of the file was checked before. It's the same when `.pejla.yml` no longer leaves out a file.
 - **Files that `--all` gets wrong in Go:** a folder with files marked like that, and then replaced by a link to another folder, is listed twice. Code in a folder that git still has as a submodule is left out.
 - **Go functions kept in a variable** (`var run = func() {...}`) only get `nesting` and `conditional`, as revive doesn't measure the rest. Functions inside another
   value, such as `&cobra.Command{Run: func() {...}}`, are not listed. Their `nesting` and `conditional` problems are, without `function` and with the lines of the inner one, so

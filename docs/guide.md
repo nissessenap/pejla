@@ -192,7 +192,7 @@ exclude:
 - **pejla doesn't read the files at all.** So they are not compared to find copied code either, and one that doesn't parse is no longer an error.
 - **It works the same in `review` and `report`,** but `report` reads the file from the last commit, so commit it first. After you add a pattern, the score on [the server](server.md) can go up without any code getting better.
 - **The output says how many files were skipped,** and `--json` lists them.
-- **When you take a pattern away,** `--base` doesn't list the old problems in files that you haven't changed. Use `--all` for that.
+- **When you take a pattern away, or move a file out of an excluded folder,** `--base` still only lists problems in the functions you touched, though nobody saw the others before. Use `--all` to see them.
 - **A setting that pejla doesn't know is an error,** with exit code 2, so that a misspelled one is noticed.
 
 For a single function, [accept the problem](#accept-a-problem) instead, so that new ones in the same file are still found.
