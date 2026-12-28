@@ -42,6 +42,7 @@ jobs:
       - uses: coursier/setup-action@v3.1.1
         with:
           apps: ''
+      - run: cmd/pejla/testdata/versions/compile-scala.sh # that the code we test each version with is right
       - run: | # the version that the rule is built for
           cs install --install-dir "$RUNNER_TEMP/apps" "scalafix:$(sed -n 's/^val scalafixVersion = "\(.*\)"$/\1/p' scalafix/build.sbt)"
           echo "$RUNNER_TEMP/apps" >> "$GITHUB_PATH"
