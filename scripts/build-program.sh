@@ -13,7 +13,7 @@ export GOOS=$2 GOARCH=$3 CGO_ENABLED=1
 out=$4
 
 # The names are what `uname -s` and `uname -m` say, so that one command in the guide works everywhere.
-clib=''  # the copyright files of the C library, when it is put inside the program
+clib='' # Ubuntu's package with the C library, when that is put inside the program
 static="-linkmode=external -extldflags=-static" # so that it needs no C library
 case $GOOS/$GOARCH in
   linux/amd64)   name=Linux_x86_64   link=$static CC=x86_64-linux-gnu-gcc clib=libc6-dev ;;
@@ -68,7 +68,7 @@ licences() {
 }
 licences > "$work/THIRD-PARTY-LICENSES"
 
-# The time of the commit on all files, and no other, so that the same code gives the same archive.
+# The time of the commit on all files, and no other, so that building it again on the same kind of runner gives the same archive.
 export TZ=UTC
 time=$(git log -1 --format=%cd --date=format-local:%Y%m%d%H%M.%S)
 (cd "$work" && touch -t "$time" "$program" LICENSE THIRD-PARTY-LICENSES)

@@ -88,7 +88,7 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
           case ${{ runner.os }} in
-            Windows) unzip "$RUNNER_TEMP/dist/${{ matrix.file }}" ;;
+            Windows) /c/Windows/System32/tar.exe -xf "$RUNNER_TEMP/dist/${{ matrix.file }}" ;;
             *) tar -xzf "$RUNNER_TEMP/dist/pejla_$(uname -s)_$(uname -m).tar.gz" pejla ;;
           esac
       - run: |
@@ -107,6 +107,9 @@ jobs:
     permissions:
       actions: read
       contents: read
+    defaults:
+      run:
+        shell: bash # so that a step fails if any program in a pipe does
     steps:
       - uses: actions/checkout@v7.0.1
         with:
