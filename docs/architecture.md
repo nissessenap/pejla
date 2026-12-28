@@ -51,7 +51,7 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | Fail or warn | Warn, with a setting in the CLI to fail. Turning pejla on must not break everyone's CI. An error always fails |
 | Limits | Stay close to [CodeScene's](reference/counting-rules.md#limits), for each language. A different limit needs a reason, written down there |
 | A value at the limit | Is a problem, so complexity 9 is |
-| What people install | Only pejla and git. Linters and parsers are built in |
+| What people install | As little as possible. Go and Scala need only pejla and git, as revive and the parser are built in. **Planned:** the same for every other language |
 | Language versions | Those that the language's own project still maintains, plus Scala 2.13. [More about it](#which-versions-of-a-language) |
 | Linter and parser versions | pejla chooses, as they are built in. So people can't pick another one, and we only test one |
 | Accepting a problem | With the linter's own comment for what revive finds in Go, such as `//nolint`. For what pejla finds itself, see the next row. Agents and people may both do it, always with a reason. Agents only when every fix left would make the code worse |
@@ -82,18 +82,18 @@ What that means that day, from [Go](https://go.dev/doc/devel/release#policy), [S
 | | Versions | In pejla |
 |---|---|---|
 | Go | 1.26 and 1.27 | Yes |
-| Scala | 2.13, 3.3 LTS, 3.9 LTS and 3.10 | Yes |
+| Scala | 2.13, 3.3 LTS, 3.9 LTS and 3.10. For 2.12, [see the open question](#open) | Yes |
 | Python | 3.11 to 3.15 | Not yet |
 | TypeScript | 7.1, [see the open question](#open) | Not yet |
 
 - **"Supported" is about the syntax.** pejla only reads the code, so it makes no difference which compiler builds it, or which libraries it uses.
 - **It doesn't mean that every file can be read.** [Languages](languages.md) lists the gaps that we know of.
 - **pejla doesn't look at which version a repo uses,** and has no setting for it.
-- **A file with syntax that the parser can't read,** such as when it's too new, is `NOT CHECKED` with exit code 2, and never a pass.
+- **A file with syntax that the parser can't read,** such as when it's too new, is `NOT CHECKED` with exit code 2. A parser can also [read valid code wrong](languages.md#scala) without an error, and then a number can be wrong.
 - **Versions that are no longer maintained** often work too, as most old syntax is still valid. We just don't test it.
 
 **How it is tested. Planned:** end-to-end tests in CI, with a small file for each supported version that has the syntax it added. They come next to the comparison with a linter on public repos, as those may not use the newest syntax yet.
-The tests must check the numbers, and not only that the file could be read, as a parser can [read valid code wrong](languages.md#scala) without an error.
+The tests must check the numbers too, and not only that the file could be read. Until they exist, "yes" in the table builds on the public repos, which are not split by version.
 
 ## In one repo: from code to one list
 
@@ -180,7 +180,7 @@ Steps 4 and 5 are done at the same time, and have started. Steps 2 and 3 are bui
 
 ## Open
 
-- **Is Scala 2.12 supported?** Its project still fixes security problems there, but adds nothing. Suggestion: no, as the project calls that minimal maintenance, and nobody has asked us for it.
+- **Is Scala 2.12 supported?** Its project still maintains it, but only with security fixes and support for new versions of Java. So read word for word, the rule includes it. Suggestion: no, as nobody has asked us for it.
 - **Which TypeScript is supported?** Microsoft only fixes the latest version, but many repos are on an older one. Suggestion: promise the latest, and find out how much older code its parser reads.
 - **Should revive get a setting for `else if`?** A long flat chain looks deep. Suggestion: propose it to them if it's in the way.
 - **Limits we have not tested with agents:** all but complexity, nesting, arguments, function length and copies. Cognitive complexity has no limit

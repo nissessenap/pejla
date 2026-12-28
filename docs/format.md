@@ -146,8 +146,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 - **`nesting`** in Go also covers functions in the first line of a statement, such as `if err := retry(func() error {...}); err != nil`. revive skips those, so pejla runs revive's rule on them.
 - **`conditional`** is every `&&` and `||` in a whole condition, also in parentheses and in the arguments of a call. A function inside the condition is counted on its own. In Go,
   pejla counts with Go's parser, and outside any function the place is the whole file, with `line`. In Scala it only looks inside a `def`, and also counts a block, `if`, `match`, `try` and `for`
-  inside the condition on their own. For TypeScript, sonarjs also counts `? :`, and counts the arguments of a call on their own. ruff counts
-  the parts and not the signs, so one more, and only looks at `if`.
+  inside the condition on their own.
 - **A linter's own ignore comments** hide a problem completely, such as `//revive:disable`. pejla gives the linter a copy of those files where the
   comment does nothing. For Go it then runs revive once more with the comments on, and what disappears is accepted.
   That works only for what revive counts: `arguments` without names needs a `//nolint`, and `conditional` [pejla's own comment](#accepted-problems-in-go).
