@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"regexp"
 	"slices"
@@ -21,15 +22,44 @@ var functionRules = []string{Complexity, Cognitive, Nesting, Arguments, Length, 
 
 var rules = append([]string{FileLength, Copy}, functionRules...)
 
-// maxObjects is far more than any repo has, as prometheus has about 30,000. An empty object takes a lot more space in memory
-// than in the text, so without this a small report could use all of it.
-const maxObjects = 1_000_000
+// These are far more than any repo has, as prometheus has about 30,000 objects and 600,000 tokens.
+const (
+	maxObjects = 1_000_000
+	maxTokens  = 10_000_000 // names, values and brackets
+	maxPath    = 2000       // bytes. Postgres can't have much longer ones in an index
+	maxCommits = 1_000_000  // that touch a file in a month
+)
+
+// checkSize looks at the text one token at a time. An empty object or a null takes a lot more space in memory than in the text,
+// so without this a small report could use all of it.
+func checkSize(text []byte) error {
+	in := json.NewDecoder(bytes.NewReader(text))
+	objects := 0
+	for tokens := 0; ; tokens++ {
+		token, err := in.Token()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if token == nil {
+			return errors.New("null is not allowed in a report")
+		}
+		if token == json.Delim('{') {
+			objects++
+		}
+		if objects > maxObjects || tokens > maxTokens {
+			return errors.New("the report has too many functions, problems and files")
+		}
+	}
+}
 
 // Parse gives the document, if it follows the format and has nothing more. So that code isn't sent by mistake, a field that
 // isn't in the format is an error.
 func Parse(text []byte) (*Document, error) {
-	if bytes.Count(text, []byte("{")) > maxObjects {
-		return nil, errors.New("the report has too many functions, problems and files")
+	if err := checkSize(text); err != nil {
+		return nil, err
 	}
 	// First only the version, as a newer one can have more fields.
 	var version struct{ Report struct{ Format int } }
@@ -109,6 +139,9 @@ func first[T any](all []T, check func(T) error) error {
 }
 
 func (c *checker) function(f Function) error {
+	if f.Parameters == nil || f.Values == nil {
+		return fmt.Errorf("a function in %q has no parameters or values, which can be empty but not left out", f.File)
+	}
 	if err := checkLines(f.File, f.FirstLine, f.Column, f.LastLine); err != nil {
 		return err
 	}
@@ -187,7 +220,7 @@ func (c *checker) churn(all []Churn) error {
 		}
 		seen[churn.File] = true
 		for month, commits := range churn.Commits {
-			if _, err := time.Parse(Month, month); err != nil || commits < 1 {
+			if _, err := time.Parse(Month, month); err != nil || commits < 1 || commits > maxCommits {
 				return fmt.Errorf("churn for %q has %d commits in %q", churn.File, commits, month)
 			}
 		}
@@ -203,6 +236,9 @@ func checkLines(file string, firstLine, column, lastLine int) error {
 }
 
 func checkFile(name string) error {
+	if len(name) > maxPath {
+		return fmt.Errorf("the path %q... is longer than %d bytes", name[:100], maxPath)
+	}
 	if !utf8.ValidString(name) {
 		return fmt.Errorf("the name of the file %q is not in UTF-8, so it can't be in a report", name)
 	}

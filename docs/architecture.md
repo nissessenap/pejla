@@ -8,7 +8,7 @@ something to decided.
 
 ## Start here
 
-- **State:** `pejla review` works for Go and Scala. `pejla report` is built, and the [server](server.md) is being built. The
+- **State:** `pejla review` works for Go and Scala. The first version of the [server](server.md) is built, but nobody uses it yet. The
   [skill for agents](../skills/healthy-code/SKILL.md) exists and works with any linter.
 - **Next:** the rest of step 2 in [the way forward](#the-way-forward). Read [the format](format.md),
   [linter output](reference/linter-output.md), [linter setup](reference/linter-setup/README.md) and
@@ -153,7 +153,7 @@ From this, the database can answer how a repo changes over time, and which files
 - One score from 1 to 10 for each category, such as complexity, nesting and length. The total uses the same formula with all of them together.
 - It depends on how many functions there are. In our test, just adding up the problems gave every large repo about 1.
 - The aim: fixing any problem raises the score, and 10 means no problems. That works for one file, but is not solved for a repo.
-- There is a [formula to try for a repo](server.md#the-score).
+- There is a [formula for a repo](server.md#the-score), which the server uses.
 - It is for people. We tested if it finds files that later get bug fixes, and file size did that better.
 
 The formula for one file, examples, and numbers for five repos are in [hotspots and score](reference/hotspots-and-score.md).

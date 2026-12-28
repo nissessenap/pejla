@@ -6,7 +6,7 @@ What each rule measures, and its limit, is in [the table of rules](format.md#rul
 **What doesn't work yet:**
 
 - **Only Go and Scala.** For Scala, the length of a file is not checked. The output says so each time. Only files that end with `.scala` are checked, so not `build.sbt`.
-- **There is no UI.** [The server](server.md) can take and store the numbers from `pejla report`, but not show them yet.
+- **[The server](server.md) is new,** and not tried with real tokens and logins from GitHub.
 - **There are no releases.** You build pejla from source, and it doesn't update itself.
 
 ## Install
