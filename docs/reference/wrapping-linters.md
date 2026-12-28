@@ -128,6 +128,8 @@ body such as `{ ... }.recover { ... }`, where the braces are not around the whol
 
 ## Scalafix from pejla, 2026-12-27
 
+No longer how it works, see [our own Scala rules](#our-own-scala-rules-2026-12-28).
+
 pejla gives Scalafix 0.14.10 copies of the files, our rule and our limits.
 
 - **Scala 2 or 3?** Scalafix must be told, and reads a file wrong or not at all if it's the other one. We read three projects as both. Of 1,590 files that parsed both ways, one gave different values. As
@@ -188,3 +190,19 @@ latest on that day, so newer than in [test repos](README.md#test-repos), except 
   several files, the same copy can be listed in more than one problem. When a short copy is a part of two different long ones, no problem names all its places.
 - **Many files that are nearly the same are slow:** 800 made-up files with 5,000 tokens each, and one different word in each, took 25 s.
 - **Memory:** up to 0.4 GB, for prometheus. Kubernetes, with 10,082 files, took 12 s and 2.4 GB, and a whole `pejla review --base` there 22-27 s. It was 1 s without copies.
+
+## Our own Scala rules, 2026-12-28
+
+pejla now counts in Scala by itself, from the tree of tree-sitter-scala 0.26.15, and doesn't use Scalafix. The code was written from scratch, and compared with our Scalafix rule on Scalafix 0.14.10. Everything had to be equal: names, types of the
+arguments, lines, columns, all values, and the lines to look at. Two things don't count as different: Scalafix ends a function without braces after the comments below it, and leaves out a `)` at the end of a type.
+
+| | Functions | Files that Scalafix can read | Differ | pejla can't read |
+|---|---|---|---|---|
+| bootzooka, cats, gitbucket, lila | 24,681 | 2,604 | 0 | 7 |
+| scala3, without its folders `tests` | 37,964 | 2,995 | 7 | 1 |
+
+- **The commits** are in `internal/scala/testdata/get-repos.sh`, and the files in `known.txt` next to it. What the gaps are is in [languages](../languages.md#scala).
+- **Scalafix can't read** 160 files in scala3, of which pejla reads 156. Nobody checked the values in those.
+- **An older version of cromwell and otoroshi** had no difference either, in 27,242 functions. They are not in the test in CI, to keep it short.
+- **Time** for `pejla review --all`, with the check for copies: 0.3 s for bootzooka, 1.4 s for gitbucket, 6 s for lila. With Scalafix, one file took 5 s and gitbucket 16.
+- **The program** is 13 MB.

@@ -1,5 +1,7 @@
 # Scalafix rule for Scala
 
+**pejla doesn't use this rule,** and counts by itself. It is here to compare with: Scalafix has another parser, so the [tests](../internal/scala/compare_test.go) can check that both get the same values. It also works on its own.
+
 Finds functions with a high complexity, deep nesting, many arguments, many lines or long conditions. How it counts is in
 [counting rules](../docs/reference/counting-rules.md#scala). It only reads the code, so the project is not compiled.
 
@@ -28,11 +30,11 @@ In [Scalafix's own way](https://scalacenter.github.io/scalafix/docs/users/suppre
 
 A reason goes after a semicolon: `// scalafix:off Pejla.complexity; the parser needs it`. Without the semicolon, Scalafix reads the reason as names of rules, and the comment does nothing.
 
-pejla finds copied code itself, without this rule, so that has [a comment of its own](../docs/format.md#accepted-problems-in-scala).
+pejla doesn't read these comments, but has [its own](../docs/format.md#accepted-problems-in-scala).
 
-Scalafix then says nothing about the problem. [The list](#the-list-for-pejla) still has its value.
+Scalafix then says nothing about the problem. [The list](#the-list) still has its value.
 
-## The list for pejla
+## The list
 
 With the environment variable `PEJLA_LIST` set to the absolute path of a file, the rule adds one line of JSON to it for each file it has read. It has every function, also healthy ones. This is one line, with breaks added:
 
@@ -52,18 +54,18 @@ With the environment variable `PEJLA_LIST` set to the absolute path of a file, t
 - `file` is the path as Scalafix has it, which can have a `/./` in it.
 
 A value at the limit or over, that Scalafix printed nothing about for that file, line, column and rule, is accepted. The list doesn't say what the limits were, so give Scalafix your own with `--config`. Otherwise it uses those in the project's `.scalafix.conf`. Use a new file for each run, and not with `--diff` or `--diff-base`:
-those also hide problems, and they would look accepted. pejla finds the reason in `comments`, and gives an error if nothing in the file accepts the problem.
+those also hide problems, and they would look accepted. The reason is in `comments`.
 
 ## Test and try it
 
-`sbt testFull`. Not `sbt test`, which can skip the tests when only the rule changed. The rule is one file, so that pejla can carry it and give it to Scalafix, which compiles it. Nothing is published. To try it on a folder, for Scala 3 with
+`sbt testFull`. Not `sbt test`, which can skip the tests when only the rule changed. The rule is one file, which Scalafix compiles. Nothing is published. To try it on a folder, for Scala 3 with
 `--scala-version 3`:
 
 ```
 scalafix --rules file:src/main/scala/Pejla.scala --syntactic --scala-version 2.13 <folder>
 ```
 
-pejla runs it with the limits in `internal/limits`. The tests for that are in `cmd/pejla/scala_test.go`, and use the small Gradle project in `sample`. They need `scalafix` on the `PATH`, and are skipped without it: `go test -v -run Scala ./cmd/pejla`.
+To compare with pejla, put `scalafix` on the `PATH` and run `go test -v -run SameAsScalafix ./internal/scala`. For the public repos too, see `internal/scala/testdata/get-repos.sh`. The Gradle project in `sample` is what pejla's own tests review.
 
 It doesn't matter if the project is built with sbt, Gradle or something else, as nothing is compiled. In a Gradle project with the
 [Scalafix plugin](https://github.com/cosmicsilence/gradle-scalafix) this also works, and runs the build:

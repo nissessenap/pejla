@@ -5,13 +5,13 @@ What each rule measures, and its limit, is in [the table of rules](format.md#rul
 
 **What doesn't work yet:**
 
-- **Only Go and Scala.** For Scala, the length of a file is not checked. The output says so each time. Only files that end with `.scala` are checked, so not `build.sbt`.
+- **Only Go and Scala.** What works in each, and what doesn't, is in [languages](languages.md). In short: for Scala, the length of a file is not checked, and pejla can't read a few files with unusual syntax. It always says which.
 - **There is no server or UI,** and no `pejla report`.
 - **There are no releases.** You build pejla from source, and it doesn't update itself.
 
 ## Install
 
-You need git, and Go 1.21 or later. pejla is built with Go 1.27, which an older Go downloads by itself unless `GOTOOLCHAIN` is `local`.
+You need git, Go 1.21 or later, and a C compiler such as gcc or clang, as the parser for Scala is written in C. pejla is built with Go 1.27, which an older Go downloads by itself unless `GOTOOLCHAIN` is `local`.
 
 ```sh
 go install github.com/NissesSenap/pejla/cmd/pejla@main
@@ -26,26 +26,8 @@ GONOPROXY=github.com/NissesSenap/pejla go install github.com/NissesSenap/pejla/c
 
 If the shell can't find `pejla` afterwards, add `$(go env GOPATH)/bin` to your `PATH`.
 
-### For Scala
-
-pejla checks Scala with Scalafix, which you install yourself. You need Java 11 or later, and the `scalafix` command, version 0.14. With [coursier](https://get-coursier.io/docs/cli-installation):
-
-```sh
-cs install scalafix:0.14.10
-echo 'object A' > /tmp/A.scala
-scalafix --syntactic --rules https://raw.githubusercontent.com/NissesSenap/pejla/main/scalafix/src/main/scala/Pejla.scala /tmp/A.scala
-```
-
-The last two lines are because Scalafix downloads parts of itself the first time it runs a rule. pejla makes no network calls, and stops Scalafix from
-downloading those parts, so it gives an error if they are missing. Run the lines again after an update of Scalafix.
-
-If the shell can't find it, `cs install` says what to add to your `PATH`.
-
-- **Scalafix as a plugin in sbt or Gradle is not enough,** as it doesn't come with the command. You can have both. pejla doesn't change your build, and doesn't read your `.scalafix.conf`.
-- **sbt, Gradle or anything else** works the same way, as pejla only reads the files and compiles nothing. Scala 2 and 3 both work.
-- **The rule comes with pejla,** so there is nothing to add to your project.
-- **It takes some seconds** each time there are Scala files to check, as Scalafix has to start.
-- **No Scala in your change?** Then `--base` doesn't need Scalafix. `--all` does if there is any Scala in the repo.
+- **`build constraints exclude all Go files`,** or `undefined` names in `tree-sitter`, means that Go found no C compiler. Install one: `xcode-select --install` on a Mac, `gcc` on Linux, or [MinGW-w64](https://www.mingw-w64.org/) on Windows. Also check that `go env CGO_ENABLED` is 1.
+- **Nothing else is needed for Scala,** neither Java nor Scalafix. pejla only reads the files, so sbt, Gradle or anything else makes no difference.
 
 ## Review a change
 
@@ -131,7 +113,7 @@ Problems are only a warning, unless you add `--fail`:
 |---|---|
 | 0 | No problems, or problems without `--fail` |
 | 1 | Problems, with `--fail` |
-| 2 | pejla couldn't check the code, with or without `--fail`. For example a file that doesn't parse, Scala code without Scalafix installed, or a `--base` that git doesn't know |
+| 2 | pejla couldn't check the code, with or without `--fail`. For example a file that doesn't parse, or a `--base` that git doesn't know |
 
 If a file that pejla looks at can't be parsed, such as one with a syntax error, the others are still reviewed. The report then has a line with `NOT CHECKED` and the name of the file,
 the error says what is wrong in it, and the exit code is 2. So a short list is not a good result when that line is there.
@@ -171,25 +153,26 @@ Measured with revive 1.18.0 and pejla 0.0.0-20261227204606-2182cfd75427.
 
 - **A copy is accepted when all its places are,** as it's one problem. If a place goes through several functions, each of them needs the comment.
 - **Several problems in one function:** put the names in one comment, such as `//nolint:gocyclo,nestif // reason`. Of several `//nolint` comments above each other, only the first counts.
-- **`pejla:accept` is for what pejla finds itself,** and works only for those two. `//nolint` is for what a linter finds, and does nothing for them, also without a name. So if you run golangci-lint with `dupl` too, that needs a `//nolint:dupl` as well.
+- **`pejla:accept` is for what pejla finds itself,** and in Go works only for those two. `//nolint` is for what a linter finds, and does nothing for them, also without a name. So if you run golangci-lint with `dupl` too, that needs a `//nolint:dupl` as well.
 - **`//nolint:revive` accepts all the other rules** for the code it covers, as `file-length` has no name of its own. pejla then adds a line that says "Accepted by a comment that doesn't name what it accepts".
 
 `//nolint` without a name accepts everything from a linter, so avoid it. There is more in [accepted problems in Go](format.md#accepted-problems-in-go).
 
 ### In Scala
 
-At the end of the function's first line, with the reason after a semicolon:
+pejla does all the counting itself, so every rule has pejla's own comment. It goes above the function, with the reason after a semicolon:
 
 ```scala
-def price(a: Int, b: Int, c: Int, d: Int, e: Int): Int = a + b + c + d + e // scalafix:ok Pejla.arguments; the callers have all of them
+// pejla:accept arguments; the callers have all of them
+def price(a: Int, b: Int, c: Int, d: Int, e: Int): Int = a + b + c + d + e
 ```
 
-- **The name** is `Pejla.` and then the rule: `Pejla.complexity`, `Pejla.nesting`, `Pejla.arguments`, `Pejla.length` or `Pejla.conditional`. Put a comma between several.
-- **Don't forget the semicolon.** Without it Scalafix reads the reason as names of rules, and the comment does nothing.
-- **For copied code,** use `// pejla:accept copy; reason` above each of the copies. It's pejla's own comment, as pejla finds the copies and not Scalafix. It covers the function or object below it, so nothing has to be turned on again.
-- **For more code,** use `// scalafix:off Pejla.nesting; reason` above it and `// scalafix:on Pejla.nesting` below.
+- **The names** are the rules in the output: `complexity`, `nesting`, `arguments`, `length`, `conditional` and `copy`. Put a comma between several.
+- **Don't forget the semicolon.** Without it the comment does nothing if there is a reason.
+- **It covers the function, class or object below it,** and everything in that. Annotations and other comments can be between them. At the end of a line with code it does nothing.
+- **Did you use `scalafix:ok Pejla.nesting` before?** pejla no longer reads Scalafix's comments, nor `@SuppressWarnings`, so write `pejla:accept nesting; reason` instead.
 
-More about where the comment can be is in [the README of the rule](../scalafix/README.md#accept-a-problem).
+There is more in [accepted problems in Scala](format.md#accepted-problems-in-scala).
 
 ## In CI
 
@@ -212,21 +195,6 @@ jobs:
           go-version: stable # not the version in your go.mod: pejla needs 1.27, and this action turns off the download of a newer Go
       - run: go install github.com/NissesSenap/pejla/cmd/pejla@main # better: a commit, see below
       - run: pejla review --base HEAD^1 --github
-```
-
-For Scala, add this before the last step, with the commit of an action if you want to be sure what runs:
-
-```yaml
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 21
-      - uses: coursier/setup-action@v3
-        with:
-          apps: scalafix:0.14.10
-      - run: | # download what Scalafix needs, as pejla makes no network calls
-          echo 'object A' > "$RUNNER_TEMP/A.scala"
-          scalafix --syntactic --rules https://raw.githubusercontent.com/NissesSenap/pejla/main/scalafix/src/main/scala/Pejla.scala "$RUNNER_TEMP/A.scala"
 ```
 
 - **`--github`** shows each problem that nobody accepted as a warning on its line in the pull request, and the whole report in the job summary. GitHub shows only 10 warnings from a step, so with more problems the last one says how many are left.
@@ -257,7 +225,7 @@ unless the user asks for better code too. Before the first edit, `pejla review -
 After each change, and before you say that you are done, run `pejla review --base origin/main`. It only lists functions that
 this branch has touched. For a refactoring or clean-up, add `--accepted` to both, to also see the problems that someone accepted.
 Install: `GONOPROXY=github.com/NissesSenap/pejla go install github.com/NissesSenap/pejla/cmd/pejla@main`.
-For Scala, also install Scalafix as in https://github.com/NissesSenap/pejla/blob/main/docs/guide.md#for-scala.
+It needs a C compiler.
 ```
 
 For cleaning up a lot of old code, read [large refactorings](large-refactorings.md) first.

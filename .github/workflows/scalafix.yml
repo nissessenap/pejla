@@ -24,7 +24,7 @@ jobs:
       - uses: sbt/setup-sbt@v1.6.1
       - run: sbt testFull # test skips what it thinks has not changed, also when the rule has
 
-  # pejla on a small Gradle project, with the real Scalafix.
+  # pejla gives the same values as Scalafix with our rule, on public repos. The repos are in get-repos.sh.
   sample:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -45,10 +45,12 @@ jobs:
       - run: | # the version that the rule is built for
           cs install --install-dir "$RUNNER_TEMP/apps" "scalafix:$(sed -n 's/^val scalafixVersion = "\(.*\)"$/\1/p' scalafix/build.sbt)"
           echo "$RUNNER_TEMP/apps" >> "$GITHUB_PATH"
-          echo 'object A' > "$RUNNER_TEMP/A.scala" # to download all that Scalafix needs, as pejla doesn't let it
+          echo 'object A' > "$RUNNER_TEMP/A.scala" # to see that it works before the tests
           "$RUNNER_TEMP/apps/scalafix" --syntactic --rules file:scalafix/src/main/scala/Pejla.scala "$RUNNER_TEMP/A.scala"
       - run: gradle compileScala # that the project is real code. The runner has Gradle
         working-directory: scalafix/sample
-      - run: go test -v -run Scala ./cmd/pejla
+      - run: internal/scala/testdata/get-repos.sh "$RUNNER_TEMP/repos"
+      - run: go test -v -run SameAsScalafix ./internal/scala
         env:
           PEJLA_NEEDS_SCALAFIX: 1
+          PEJLA_REPOS: ${{ runner.temp }}/repos

@@ -3,22 +3,14 @@ package main
 import (
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-// sampleApp gives a new repo with the Gradle project in scalafix/sample committed on main. The tests that use it need
-// the real Scalafix. Where it must be there, as in CI, PEJLA_NEEDS_SCALAFIX makes it an error if it isn't.
+// sampleApp gives a new repo with the Gradle project in scalafix/sample committed on main.
 func sampleApp(t *testing.T) {
 	t.Helper()
-	if _, err := exec.LookPath("scalafix"); err != nil {
-		if os.Getenv("PEJLA_NEEDS_SCALAFIX") != "" {
-			t.Fatal(err)
-		}
-		t.Skip("scalafix is not installed")
-	}
 	app, err := filepath.Abs("../../scalafix/sample")
 	if err != nil {
 		t.Fatal(err)
@@ -57,8 +49,6 @@ func change(t *testing.T, file, before, after string) {
 func TestScalaAll(t *testing.T) {
 	sampleApp(t)
 	write(t, "a.go", changed)
-	// To Scalafix this would turn off everything, and stop the review at an unknown rule. pejla has its own config.
-	write(t, ".scalafix.conf", "rules = [Unknown]\nPejla.arguments = 100\n")
 	exit, stdout, stderr := execute(t, "review", "--all", "--accepted")
 	if exit != exitOK {
 		t.Fatalf("exit %d: %s", exit, stderr)
@@ -76,12 +66,12 @@ FILE:28 Sample.longCondition
 FILE:31 Sample.accepted
   arguments 5, should be below 5, accepted: "the callers need all of them"
   conditional 2, should be below 2, see line 31
-FILE:34 Sample.acceptedOnTheLine
-  arguments 5, should be below 5, accepted: "so do these"`
+FILE:34 Sample.acceptedForScalafix
+  arguments 5, should be below 5`
 	if want = strings.ReplaceAll(want, "FILE", sampleFile); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
-	for _, w := range []string{"revive 1.", "scalafix 0."} {
+	for _, w := range []string{"revive 1.", "tree-sitter-scala 0."} {
 		if !strings.Contains(rest, w) {
 			t.Errorf("no %q in %s", w, rest)
 		}
@@ -112,17 +102,17 @@ func TestScalaNoLongerAccepted(t *testing.T) {
 	sampleApp(t)
 	const f = "  def f(a: Int, b: Int, c: Int, d: Int, e: Int) = 1\n"
 	const overload = "  def f(a: Int, b: Int, c: Int, d: Int, e: Long) = 1\n"
-	write(t, "F.scala", "object F {\n  // scalafix:off Pejla.arguments; old\n\n"+f+"  // scalafix:on\n\n"+overload+"}\n")
+	write(t, "F.scala", "object F {\n  // pejla:accept arguments; old\n\n"+f+"\n"+overload+"}\n")
 	git(t, "add", ".")
 	git(t, "commit", "-qm", "accepted")
 	git(t, "branch", "-f", "main")
 	reviewed(t, exitOK, "Functions touched: 0.")
 
-	change(t, "F.scala", "  // scalafix:off Pejla.arguments; old\n\n", "\n")
+	change(t, "F.scala", "  // pejla:accept arguments; old\n\n", "\n")
 	reviewed(t, exitProblems, "F.scala:3 F.f\n  arguments 5, should be below 5\n\nProblems: 1. Functions touched: 1.\n")
 }
 
-// Code that only one of Scala 2 and 3 can read, in the same review.
+// Code that is only valid in one of Scala 2 and 3, in the same review.
 func TestScalaVersions(t *testing.T) {
 	sampleApp(t)
 	write(t, "Two.scala", "object Two {\n  def f(a: Int) { println(a) }\n  val g = 'symbol\n  def h = <a>{ 1 }</a>\n  def do_() = { do println(1) while (false) }\n}\n")
@@ -131,7 +121,7 @@ func TestScalaVersions(t *testing.T) {
 	reviewed(t, exitOK, "Problems: 0. Functions touched: 5.")
 }
 
-// One file that Scalafix can't read doesn't stop the review of the others, in either language.
+// One file that can't be read doesn't stop the review of the others, in either language.
 func TestScalaBrokenFile(t *testing.T) {
 	sampleApp(t)
 	write(t, "a.go", changed)
@@ -146,61 +136,23 @@ func TestScalaBrokenFile(t *testing.T) {
 			if exit != exitError {
 				t.Errorf("exit %d", exit)
 			}
-			checkOutput(t, stderr, "B.scala: can't be read as Scala 3: ")
+			checkOutput(t, stderr, "B.scala: ")
 			checkOutput(t, stdout, "a.go:3 touched", sampleFile+":5 Sample.manyArguments\n  arguments 5", "because of an error: B.scala\n")
 		})
 	}
 }
 
+// The only file in the change is broken, so nothing was checked.
 func TestScalaCannotCheck(t *testing.T) {
-	for name, c := range map[string]struct {
-		breakIt func(t *testing.T)
-		want    string
-	}{
-		"doesn't parse": {func(t *testing.T) { change(t, sampleFile, "def deep(", "def deep((") }, sampleFile + ": can't be read as Scala 3: 7:"},
-		"no Scalafix": {func(t *testing.T) {
-			change(t, sampleFile, "a > b", "a < b")
-			onlyGit(t)
-		}, "need Scalafix, which pejla can't find"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			sampleApp(t)
-			c.breakIt(t)
-			reviewed(t, exitError, c.want)
-		})
-	}
-}
-
-// Go needs no Scalafix, also in a repo that has Scala.
-func TestGoWithoutScalafix(t *testing.T) {
-	inRepo(t)
-	write(t, "A.scala", "object A\n")
-	git(t, "add", ".")
-	git(t, "commit", "-qm", "scala")
-	git(t, "checkout", "-qb", "work")
-	write(t, "b.go", "package a\n\nfunc f() {}\n")
-	onlyGit(t)
-	reviewed(t, exitOK, "Functions touched: 1.")
-}
-
-// onlyGit gives a PATH without Scalafix.
-func onlyGit(t *testing.T) {
-	t.Helper()
-	path, err := exec.LookPath("git")
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := t.TempDir()
-	if err := os.Symlink(path, filepath.Join(dir, "git")); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", dir)
+	sampleApp(t)
+	change(t, sampleFile, "def deep(", "def deep((")
+	reviewed(t, exitError, sampleFile+": 7:")
 }
 
 // A name in backticks can have any character, and must not change what a terminal shows.
 func TestScalaNames(t *testing.T) {
 	sampleApp(t)
-	write(t, "Odd.scala", "object A {\n  // scalafix:off Pejla.arguments; why\n  def g(a: Int, b: Int, c: Int, d: Int, e: Int) = 1 // scalafix:on Pejla.arguments\n"+
+	write(t, "Odd.scala", "object A {\n  // pejla:accept arguments; why\n  def g(a: Int, b: Int, c: Int, d: Int, e: Int) = 1\n"+
 		"  def `f\x1b[31m`(a: Int, b: Int, c: Int, d: Int, e: Int) = 1\n}\n")
 	reviewed(t, exitProblems, "Odd.scala:4 A.f\\x1b[31m\n  arguments 5, should be below 5\n\nProblems: 1.")
 }

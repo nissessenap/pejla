@@ -44,13 +44,15 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 
 | What | Choice |
 |---|---|
-| Rules for Go, Python, TypeScript | Existing linters |
+| Rules for Go | An existing linter |
+| Rules for Python, TypeScript and other languages | **Open:** existing linters, or our own as for Scala. Which parser our own would use is also open, see [languages](languages.md#not-built-yet-python-and-typescript) |
 | Whose linter config | Ours, next to the repo's own linters. One small adapter for each linter turns our limits into its settings, and its output into [the format](format.md) |
 | Go linter | [revive](https://github.com/mgechev/revive), built into pejla as a library and not run through golangci-lint |
 | Nesting in Go | As revive counts it, also that each `else if` is one level deeper. pejla uses the same rule on [functions that revive skips](format.md#where-it-comes-from) |
-| Rules for Scala | One small Scalafix rule of our own, as we found no linter that covers it well. pejla carries it, and gives it to the user's Scalafix |
+| Rules for Scala | Our own, in pejla, as we found no linter that covers it well. [tree-sitter](https://github.com/tree-sitter/tree-sitter-scala) reads the code, so developers need neither Java nor Scalafix |
+| Our own rules | Each language is compared with an established linter in end-to-end tests, such as Scalafix for Scala. [Languages](languages.md) says what each one supports and what is missing, with links to upstream issues |
 | Copied code | A small check of our own in pejla, the same for all languages. It finds exact copies |
-| Long conditions in Go and Scala | pejla counts them: with Go's parser, and in our Scala rule |
+| Long conditions in Go and Scala | pejla counts them: with Go's parser, and tree-sitter's for Scala |
 | CLI, storage, UI | Our own |
 | What leaves the repo | Metrics, never code |
 | How a repo proves who it is to the server | [GitHub OIDC](server.md#how-a-repo-proves-who-it-is), so no secrets in the repos |
@@ -63,28 +65,27 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | Fail or warn | Warn, with a setting in the CLI to fail. Turning pejla on must not break everyone's CI. An error always fails |
 | Limits | Stay close to [CodeScene's](reference/counting-rules.md#limits), for each language. A different limit needs a reason, written down there |
 | A value at the limit | Is a problem, so complexity 9 is |
-| Installing linters | As little as possible. Go needs nothing but pejla and git, and Scala needs Java and Scalafix. pejla uses what is on the machine, and gives an error if something it needs is missing |
-| Linter versions | pejla must be able to support several versions of the same linter, for those that people install themselves, such as Scalafix. revive is built in, so there pejla chooses |
+| Installing linters | As little as possible. Go and Scala need nothing but pejla and git. For other linters, pejla uses what is on the machine, and gives an error if something it needs is missing |
+| Linter versions | pejla must be able to support several versions of the same linter, for those that people install themselves, such as eslint. revive and the Scala parser are built in, so there pejla chooses |
 | Accepting a problem | With the linter's own way, such as `//nolint`. For what pejla finds itself, see the next row. Agents and people may both do it, always with a reason. Agents only when every fix left would make the code worse |
-| Accepting what pejla finds itself | With pejla's own comment, in every language: `pejla:accept copy; reason`. That is copies, and long conditions in Go. **Planned, and built:** a linter's comment, such as `//nolint`, does nothing for them |
+| Accepting what pejla finds itself | With pejla's own comment, in every language: `pejla:accept copy; reason`. That is copies, long conditions in Go, and every rule in Scala. **Planned, and built:** a linter's comment, such as `//nolint` or `scalafix:ok`, does nothing for them |
 | Showing accepted problems | Two modes: with them, or without. The UI gets a filter for it |
 | What a change touched | Whole functions. Go's parser says where they start and end |
 | New, worse or existing | Not in the first version. Later, by comparing with the numbers that main has stored |
 | MCP | After the CLI. Local checks over stdio. Possibly HTTP later, for data about the organisation |
 
-We don't want to maintain linters: every language has its own syntax, and it keeps changing. The exceptions are small, and there so that people have less to install.
+We don't want to maintain linters: every language has its own syntax, and it keeps changing. The exceptions are small, and there so that people have less to install. In our own rules, tree-sitter knows the syntax, and we only count.
 The check for copies only needs to know words, signs, comments and strings.
 
 What follows from this:
 
 - Linters must run so that accepted problems are still reported. [How, for each linter](reference/linter-output.md#problems-that-someone-accepted).
-- Our Scala rule must report through Scalafix, so that `scalafix:off` works on it. The one in our test didn't.
 - pejla must always give a linter our config, so that it doesn't pick up the repo's own.
-- For Go, the version of pejla decides the answer. A new revive, or new syntax in Go, needs a new release of pejla.
-- For the other languages, two machines can have different linter versions and get different answers. pejla should show the versions, and
+- For Go, the version of pejla decides the answer. A new revive, or new syntax in Go, needs a new release of pejla. The same goes for Scala and tree-sitter-scala.
+- For linters that people install, two machines can have different linter versions and get different answers. pejla should show the versions, and
   say which ones it is tested with.
-- **Planned, and built:** pejla runs Scalafix's own command line. It only reads files, so it makes no difference if a project is built with sbt or Gradle.
-- We need good instructions for installing Java and that command line, also for projects that have Scalafix as a plugin in their build, as the plugin doesn't come with it.
+- **pejla needs a C compiler to be built,** as tree-sitter is written in C. Building in GitHub Actions worked on Linux (Intel and ARM), Windows and Intel Macs on 2026-12-28. ARM Macs are not tested, as GitHub had no free machine. Releases should have ready-made programs, so that nobody else needs the compiler.
+- **tree-sitter can't read all valid Scala.** Such a file is an error, as decided below. In five public repos it was 8 of 5,599 files. The Scalafix rule stays in the repo, only to compare with.
 - Near copies are not found. Reviewers missed those most in [our trials](reference/agent-trials.md#scala-three-files-from-gitbucket), so the skill still tells agents to look for them.
 
 ## In one repo: from linters to one list
@@ -94,7 +95,7 @@ What follows from this:
 ```mermaid
 flowchart LR
   code["Code"] --> go["Go:<br>revive"]
-  code --> scala["Scala:<br>Scalafix + our rule"]
+  code --> scala["Scala:<br>our own rules"]
   code --> copies["Copied code:<br>our own check"]
   go --> format["One format"]
   scala --> format
@@ -183,8 +184,8 @@ Step 3 can start while step 2 is in use, as trends need time to build up.
 ## Open
 
 - **How does pejla support several versions of a linter?** Which versions, and for how long? What happens with one that isn't supported: an error, or a warning and an answer that can be wrong?
-  How do we test them all? A new version can change its texts, and [pejla reads the values from those](reference/linter-output.md#what-this-means-for-the-format). In Scala our own rule writes them, but each version of
-  Scalafix must be able to compile it. [0.14 can, and 0.13 can't](reference/wrapping-linters.md#scalafix-from-pejla-2026-12-27). Today pejla shows the version, and any that can't run the rule is an error. Suggestion: test a short list of versions in CI. For any other, show the version and say that it isn't tested, and give an error for output that pejla can't read.
+  How do we test them all? A new version can change its texts, and [pejla reads the values from those](reference/linter-output.md#what-this-means-for-the-format). Go and Scala have everything built in, so this waits for the next language. Suggestion: test a short list of versions in CI. For any other, show the version and say that it isn't tested, and give an error for output that pejla can't read.
+- **Can people leave out files?** There is no setting for it, so a valid Scala file that pejla can't read gives exit code 2 until the code or pejla changes. Suggestion: a list in a config file, and pejla says how many files it left out.
 - **Should revive get a setting for `else if`?** A long flat chain looks deep. Suggestion: propose it to them if it's in the way.
 - **Limits we have not tested with agents:** all but complexity, nesting, arguments, function length and copies. Cognitive complexity has no limit
   from CodeScene.

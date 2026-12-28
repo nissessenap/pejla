@@ -137,7 +137,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 | | Values | First and last line | Accepted |
 |---|---|---|---|
 | Go | revive, built in, with limit 0, but 1 for `length` and `file-length`, as 0 turns those off. For nesting, one rule for each level | Go's parser | Go's parser finds the comments |
-| Scala | Our own rule. Not `cognitive` or `file-length` yet | Our own rule | Our own rule [lists all values](../scalafix/README.md#the-list-for-pejla) when `PEJLA_LIST` is set, and Scalafix prints only problems that aren't accepted. The list has the comments too, and pejla finds the reason there |
+| Scala | pejla, from the tree that tree-sitter-scala gives. Not `cognitive` or `file-length` yet | The same tree | pejla's own comment, for all rules |
 | Python | ruff with low limits, complexipy | complexipy | ruff `--ignore-noqa` and complexipy `--no-ignore`, compared with a normal run. pejla reads the reason from the line |
 | TypeScript | eslint with limit 0 | `max-lines-per-function` counts every line, so the last line can be worked out | In the output, with the reason |
 
@@ -145,20 +145,18 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 - **`length` 1, and `arguments` without names,** come from Go's parser. revive can't give a length of 1, and counts `func f(int, string)` as 0 arguments.
 - **`nesting`** in Go also covers functions in the first line of a statement, such as `if err := retry(func() error {...}); err != nil`. revive skips those, so pejla runs revive's rule on them.
 - **`conditional`** is every `&&` and `||` in a whole condition, also in parentheses and in the arguments of a call. A function inside the condition is counted on its own. In Go,
-  pejla counts with Go's parser, and outside any function the place is the whole file, with `line`. In Scala our own rule only looks inside a `def`, and also counts a block, `if`, `match`, `try` and `for`
+  pejla counts with Go's parser, and outside any function the place is the whole file, with `line`. In Scala it only looks inside a `def`, and also counts a block, `if`, `match`, `try` and `for`
   inside the condition on their own. For TypeScript, sonarjs also counts `? :`, and counts the arguments of a call on their own. ruff counts
   the parts and not the signs, so one more, and only looks at `if`.
 - **A linter's own ignore comments** hide a problem completely, such as `//revive:disable`. pejla gives the linter a copy of those files where the
   comment does nothing. For Go it then runs revive once more with the comments on, and what disappears is accepted.
-  That works only for what revive counts: `arguments` without names needs a `//nolint`, and `conditional` [pejla's own comment](#accepted-problems-in-go). Scala does it another way, see the table. There `PEJLA_LIST` is the absolute path of a new file for each run, and
-  [can't be used with `--diff` or `--diff-base`](../scalafix/README.md#the-list-for-pejla).
+  That works only for what revive counts: `arguments` without names needs a `//nolint`, and `conditional` [pejla's own comment](#accepted-problems-in-go).
 
 **Known gaps:**
 
-- **Scala:** a file with a carriage return that has no newline after it is `broken`, as Scalafix and git count its lines differently. So is one that Scalafix can't parse, and that goes for some valid Scala too. It's the same with `--all`, and the other files are still checked.
+- **Scala:** a file with a carriage return that has no newline after it is `broken`, as Scala and git count its lines differently. So is one that pejla can't parse, and that goes for [some valid Scala](languages.md#scala) too. It's the same with `--all`, and the other files are still checked.
   Generated files are measured, as Scala has no fixed text that says so. Code directly in a class or object is not measured.
 - **XML in Scala:** when pejla looks for copied code, `//` and `/*` in the text of an XML literal are read as comments. The rest of the line, or all up to the next `*/`, is then not seen, and with a `/*` that never ends the file is `broken`. So it is with strings inside the code of other strings, more than 8 deep.
-- **The reason in Scala** is a guess when several comments accept the same problem, as Scalafix doesn't say which one it used.
 - **Files that `--base` misses in Go:** those marked `assume-unchanged` or `skip-worktree` in git.
 - **Files moved out of `vendor` or `testdata`** with `git mv`: `--base` only sees the lines that changed, though none of the file was checked before.
 - **Files that `--all` gets wrong in Go:** a folder with files marked like that, and then replaced by a link to another folder, is listed twice. Code in a folder that git still has as a submodule is left out.
@@ -202,15 +200,13 @@ revive is general as it has many rules, and most have nothing to do with size. N
 
 ## Accepted problems in Scala
 
-[Scalafix's own way](../scalafix/README.md#accept-a-problem). `Pejla.nesting` names what it accepts. `Pejla` and `all` are general, as is a comment without names.
-
-For `copy` it's pejla's own comment, as Scalafix doesn't know about copies: `// pejla:accept copy; reason`. `conditional` is found by our Scalafix rule, so there it's `scalafix:ok` as for the others. What `scalafix:` comments and `@SuppressWarnings` say does nothing for copies.
+With pejla's own comment for every rule, as pejla does all the counting: `// pejla:accept nesting, copy; reason`. It always has names, so none is general. `scalafix:` comments and `@SuppressWarnings` do nothing.
 
 - **It covers the definition below it,** such as a function or an object, and not what comes after that. Other comments and annotations can be between them. After code on the same line it does nothing.
-- **pejla has no Scala parser for this.** A definition ends before the first line that isn't indented more than its first one, unless that line starts with a closing bracket, `else` or something like that at the same indentation. If the comment
+- **The indentation says where a definition ends,** and not the parser, as copies are also found in files that it can't read. A definition ends before the first line that isn't indented more than its first one, unless that line starts with a closing bracket, `else` or something like that at the same indentation. If the comment
   is indented more than what comes after it, it does nothing. With tabs and spaces mixed, it can go wrong.
-- **A place is accepted when most of it is covered,** and what is left is shorter than 10 lines, as a copy can start or end a bit outside the function. So in one that goes through several functions, each long one needs the comment.
-- **Without the semicolon** before the reason, the comment does nothing, as in Scalafix. `copy` is the only name that works.
+- **A function is accepted when all of it is covered.** A place with a copy is when most of it is, and what is left is shorter than 10 lines, as a copy can start or end a bit outside the function. So in one that goes through several functions, each long one needs the comment.
+- **Without the semicolon** before the reason, the comment does nothing if there is a reason.
 
 ## How well it's tested
 
