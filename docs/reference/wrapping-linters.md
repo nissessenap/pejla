@@ -132,7 +132,8 @@ pejla gives Scalafix 0.14.10 copies of the files, our rule and our limits.
 
 - **Scala 2 or 3?** Scalafix must be told, and reads a file wrong or not at all if it's the other one. We read three projects as both. Of 1,590 files that parsed both ways, one gave different values. As
   Scala 3, 13 files in cromwell failed that worked as Scala 2.13. As 2.13, 217 of the 278 files in gitbucket and 52 of 56 in bootzooka failed. So pejla reads everything as Scala 3, and what fails as 2.13.
-- **Not everything parses:** one valid file in cromwell fails as both, as Scalafix's parser doesn't know `f(x: T)(y => z)`.
+- **Corrected 2026-12-28:** this said that one file in cromwell fails as both, because of `f(x: T)(y => z)`. We ran it again with the same versions: none of its 1,653 files does, and that code parses as both. The 13 that
+  fail as Scala 3 have `{ x: T => ... }`, without parentheses around `x: T`.
 - **Time:** 5 seconds for one file, and 16 for gitbucket.
 - **Versions:** the rule compiles with 0.14.0 and 0.14.10. 0.13.0, 0.12.1 and 0.11.1 give an error, as their parser is older.
 

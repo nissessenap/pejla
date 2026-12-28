@@ -25,6 +25,21 @@ case class Problem(metric: String, value: Int, limit: Int, position: Position, w
   override def categoryID: String = metric
 }
 
+/** pejla looks for copies, and not this rule. This is on a comment that accepts one, which hides it, so that Scalafix doesn't call the comment unused. */
+case class AcceptedCopy(position: Position) extends Diagnostic {
+  def message: String = "a copy is accepted here"
+  override def categoryID: String = "copy"
+}
+
+object AcceptedCopy {
+  // As Scalafix reads it.
+  private val Off = raw"\s?scalafix:off\s?(.*?)(?:;.*)?".r
+
+  def allIn(tokens: Tokens): List[AcceptedCopy] = tokens.toList.collect {
+    case c @ Token.Comment(Off(rules)) if rules.trim.split(raw"\s*,\s*").contains("Pejla.copy") => AcceptedCopy(c.pos)
+  }
+}
+
 /** One file, as pejla gives it to Scalafix as source. How to count is described in docs/reference/counting-rules.md. */
 class Pejla(limits: Limits) extends SyntacticRule("Pejla") {
   def this() = this(Limits())
@@ -47,7 +62,7 @@ class Pejla(limits: Limits) extends SyntacticRule("Pejla") {
       functions.flatMap(problems)
     })
     new Thread(null, task, "pejla", 1L << 30).start()
-    task.get().map(Patch.lint).asPatch
+    (task.get() ++ AcceptedCopy.allIn(doc.tokens)).map(Patch.lint).asPatch
   }
 
   private def write(list: Path, line: String): Unit = {

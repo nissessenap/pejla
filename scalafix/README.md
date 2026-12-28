@@ -28,6 +28,8 @@ In [Scalafix's own way](https://scalacenter.github.io/scalafix/docs/users/suppre
 
 A reason goes after a semicolon: `// scalafix:off Pejla.complexity; the parser needs it`. Without the semicolon, Scalafix reads the reason as names of rules, and the comment does nothing.
 
+`// scalafix:off Pejla.copy; reason` is for [copies](../docs/format.md#accepted-problems-in-scala), which pejla finds and not this rule. The rule only knows the name, so that Scalafix doesn't call the comment unused.
+
 Scalafix then says nothing about the problem. [The list](#the-list-for-pejla) still has its value.
 
 ## The list for pejla
