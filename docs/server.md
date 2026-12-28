@@ -136,8 +136,8 @@ The server checks, and refuses the report if any of them is wrong:
 **Two calls to GitHub are new,** see [decision 6](#decisions): the CLI asks for the token, and the server gets GitHub's public keys.
 We'd use [go-oidc](https://github.com/coreos/go-oidc) to check tokens, and not write that ourselves.
 
-**Tried on 2026-12-28 with the real GitHub,** with pejla at commit `92428a2`, on a laptop behind [ngrok](#trying-it-with-the-real-github). A run started by hand on main was stored. One on another branch got 403, and a made-up token 401.
-**Not tried:** a run started by a push, and the same job run again, as GitHub never started those runs, and we don't know why. Nor an owner that isn't in the list. Tests with a stand-in for GitHub cover the push and the owner.
+**Tried on 2026-12-28 with the real GitHub,** with pejla at commit `92428a2`, on a laptop behind [ngrok](#trying-it-with-the-real-github). A run started by a push to main was stored, and so was one started by hand. The same job run again replaced its own report.
+A run on another branch got 403, and so did an owner that isn't in the list. A made-up token got 401.
 
 ## How people log in
 
