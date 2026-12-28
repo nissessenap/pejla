@@ -13,7 +13,7 @@ import (
 	"github.com/NissesSenap/pejla/internal/git"
 )
 
-// All measures every Go, Scala and TypeScript file on disk in the repo that dir is in. Files that are broken don't stop it, but are in
+// All measures every file in the languages we know on disk in the repo that dir is in. Files that are broken don't stop it, but are in
 // Skipped, so the caller must look there before it says that all is well.
 func All(ctx context.Context, dir string) (*format.Report, error) {
 	root, names, err := git.Files(ctx, dir, suffixes()...)
@@ -31,7 +31,7 @@ func All(ctx context.Context, dir string) (*format.Report, error) {
 func whole(ctx context.Context, read []files.File, skipped []format.Skipped) (*format.Report, error) {
 	all := len(read) + len(skipped)
 	if all == 0 {
-		return nil, errors.New("found no Go, Scala or TypeScript files, and pejla checks nothing else yet")
+		return nil, errors.New("found no Go, Python, Scala or TypeScript files, and pejla checks nothing else yet")
 	}
 	report, err := measure(ctx, read, skipped)
 	if err != nil {

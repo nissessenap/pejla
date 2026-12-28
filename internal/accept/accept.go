@@ -9,9 +9,9 @@ import (
 // Word is what the comment starts with.
 const Word = "pejla:accept"
 
-// isComment is for one like // pejla:accept copy, conditional; reason. Without the semicolon it does nothing, so that no word
+// isComment is for one like // pejla:accept copy, conditional; reason, which starts with # in Python. Without the semicolon it does nothing, so that no word
 // of the reason is read as a name.
-var isComment = regexp.MustCompile(`(?s)^(?://|/\*)\s*` + Word + `\s+([\w-]+(?:\s*,\s*[\w-]+)*)\s*(?:;(.*?))?(?:\*/)?$`)
+var isComment = regexp.MustCompile(`(?s)^(?://|/\*|#)\s*` + Word + `\s+([\w-]+(?:\s*,\s*[\w-]+)*)\s*(?:;(.*?))?(?:\*/)?$`)
 
 // Comment is what one says.
 type Comment struct {

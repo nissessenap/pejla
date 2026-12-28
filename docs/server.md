@@ -216,8 +216,8 @@ score            = 1 + 9 / (1 + P / 10)    for one category, with its own costs
 score, the total = 1 + 9 / (1 + P / 20)    with the costs of all categories
 ```
 
-**What counts:** all code except tests, also accepted problems ([decision 5](#decisions)). A test is a file ending in `_test.go` in Go. For Scala it is a file under `src/test`, which is a guess. For TypeScript it is one ending in `.test`, `.spec` or `.cy` before `.ts`, or in a folder called `__tests__`. A copy costs
-once, in the first of its files that isn't a test. A repo without functions gets no score, and neither does a category that pejla doesn't measure in that language, such as file length in Scala.
+**What counts:** all code except tests, also accepted problems ([decision 5](#decisions)). A test is a file ending in `_test.go` in Go. For Scala it is a file under `src/test`, and for Python one in a folder called `test` or `tests`, or called `test_*.py`, `*_test.py` or `conftest.py`. For TypeScript it is one ending in `.test`, `.spec` or `.cy` before `.ts`, or in a folder called `__tests__`. Those are guesses. A copy costs
+once, in the first of its files that isn't a test. A repo without functions gets no score, and neither does a category that pejla doesn't measure in that language, such as file length in Python and Scala.
 
 The numbers from 2026-12-27, before pejla could find copies. With those, on 2026-12-28, the totals were 5.4, 4.5 and 3.9, and the categories the same:
 
@@ -330,7 +330,7 @@ export PEJLA_DATABASE_URL='postgres://pejla:pejla@127.0.0.1:5432/pejla?sslmode=d
 pejla serve --local
 ```
 
-Then, in another terminal and in any repo with Go, Scala or TypeScript code:
+Then, in another terminal and in any repo with Go, Python, Scala or TypeScript code:
 
 ```sh
 PEJLA_SERVER=http://localhost:8080 pejla report
@@ -396,7 +396,7 @@ In the repo, add [the workflow](#what-the-cli-sends-and-when) with `workflow_dis
 
 ## Privacy
 
-- **Sent:** names of files and functions, the types of parameters as they are written in the code, numbers, and the reasons for accepting problems, and [who changed each file](#what-the-cli-sends-and-when). For a private repo that can still say something about the business, so treat the database like the code's own names.
+- **Sent:** names of files and functions, the types of parameters as they are written in the code (in Python without the values in `Literal[...]` and `Annotated[...]`, unless they are imported with another name), numbers, and the reasons for accepting problems, and [who changed each file](#what-the-cli-sends-and-when). For a private repo that can still say something about the business, so treat the database like the code's own names.
 - **Never sent:** code, linter messages, commit messages, email addresses, or who wrote which line.
 - **Names of people** are personal data, so tell those who work in the repos that they are sent. Only those from each repo's latest report are kept, and they are gone when a report no longer has them.
   Everyone who can open the pages sees them. They say who to ask about a file, and are not a measure of anyone's work. A backup can have older ones.

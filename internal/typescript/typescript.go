@@ -40,7 +40,7 @@ var (
 
 // Generated says if the file says so itself.
 func Generated(code []byte) bool {
-	return isGenerated.Match(topComments.Find(bytes.TrimPrefix(code, []byte("\ufeff"))))
+	return isGenerated.Match(topComments.Find(bytes.TrimPrefix(code, []byte(files.ByteOrderMark))))
 }
 
 func read(file files.File) (*measure.File, error) {
@@ -74,8 +74,8 @@ func parse(file files.File) (*source, error) {
 		kind = tsc.ScriptKindTSX
 	}
 	s := &source{code: string(file.Code), starts: []int{0}}
-	if strings.HasPrefix(s.code, "\ufeff") { // no editor counts it as a character
-		s.starts[0] = len("\ufeff")
+	if strings.HasPrefix(s.code, files.ByteOrderMark) { // no editor counts it as a character
+		s.starts[0] = len(files.ByteOrderMark)
 	}
 	for i := range len(s.code) {
 		if s.code[i] == '\n' {

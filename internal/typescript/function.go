@@ -101,7 +101,7 @@ func (f function) statement() *tsc.Node {
 		n = holder
 	}
 	for n.Parent != nil && (n.Kind == tsc.KindVariableDeclaration || n.Kind == tsc.KindVariableDeclarationList) {
-		if list := n.Parent; list.Kind == tsc.KindVariableDeclarationList && children(list)[0] != n { // const a = 1, f = ...
+		if list := n.Parent; list.Kind == tsc.KindVariableDeclarationList && list.AsVariableDeclarationList().Declarations.Nodes[0] != n { // const a = 1, f = ...
 			break
 		}
 		n = n.Parent

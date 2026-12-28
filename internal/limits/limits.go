@@ -30,6 +30,15 @@ var TypeScript = []Limit{
 	{format.FileLength, 1000},
 }
 
+// Python has none for the length of a file yet, as that is not measured.
+var Python = []Limit{
+	{format.Complexity, 9},
+	{format.Nesting, 4},
+	{format.Arguments, 5},
+	{format.Length, 70},
+	{format.Conditional, 2},
+}
+
 // Scala has none for the length of a file yet, as that is not measured.
 var Scala = []Limit{
 	{format.Complexity, 9},

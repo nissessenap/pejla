@@ -371,6 +371,9 @@ func TestLongLine(t *testing.T) {
 	if got := functions[len(functions)-1].Column; got != 22+19_999*10 {
 		t.Errorf("got %d", got)
 	}
+	if n := len(measureCode(t, "const a = 1"+strings.Repeat(", b = () => 1", 20_000)).Functions); n != 20_000 {
+		t.Errorf("got %d", n)
+	}
 }
 
 // Code that a program wrote must not take all of the stack or time.

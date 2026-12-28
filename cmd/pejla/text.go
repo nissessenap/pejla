@@ -2,11 +2,11 @@ package main
 
 import (
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/NissesSenap/pejla/internal/format"
+	"github.com/NissesSenap/pejla/internal/python"
 	"github.com/NissesSenap/pejla/internal/scala"
 )
 
@@ -105,11 +105,16 @@ func leftOut(r *format.Report, shown int) string {
 	if len(linters) > 0 {
 		fmt.Fprintf(&b, "Measured with %s.\n", strings.Join(linters, " and "))
 	}
-	if slices.ContainsFunc(r.Linters, func(l format.Linter) bool { return l.Name == scala.Language.Parser }) {
-		b.WriteString("Not checked yet: the length of Scala files.\n")
+	for _, l := range r.Linters {
+		if name := withoutFileLength[l.Name]; name != "" {
+			fmt.Fprintf(&b, "Not checked yet: the length of %s files.\n", name)
+		}
 	}
 	return b.String()
 }
+
+// withoutFileLength has the languages where that isn't measured, by what reads them.
+var withoutFileLength = map[string]string{python.Language.Parser: "Python", scala.Language.Parser: "Scala"}
 
 // brokenFiles names them here too, as the errors are not in the job summary on GitHub.
 func brokenFiles(skipped []format.Skipped) string {
