@@ -17,7 +17,6 @@ import (
 	"testing"
 
 	"github.com/NissesSenap/pejla/internal/files"
-	"github.com/NissesSenap/pejla/internal/syntax"
 )
 
 // These compare with Scalafix, which has a real Scala parser, and our rule for it in the folder scalafix. pejla itself
@@ -147,7 +146,7 @@ func compare(t *testing.T, all []files.File, known map[string]string) (onlyUs in
 // pejla gives what we count in each file, and which lines have code.
 func pejla(t *testing.T, all []files.File) (map[string][]listed, map[string]map[int]bool, map[string]error) {
 	t.Helper()
-	report, broken, err := Measure(t.Context(), all)
+	report, broken, err := Language.Measure(t.Context(), all)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,16 +165,11 @@ func addLines(t *testing.T, all []files.File, ours map[string][]listed) map[stri
 		if ours[file.Name] == nil {
 			continue
 		}
-		prepared, err := prepare(file.Code)
+		root, err := parse(file.Code)
 		if err != nil {
 			t.Fatal(err)
 		}
-		root, err := syntax.Parse(language, file.Code, prepared)
-		if err != nil {
-			t.Fatal(err)
-		}
-		code[file.Name] = map[int]bool{}
-		root.CodeLines(code[file.Name])
+		_, code[file.Name] = root.Lines()
 		for i, f := range functionsIn(root) {
 			_, lines := f.measure()
 			maps.DeleteFunc(lines, func(_ string, line int) bool { return line == 0 })

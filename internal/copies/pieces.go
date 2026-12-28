@@ -37,3 +37,14 @@ func (l Language) Pieces(code string) ([]Piece, error) {
 	}
 	return all, nil
 }
+
+// Bracket is 1 if it opens one, -1 if it closes one, and else 0.
+func (p Piece) Bracket() int {
+	switch p.Text {
+	case "(", "[", "{":
+		return 1
+	case ")", "]", "}":
+		return -1
+	}
+	return 0
+}

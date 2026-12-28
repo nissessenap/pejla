@@ -19,6 +19,7 @@ const Version = 1
 const (
 	categoryScale = 10
 	totalScale    = 20
+	fileScale     = 4
 )
 
 // Categories are in the order that they are shown.
@@ -178,6 +179,15 @@ type Measured struct {
 	Commits int // in the last 12 months
 	// Problems are those that nobody accepted. A copy counts in all of its files, unlike in ToFix.
 	Problems int
+}
+
+// OfFile is from 1 to 10, like that of a repo, but the size of the file doesn't matter. The problems are all in it, also accepted ones.
+func OfFile(problems []format.Problem) float64 {
+	sum := 0.0
+	for _, p := range problems {
+		sum += cost(p)
+	}
+	return 1 + 9/(1+sum/fileScale)
 }
 
 // Files gives all of them, and first those that change most.

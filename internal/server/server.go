@@ -39,6 +39,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /{$}", guarded(s.repos))
 	mux.HandleFunc("GET /repos/{id}", guarded(s.repo))
+	mux.HandleFunc("GET /repos/{id}/file", guarded(s.file))
 	mux.HandleFunc("GET /style.css", guarded(style))
 	return mux
 }

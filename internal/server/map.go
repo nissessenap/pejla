@@ -19,6 +19,7 @@ const (
 	outlined   = 5    // how many of the files to fix first stand out on the map
 	labelFrom  = 75   // the radius of the smallest folder or file with its name on the map
 	labelWidth = 13   // of one letter, about
+	edge       = 20   // above and below the circles, with room for a name
 	labelDown  = 8    // from the top of a folder, or the middle of a file
 )
 
@@ -44,7 +45,7 @@ func (s scale) level(n int) int {
 
 // fileMap shows the files of a repo, or of one of its folders, as circles.
 type fileMap struct {
-	Size    int
+	frame
 	By      string
 	Choices []link   // of scales
 	Path    []link   // to the folders that this one is in, and itself
@@ -66,23 +67,30 @@ type spot struct {
 	LabelY                   float64
 	Level                    int  // of the colour
 	First                    bool // one of those to fix first
-	Lines, Commits, Problems int
-	value                    int // Commits or Problems, whichever the colour shows
+	Lines, Commits, Problems int  // of a file
+	value                    int  // Commits or Problems, whichever the colour shows
+}
+
+// view is what the address of a map says.
+type view struct {
+	Repo       int64
+	Folder, By string
 }
 
 // mapOf gives nil if there are no files in the folder.
-func mapOf(files []score.Measured, toFix []score.File, folder, by string) *fileMap {
+func mapOf(files []score.Measured, toFix []score.File, v view) *fileMap {
+	folder := v.Folder
 	files = within(files, folder)
 	if len(files) == 0 {
 		return nil
 	}
 	chosen := scales[0]
 	for _, s := range scales {
-		if s.By == by {
+		if s.By == v.By {
 			chosen = s
 		}
 	}
-	m := &fileMap{Size: mapSize, By: chosen.By, Path: pathTo(folder, chosen.By), Legend: chosen.legend(), Hidden: max(0, len(files)-mostOnMap)}
+	m := &fileMap{By: chosen.By, Path: pathTo(folder, chosen.By), Legend: chosen.legend(), Hidden: max(0, len(files)-mostOnMap)}
 	for _, s := range scales {
 		choice := link{Name: s.Name}
 		if s.By != chosen.By {
@@ -91,6 +99,9 @@ func mapOf(files []score.Measured, toFix []score.File, folder, by string) *fileM
 		m.Choices = append(m.Choices, choice)
 	}
 	m.Files = spotsOf(files, toFix, chosen)
+	for i, f := range m.Files {
+		m.Files[i].To = fileLink(v.Repo, f.Name)
+	}
 	m.hide(folder)
 	m.draw()
 	return m
@@ -143,14 +154,13 @@ func within(files []score.Measured, folder string) []score.Measured {
 
 // spotsOf gives the files, without their places on the map.
 func spotsOf(files []score.Measured, toFix []score.File, colours scale) []spot {
-	links := linksTo(toFix)
 	most := map[string]bool{}
 	for _, f := range toFix[:min(outlined, len(toFix))] {
 		most[f.Name] = f.Commits > 0
 	}
 	spots := make([]spot, 0, len(files))
 	for _, f := range files {
-		s := spot{Name: f.Name, To: links[f.Name], First: most[f.Name], Lines: f.Lines, Commits: f.Commits, Problems: f.Problems, value: f.Commits}
+		s := spot{Name: f.Name, First: most[f.Name], Lines: f.Lines, Commits: f.Commits, Problems: f.Problems, value: f.Commits}
 		if colours.By == "problems" {
 			s.value = f.Problems
 		}
@@ -158,22 +168,6 @@ func spotsOf(files []score.Measured, toFix []score.File, colours scale) []spot {
 		spots = append(spots, s)
 	}
 	return spots
-}
-
-// linksTo says where on the page the problems of a file are. A copy is only listed for one of its files, so the others link there.
-func linksTo(toFix []score.File) map[string]string {
-	links := map[string]string{}
-	for i, f := range slices.Backward(toFix) { // so that the first one wins
-		for _, p := range f.Problems {
-			for _, place := range p.Places {
-				links[place.File] = "#" + fixID(i)
-			}
-		}
-	}
-	for i, f := range toFix {
-		links[f.Name] = "#" + fixID(i)
-	}
-	return links
 }
 
 func (m *fileMap) draw() {
@@ -184,29 +178,39 @@ func (m *fileMap) draw() {
 		files[i], byName[f.Name] = bubbles.File{Path: f.Name, Size: f.Lines}, f
 	}
 	root := bubbles.Draw(files, mapSize/2)
-	var walk func(folder *bubbles.Bubble)
-	walk = func(folder *bubbles.Bubble) {
-		for _, b := range folder.Inside {
-			if len(b.Inside) == 0 {
-				f := byName[b.Path]
-				f.Circle = rounded(b.Circle)
-				f.label(b.Y)
-				continue
-			}
-			s := spot{Circle: rounded(b.Circle), Name: b.Path, To: mapLink(b.Path, m.By)}
-			if len(b.Inside) > 1 { // otherwise the name of the file says enough
-				s.label(b.Y - b.R)
-			}
-			m.Folders = append(m.Folders, s)
-			walk(b)
+	m.frame = frameOf(root)
+	for b := range root.All() {
+		if len(b.Inside) == 0 {
+			f := byName[b.Path]
+			f.Circle = rounded(b.Circle)
+			f.label(b.Y, labelWidth)
+			continue
 		}
+		s := spot{Circle: rounded(b.Circle), Name: b.Path, To: mapLink(b.Path, m.By)}
+		if len(b.Inside) > 1 { // otherwise the name of the file says enough
+			s.label(b.Y-b.R, labelWidth)
+		}
+		m.Folders = append(m.Folders, s)
 	}
-	walk(root)
 }
 
-func (s *spot) label(y float64) {
+// frame is the part of the drawing that has something in it. It always has the full width.
+type frame struct {
+	Width       int
+	Top, Height float64
+}
+
+func frameOf(root *bubbles.Bubble) frame {
+	top, bottom := float64(mapSize), 0.0
+	for _, b := range root.Inside {
+		top, bottom = min(top, b.Y-b.R), max(bottom, b.Y+b.R)
+	}
+	return frame{mapSize, tenth(top - edge), tenth(bottom - top + 2*edge)}
+}
+
+func (s *spot) label(y float64, letter int) {
 	if s.R >= labelFrom {
-		s.Label, s.LabelY = shortened(path.Base(s.Name), int(2*s.R/labelWidth)), tenth(y+labelDown)
+		s.Label, s.LabelY = shortened(path.Base(s.Name), int(2*s.R)/letter), tenth(y+labelDown)
 	}
 }
 
@@ -252,4 +256,8 @@ func pathTo(folder, by string) []link {
 
 func mapLink(folder, by string) string {
 	return "?" + url.Values{"in": {folder}, "by": {by}}.Encode() + "#map"
+}
+
+func fileLink(repo int64, name string) string {
+	return fmt.Sprintf("/repos/%d/file?%s", repo, url.Values{"path": {name}}.Encode())
 }

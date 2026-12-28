@@ -45,9 +45,8 @@ func TestCodeLines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lines := map[int]bool{}
-	root.CodeLines(lines)
-	if got := fmt.Sprint(slices.Sorted(maps.Keys(lines))); got != "[1 4 5 6 8 9]" {
+	comments, lines := root.Lines()
+	if got := fmt.Sprint(slices.Sorted(maps.Keys(comments)), slices.Sorted(maps.Keys(lines))); got != "[3 7 8] [1 4 5 6 8 9]" {
 		t.Errorf("got %s", got)
 	}
 }

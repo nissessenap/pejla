@@ -39,8 +39,8 @@ var languages = []language{
 	},
 	{
 		suffix: ".scala", excluded: func(string) bool { return false },
-		measure: scala.Measure,
-		copies:  copies.Scala, generated: func([]byte) bool { return false }, acceptsCopies: scala.AcceptsCopies,
+		measure: scala.Language.Measure,
+		copies:  copies.Scala, generated: func([]byte) bool { return false }, acceptsCopies: scala.Language.AcceptsCopies,
 	},
 }
 

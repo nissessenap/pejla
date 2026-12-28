@@ -12,7 +12,7 @@ import (
 
 func acceptsCopies(t *testing.T, code string) func(first, last int) *format.Accepted {
 	t.Helper()
-	accepted, err := AcceptsCopies(files.File{Name: "a.scala", Code: []byte(code)})
+	accepted, err := Language.AcceptsCopies(files.File{Name: "a.scala", Code: []byte(code)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func TestAcceptsCopies(t *testing.T) {
 			t.Errorf("%s: got %s, want %s", name, got, c.want)
 		}
 	}
-	if _, err := AcceptsCopies(files.File{Code: []byte("/* pejla:accept copy")}); err == nil {
+	if _, err := Language.AcceptsCopies(files.File{Code: []byte("/* pejla:accept copy")}); err == nil {
 		t.Error("a comment that never ends is not an error")
 	}
 }
