@@ -1,8 +1,8 @@
 # The format
 
-**Built for Go and Scala.** The rest is planned. Every linter's output is turned into this. The CLI, the server and the UI know only this format, and not the linters.
+**Built for Go and Scala.** The rest is planned. What revive and our own rules find is turned into this. The CLI, the server and the UI know only this format, and not where it comes from.
 
-It has the linters that ran, the functions with their values, the problems, and the files that were skipped. This is what `pejla report` sends,
+It has the linters and parsers that were used, the functions with their values, the problems, and the files that were skipped. This is what `pejla report` sends,
 together with the commit and [how often each file changed](server.md#what-the-cli-sends-and-when).
 
 ```json
@@ -90,7 +90,7 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 
 - **A report lists all functions,** also healthy ones. Hotspots, the score and a later comparison with main need their values. [A review](#what-a-review-shows) of a change only lists those that
   were touched, so it must not be sent to the server.
-- **0 means measured, and none.** Linters say nothing about a 0, so pejla fills it in when the linter covers the function. A value that nothing measured is left out.
+- **0 means measured, and none.** revive says nothing about a 0, so pejla fills it in when revive covers the function. A value that nothing measured is left out.
 - **Accepted problems are always included.** The CLI and the UI choose if they are shown.
 - **One problem for each rule and function,** with the highest value, also when several blocks or conditions in it are at the limit or over. For copied code, each group of copies is a problem of its own.
 - **A problem is accepted when all its places are.** For copied code, that means every copy. For several blocks or conditions in one function, all that are at the limit or over.
@@ -139,8 +139,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 |---|---|---|---|
 | Go | revive, built in, with limit 0, but 1 for `length` and `file-length`, as 0 turns those off. For nesting, one rule for each level | Go's parser | Go's parser finds the comments |
 | Scala | pejla, from the tree that tree-sitter-scala gives. Not `cognitive` or `file-length` yet | The same tree | pejla's own comment, for all rules |
-| Python | ruff with low limits, complexipy | complexipy | ruff `--ignore-noqa` and complexipy `--no-ignore`, compared with a normal run. pejla reads the reason from the line |
-| TypeScript | eslint with limit 0 | `max-lines-per-function` counts every line, so the last line can be worked out | In the output, with the reason |
+| Python and TypeScript, planned | pejla, as for Scala | The parser's tree | pejla's own comment, for all rules |
 
 - **`copy`** comes from pejla's own check. The rules are in [counting rules](reference/counting-rules.md#copied-code).
 - **`length` 1, and `arguments` without names,** come from Go's parser. revive can't give a length of 1, and counts `func f(int, string)` as 0 arguments.
@@ -164,11 +163,8 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 - **Go functions kept in a variable** (`var run = func() {...}`) only get `nesting` and `conditional`, as revive doesn't measure the rest. Functions inside another
   value, such as `&cobra.Command{Run: func() {...}}`, are not listed. Their `nesting` and `conditional` problems are, without `function` and with the lines of the inner one, so
   a review shows them when anything in the file changed.
-- **Python:** complexipy doesn't list a function inside another, so its problems land on the outer one.
-- **TypeScript:** an arrow function with arguments on several lines gets the wrong lines, as eslint points at the `=>`. A function that is called where it is
-  written gets no length.
 
-The last two are for when we build those languages. A parser would solve both. There are more, see [the check on real projects](reference/format-check.md).
+What to think of for Python and TypeScript is in [the check on real projects](reference/format-check.md).
 
 ## Accepted problems in Go
 

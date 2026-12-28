@@ -285,7 +285,7 @@ With 50 repos that have 5,000 reports each, getting the numbers for the first pa
   | `PEJLA_BRANCHES` | Other branches for some repos, by ID: `123=master,456=trunk`. `gh api repos/OWNER/NAME --jq .id` gives the ID |
   | `PEJLA_LISTEN` | Where to listen, if it isn't `127.0.0.1:8080` |
 
-- **Image:** `ghcr.io/nissessenap/pejla:TAG`, from the first release on, for Linux on Intel and ARM. TAG is the release's, and there is no `latest`. GitHub makes a new package private, so make it public in its settings after the first release, or log in to pull it. Run it with the argument `serve`. It has no git, so the other commands don't work in it.
+- **Image:** `ghcr.io/nissessenap/pejla:TAG`, for Linux on Intel and ARM. TAG is the release's, such as `0.1.0`, and there is no `latest`. Anyone can pull it, without logging in. Run it with the argument `serve`. It has no git, so the other commands don't work in it.
 - **In Kubernetes,** run oauth2-proxy in the same pod as pejla. pejla can then keep listening on `127.0.0.1`, so the proxy is the only way in. Give the proxy `--http-address=0.0.0.0:4180`, so that the cluster can reach it.
   Use `/healthz` on the proxy's port as the readiness probe, but not as a liveness probe: it fails when the database is down, and a restart doesn't help then.
   Use one replica and the strategy `Recreate`, as the old server must stop before the new one starts. Not tried yet.

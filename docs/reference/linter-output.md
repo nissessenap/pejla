@@ -1,5 +1,7 @@
 # Linter output
 
+**Since then:** pejla only uses revive, and [has its own rules](../architecture.md#decided) for other languages. The rest is kept as history, and for tests that compare with a linter.
+
 What linters really print, as a start for the shared format. Run on small test files in
 December 2026, with the configs in [linter setup](linter-setup/README.md). Shortened to the fields that matter.
 

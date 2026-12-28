@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 664" width="480" height="664" role="img" aria-labelledby="title desc">
+  <title id="title">Where pejla runs</title>
+  <desc id="desc">On your laptop, a coding agent with the skill, or you, run pejla review. After a push, the repo's CI runs pejla review on the pull request, and pejla report after the merge to main. The report sends numbers, never code, to pejla serve on your own server, which saves them in Postgres. People see there what to fix first.</desc>
+  <style>
+    text { font-family: -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 17px; fill: #f0f6fc }
+    .name { font-weight: 600; text-anchor: middle }
+    .sub { font-size: 15px; fill: #9198a1; text-anchor: middle }
+    .group { fill: #151b23; stroke: #656c76; stroke-dasharray: 5 4 }
+    .box { fill: #0d1117; stroke: #656c76; stroke-width: 1.5 }
+    .arrow { stroke: #4493f8; stroke-width: 2.5; fill: none; marker-end: url(#head) }
+    .head, .dot { fill: #4493f8 }
+    .num { font-weight: 700; text-anchor: middle; fill: #0d1117 }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head" d="M0 0 10 5 0 10z"/></marker>
+  </defs>
+  <rect width="480" height="664" rx="8" fill="#0d1117"/>
+  <rect class="group" x="12" y="12" width="456" height="138" rx="10"/>
+  <text x="28" y="39">Your laptop</text>
+  <rect class="box" x="24" y="54" width="184" height="76" rx="8"/>
+  <text class="name" x="116" y="87">You, or an agent</text>
+  <text class="sub" x="116" y="110">with the skill</text>
+  <rect class="box" x="272" y="54" width="184" height="76" rx="8"/>
+  <text class="name" x="364" y="87">pejla review</text>
+  <text class="sub" x="364" y="110">what you changed</text>
+  <path class="arrow" d="M208 92H270"/>
+  <rect class="group" x="12" y="206" width="456" height="138" rx="10"/>
+  <text x="272" y="233">The repo's CI</text>
+  <rect class="box" x="24" y="248" width="184" height="76" rx="8"/>
+  <text class="name" x="116" y="281">pejla review</text>
+  <text class="sub" x="116" y="304">on the pull request</text>
+  <rect class="box" x="272" y="248" width="184" height="76" rx="8"/>
+  <text class="name" x="364" y="281">pejla report</text>
+  <text class="sub" x="364" y="304">on main</text>
+  <path class="arrow" d="M116 130V246"/>
+  <text x="136" y="185">push</text>
+  <path class="arrow" d="M208 286H270"/>
+  <text x="214" y="276">merge</text>
+  <rect class="group" x="12" y="400" width="456" height="138" rx="10"/>
+  <text x="28" y="427">Your server, if you want one</text>
+  <rect class="box" x="24" y="442" width="184" height="76" rx="8"/>
+  <text class="name" x="116" y="475">Postgres</text>
+  <text class="sub" x="116" y="498">all reports</text>
+  <rect class="box" x="272" y="442" width="184" height="76" rx="8"/>
+  <text class="name" x="364" y="475">pejla serve</text>
+  <text class="sub" x="364" y="498">checks, shows pages</text>
+  <path class="arrow" d="M364 324V440"/>
+  <text x="384" y="366">numbers,</text>
+  <text x="384" y="386">no code</text>
+  <path class="arrow" d="M272 480H210"/>
+  <rect class="box" x="272" y="590" width="184" height="50" rx="8"/>
+  <text class="name" x="364" y="621">People</text>
+  <path class="arrow" d="M364 518V588"/>
+  <text x="20" y="621">What should we fix first?</text>
+</svg>

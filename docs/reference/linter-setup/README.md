@@ -1,6 +1,6 @@
 # Linter setup
 
-Configs from a test on 2026-12-23. They are a starting point, not what pejla ships.
+Configs from a test on 2026-12-23. They are not what pejla ships: it only uses revive, and [has its own rules](../../architecture.md#decided) for other languages.
 
 **How it was done:** one small file for each language with one example of each problem, then every linter on it, in containers. We
 noted hit or miss. The table shows the tools that hit. The test files are not saved here. Nearly one example for each problem, so this shows what a tool *can* find, not how often it is right.
