@@ -25,8 +25,10 @@ const (
 
 const usage = `pejla review --base <ref> lists the problems in the Go and Scala functions that a change touched.
 pejla review --all lists the problems in the whole repo.
+pejla report sends the numbers for the last commit, and never code, to your own server. See pejla report --help.
+pejla serve is that server. See pejla serve --help.
 
-Both read the files on disk, also those not yet added to git. --base compares them with the commit where HEAD left <ref>.
+Both kinds of review read the files on disk, also those not yet added to git. --base compares them with the commit where HEAD left <ref>.
 Copied code is listed with --base if the change touched one of the copies.
 
 Exit code: 0, or 1 for problems with --fail, or 2 when something could not be checked.
@@ -37,8 +39,6 @@ If a file that it looks at can't be parsed, the others are still reviewed, but t
 func main() {
 	// So that an interrupted run stops git too.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	// Not everything looks at ctx, so don't wait for long.
-	context.AfterFunc(ctx, func() { time.Sleep(3 * time.Second); os.Exit(exitError) })
 	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
 	stop()
 	os.Exit(code)
@@ -51,7 +51,6 @@ type options struct {
 
 func parseArgs(args []string, stderr io.Writer) (options, error) {
 	var o options
-	// ponytail: no CLI framework until there is more than one subcommand.
 	flags := flag.NewFlagSet("pejla review", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	flags.Usage = func() { fmt.Fprint(stderr, usage); flags.PrintDefaults() }
@@ -64,11 +63,6 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 	// Problems are a warning by default, so that turning pejla on breaks no CI. Errors always fail.
 	flags.BoolVar(&o.fail, "fail", false, "exit with 1 when there are problems")
 
-	if len(args) > 0 && args[0] == "review" {
-		args = args[1:]
-	} else if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		return o, fmt.Errorf("unknown command %q, only review exists", args[0])
-	}
 	if err := flags.Parse(args); err != nil {
 		return o, err
 	}
@@ -96,6 +90,28 @@ func given(flags *flag.FlagSet, name string) bool {
 }
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	command := "review"
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		command, args = args[0], args[1:]
+	}
+	if command != "serve" { // which finishes what it is doing first
+		// Not everything looks at ctx, so don't wait for long.
+		stop := context.AfterFunc(ctx, func() { time.Sleep(3 * time.Second); os.Exit(exitError) })
+		defer stop()
+	}
+	switch command {
+	case "review":
+		return runReview(ctx, args, stdout, stderr)
+	case "report":
+		return runReport(ctx, args, stdout, stderr)
+	case "serve":
+		return runServe(ctx, args, stdout, stderr)
+	}
+	fmt.Fprintf(stderr, "pejla: unknown command %q, only review, report and serve exist\n", command)
+	return exitError
+}
+
+func runReview(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	o, err := parseArgs(args, stderr)
 	if errors.Is(err, flag.ErrHelp) {
 		return exitOK
@@ -143,28 +159,14 @@ func reviewTo(ctx context.Context, w io.Writer, o options) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	return len(shown), notChecked(report)
+	return len(shown), report.Complete()
 }
 
-// notChecked gives an error if any file is broken, so that a review without all files never passes.
-func notChecked(report *format.Report) error {
-	var all []string
-	for _, s := range report.Skipped {
-		if s.Reason == format.Broken {
-			all = append(all, s.Err.Error())
-		}
-	}
-	if len(all) == 0 {
-		return nil
-	}
-	return fmt.Errorf("could not check everything: %s", strings.Join(all, "; "))
-}
-
-func writeJSON(w io.Writer, report *format.Report) error {
+func writeJSON(w io.Writer, value any) error {
 	out := json.NewEncoder(w)
 	out.SetEscapeHTML(false)
 	out.SetIndent("", "  ")
-	return out.Encode(report)
+	return out.Encode(value)
 }
 
 func measure(ctx context.Context, o options) (*format.Report, error) {

@@ -4,7 +4,7 @@ A design for `pejla report` and `pejla serve`. They should answer one question: 
 The [architecture](architecture.md#from-repos-to-the-server) has the whole plan.
 
 **Decided:** repos prove who they are with [GitHub OIDC](#how-a-repo-proves-who-it-is), metrics leave the repo but code never does, and the six choices under [Decisions](#decisions). **Everything else here is planned.** A **guess** is
-something we haven't tested. The server isn't built yet, and a person says when to start.
+something we haven't tested. **State:** all of the first version is built, but not tried with real tokens and logins from GitHub.
 
 We built a throwaway version first, with tokens instead of OIDC, and ran it on cobra, caddy and prometheus. [What it taught us](#what-the-first-try-taught-us) is at the end.
 
@@ -57,7 +57,8 @@ These are planned:
 
 - **`report`** is [the format](format.md), for every function in the repo. It is measured on the commit, not on the files on disk.
 - **`time`** is the commit's committer date.
-- **`churn`** is how many commits on main touched a file, for each of the last 12 months. A merged branch counts once, and a renamed file keeps its count. It has only files that are in `report`.
+- **`churn`** is how many commits on main touched a file, for each of the last 12 months. A merged branch counts once, and a renamed file keeps its count, unless one commit moved and edited more than 10,000 files. It has only files that are in `report`.
+  Months are in UTC. A commit dated in the future counts for this month.
   The server adds up this month and the 11 before it, counted from today. So the numbers go down over time in a repo that nobody touches.
 - `format` covers the whole document. A server that gets a newer one than it knows answers "update the server", so **update the server before the CLI**.
 
@@ -70,8 +71,9 @@ again when main is rewritten. git keeps the history, so we can send more of it t
 - there is no code in a language that pejla measures, as an empty report would look healthy
 - a file can't be parsed, or git fails. So one such file keeps the whole repo's numbers old until it is fixed
 - it doesn't run in GitHub Actions with `id-token: write`
+- `PEJLA_SERVER` is missing, or doesn't start with `https://`
 
-If the server doesn't answer, or refuses the report, that is an error too. A few tries are made first. The next push sends everything again, so a lost report only leaves a gap in the trend.
+If the server doesn't answer, or refuses the report, that is an error too. If there is no answer, or one that says that the server has a problem, it tries again up to three times, for at most 5 minutes. The next push sends everything again, so a lost report only leaves a gap in the trend.
 
 `pejla report --dry-run` writes the document and sends nothing. It works everywhere, so anyone can see what would leave the repo.
 
@@ -168,12 +170,12 @@ A guess: a GitHub App that may only read metadata is enough. pejla would then ca
 
 | Table | One row for | Has |
 |---|---|---|
-| `repos` | Each repo | GitHub's ID, and the name. If two have the same name, the one that sent last has it |
+| `repos` | Each repo | GitHub's ID, and the name. If two have the same name, the one that sent last has it. Also the number of functions and the [cost](#the-score) for each category, from the latest report |
 | `reports` | Each repo and commit | `run_id` and `run_attempt`, time, and the whole document as `jsonb` |
-| `files` | Each file in a repo's latest report | If it is a test, number of functions, problems, [cost](#the-score) for each category with and without accepted problems, and commits for each month. Copies are kept apart, as [the order](#how-the-answer-is-shown) and the score count them on different files |
+| `files` | Each file with something to fix in a repo's latest report, without tests | The cost of the problems that nobody accepted, and commits for each month. A copy is in [one of its files](#how-the-answer-is-shown) |
 
-- **The whole document is kept.** The rest can be worked out from it again, so the score can change without asking every repo to send again. A later `pejla review` that says new, worse or existing needs the functions too.
-- **`files` only has the latest,** so the page is fast however long the history gets.
+- **The whole document is kept.** The rest can be worked out from it again, so the score can change without asking every repo to send again. The server does that by itself when it starts with a new formula. A later `pejla review` that says new, worse or existing needs the functions too.
+- **`repos` and `files` only have the latest,** so the first page is fast however long the history gets. The page for a repo comes from its latest report.
 - **The same commit again** replaces the first one, as a newer pejla can measure something else. A run with a lower `run_id` or `run_attempt` never replaces a higher one.
 - **One report is stored completely or not at all,** and one at a time for each repo.
 - **Nothing is deleted.** Prometheus, with 10,000 functions, takes 0.6 MB for each report, or 3 GB in a year with 20 merges every working day. Most repos are much smaller. Cleaning up is easy to add, but
@@ -186,9 +188,10 @@ A guess: a GitHub App that may only read metadata is enough. pejla would then ca
 |---|---|---|
 | `PUT /api/v1/report` | A repo, with its token from GitHub | 204 |
 | `GET /` and `GET /repos/{id}` | People, after [the login proxy](#how-people-log-in) | [The pages](#how-the-answer-is-shown) |
+| `GET /style.css` | The same | How the pages look |
 | `GET /healthz` | Anyone | 200 if the database answers |
 
-Errors in `/api` are `{"error": "…"}`: 400 for a report that breaks the format, 401 for a bad token, 403 for a repo, branch or event that isn't allowed, and 413 for a report over 64 MB, also when it is that large only after gzip is undone.
+Errors in `/api` are `{"error": "…"}`: 400 for a report that breaks the format, 401 for a bad token, 403 for a repo, branch or event that isn't allowed, 503 if GitHub's keys can't be fetched, and 413 for a report over 64 MB, also when it is that large only after gzip is undone. More than a million functions, problems and files together is a 400.
 The token is checked before the report is read.
 
 **The server checks the whole document.** Unknown fields, rules and reasons for skipping a file are refused, so that code isn't sent by mistake. A report with a [`broken`](format.md) file is refused too, as it isn't complete. If a place names a function, that one must be in the list. Names, and the reasons for accepting, can be any text.
@@ -209,7 +212,7 @@ score, the total = 1 + 9 / (1 + P / 20)    with the costs of all categories
 **What counts:** all code except tests, also accepted problems ([decision 5](#decisions)). A test is a file ending in `_test.go` in Go. For Scala it is a file under `src/test`, which is a guess. A copy costs
 once, in the first of its files that isn't a test. A repo without functions gets no score, and neither does a category that pejla doesn't measure in that language, such as file length in Scala.
 
-The numbers from 2026-12-27, before pejla could find copies. With those the totals will be lower:
+The numbers from 2026-12-27, before pejla could find copies. With those, on 2026-12-28, the totals were 5.4, 4.5 and 3.9, and the categories the same:
 
 | Repo | Total | Complexity | Nesting | Arguments | Length | Conditional | File length |
 |---|---|---|---|---|---|---|---|
@@ -227,41 +230,52 @@ The numbers from 2026-12-27, before pejla could find copies. With those the tota
 
 One page for each level, made on the server without JavaScript. This is the first page, with real numbers:
 
-> | Repo | Score | Worst category | Start with |
-> |---|---|---|---|
-> | prometheus/prometheus | 4.8 | Complexity 4.4 | promql/engine.go, cmd/prometheus/main.go, promql/functions.go |
-> | caddyserver/caddy | 4.0 | Complexity 3.6 | modules/caddyhttp/reverseproxy/reverseproxy.go, caddyconfig/httpcaddyfile/httptype.go, modules/caddyhttp/server.go |
-> | spf13/cobra | 5.5 | Complexity 6.0 | completions.go |
+> | Repo | Score | Worst category | Start with | Measured commit |
+> |---|---|---|---|---|
+> | prometheus/prometheus | 4.5 | Complexity 4.4 | promql/engine.go, cmd/prometheus/main.go, promql/functions.go | 2026-12-27 |
+> | caddyserver/caddy | 3.9 | Complexity 3.6 | modules/caddyhttp/reverseproxy/reverseproxy.go, modules/caddyhttp/matchers.go, caddyconfig/httpcaddyfile/httptype.go | 2026-12-24 |
+> | spf13/cobra | 5.4 | Complexity 6.0 | completions.go | 2026-12-19 |
 
 - **The order** is the same everywhere: the cost of a file's problems times its commits in the last year. For a repo, all its files are added up. Accepted problems are left out, and files that nobody changed get 0.
-  A copy counts here for the file among its places that changed most and isn't a test, so that it isn't hidden by one that nobody touches.
+  A copy counts here for the file among its places that changed most and isn't a test, so that it isn't hidden by one that nobody touches. For the first page that file is chosen when the report comes in.
   A guess: our hotspot test used the complexity of the whole file, and not only of its problems.
 - **Organisation:** the repos, each with the three files to start with. One list of files for all repos doesn't work: prometheus takes 15 of the first 20 places.
-- **Repo:** its files with something to fix, with commits and number of problems that nobody accepted, so that people see why. Each opens to show its functions and problems, as an agent would see them from `pejla review --all`.
-- **Old numbers** are marked with the date of the commit. A repo that stopped sending must not look fine.
+- **Repo:** its files with something to fix, with commits and number of problems that nobody accepted, so that people see why. Each opens to show its functions and problems, as an agent would see them from `pejla review --all`, with links to the code on GitHub. The server doesn't go there itself.
+- **Old numbers** are marked when the commit is more than 30 days old, which is a guess. A repo that stopped sending must not look fine.
 
 ## Running it
 
 - **Three parts:** `pejla serve`, a Postgres database, and [oauth2-proxy](#how-people-log-in) in front.
-- **Settings** come from the environment: the database, the server's own address, the owners' IDs, the branch if it isn't `main`, and where to listen if it isn't `127.0.0.1`.
-  The server doesn't start if one of the first three is missing. The proxy has its own settings, and pejla never sees its secrets.
+- **Settings** come from the environment, and `pejla serve --help` lists them too. The server doesn't start if one of the first three is missing. The proxy has its own settings, and pejla never sees its secrets.
+
+  | | |
+  |---|---|
+  | `PEJLA_DATABASE_URL` | Postgres, such as `postgres://pejla:password@localhost/pejla`. The user must be allowed to create tables |
+  | `PEJLA_ADDRESS` | The server's own address, such as `https://pejla.example.com`. The repos must have the same in `PEJLA_SERVER` |
+  | `PEJLA_OWNERS` | The IDs of the GitHub organisations whose repos may send, with a comma between. `gh api users/NAME --jq .id` gives the ID |
+  | `PEJLA_BRANCH` | The branch that may send, if it isn't `main` |
+  | `PEJLA_BRANCHES` | Other branches for some repos, by ID: `123=master,456=trunk`. `gh api repos/OWNER/NAME --jq .id` gives the ID |
+  | `PEJLA_LISTEN` | Where to listen, if it isn't `127.0.0.1:8080` |
+
+- **Postgres:** tested with 16 and 18.
 - **GitHub's runners must reach it.** Unless you have your own runners inside the network, `/api/v1/report` has to be open to the internet. The rest doesn't, so a firewall or load balancer can keep it inside.
-- **Limit how often one address can call `/api/v1/report`,** if you have a load balancer. Anyone can send it a made-up token, and go-oidc then asks GitHub for the keys again. For those without a load balancer, pejla itself asks at most once a minute.
+- **Limit how often one address can call `/api/v1/report`,** if you have a load balancer. Anyone can send it a made-up token, and go-oidc then asks GitHub for the keys again. For those without a load balancer, pejla itself asks at most once a minute, or 5 seconds after GitHub didn't answer.
 - **HTTPS** is done by the login proxy, or a load balancer in front of it. The CLI refuses to send to an address without it.
 - **Logs** go to stdout, with one line for each report: repo, commit, size and time. Never the document, a token or a reason.
   The login proxy has its own logs, with names and email addresses of those who log in.
+- **To update,** stop the old server before you start the new one. An old one doesn't fill in what a newer page needs.
 - **Backup** is a normal Postgres backup. Without one, the trends are lost but the latest numbers come back with the next push.
 - **If the server is down,** the report job in each repo fails, and nothing else does.
 
 ## Privacy
 
-- **Sent:** names of files, functions and types, numbers, and the reasons for accepting problems. For a private repo that can still say something about the business, so treat the database like the code's own names.
+- **Sent:** names of files and functions, the types of parameters as they are written in the code, numbers, and the reasons for accepting problems. For a private repo that can still say something about the business, so treat the database like the code's own names.
 - **Never sent:** code, linter messages, commit messages, or who wrote what.
 - **The reasons are the only free text.** People can write anything there, so tell them that it is sent.
-- **Names and reasons are shown as plain text** on the page, as a repo could put HTML in them.
+- **Names and reasons are shown as plain text** on the page, as a repo could put HTML in them. The browser is also told to run no scripts there.
 - **Everyone who gets in sees all repos** in the first version. If a repo is secret inside the company, don't connect it.
 - **Who reads is not stored** by pejla. The login proxy knows it, and puts names and email addresses in its logs.
-- **Removing a repo** deletes everything about it. In the first version that is an SQL command in the docs. Remove its workflow first, or the next push adds it again.
+- **Removing a repo** deletes everything about it, with an SQL command: `DELETE FROM repos WHERE name = 'acme/shop';`. Remove its workflow first, or the next push adds it again.
 - The server sends nothing anywhere, and only fetches GitHub's public keys. The login proxy asks GitHub who you are and which organisations and teams you belong to.
 
 ## Not in the first version

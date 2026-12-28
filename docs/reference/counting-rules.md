@@ -56,7 +56,7 @@ In Scala, copies of 50-75 tokens were mostly argument lists. From 75 they were b
 - **Nesting:** `if`, `match`, `while`, `do`, `for` without `yield`, `try`, and a function with two or more `case`s add 1. A lambda adds nothing, so that
   HTTP routes don't look deep. `{ case (a, b) => ... }` adds nothing, as it only takes a pair apart.
 - **Arguments:** all lists together, except `implicit` and `using`. Methods marked `override` are left out, as their author can't change the arguments.
-- **Length:** lines with code in the body, not comments. The arguments and the braces around the body don't count. Every line of a string does, also blank ones.
+- **Length:** lines with code in the body, not comments. The arguments and the braces around the body don't count. Every line of a string does, also blank ones, but blank lines in XML don't.
   `def f = a` is 1, where a Go function on one line is 0. CodeScene doesn't say how it counts.
 - **Conditional:** every `&&` and `||` in one expression, also in parentheses and in the arguments of a call. As in Go, a function inside it is counted on its own. So is what
   Go can't have inside an expression: a block, `if`, `match`, `try` and `for`.

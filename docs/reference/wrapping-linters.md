@@ -199,8 +199,11 @@ arguments, lines, columns, all values, and the lines to look at. Two things don'
 | | Functions | Files that Scalafix can read | Differ | pejla can't read |
 |---|---|---|---|---|
 | bootzooka, cats, gitbucket, lila | 24,681 | 2,604 | 0 | 7 |
-| scala3, without its folders `tests` | 37,964 | 2,995 | 7 | 1 |
+| scala3 | 37,964 | 2,995 | 7 | 0 |
+| spark, without its tests | 58,689 | 3,705 | 8 | 0 |
 
+- **In spark** it's Scalafix that we don't agree with: 7 of the 8 are blank lines in XML. Before we took care of `{` on a line of its own, 18 files differed there.
+- **Folders called `tests`** are left out in all of them.
 - **The commits** are in `internal/scala/testdata/get-repos.sh`, and the files in `known.txt` next to it. What the gaps are is in [languages](../languages.md#scala).
 - **Scalafix can't read** 160 files in scala3, of which pejla reads 156. Nobody checked the values in those.
 - **An older version of cromwell and otoroshi** had no difference either, in 27,242 functions. They are not in the test in CI, to keep it short.

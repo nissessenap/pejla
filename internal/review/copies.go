@@ -6,7 +6,6 @@ import (
 	"os"
 	"path"
 	"slices"
-	"strings"
 
 	"github.com/NissesSenap/pejla/internal/copies"
 	"github.com/NissesSenap/pejla/internal/files"
@@ -22,11 +21,7 @@ type copied struct {
 }
 
 // findCopies looks in the files. Those in one language are never a copy of those in another. Generated files don't count.
-func findCopies(root string, names []string) (*copied, error) {
-	read, _, err := readFiles(root, names)
-	if err != nil {
-		return nil, err
-	}
+func findCopies(read []files.File) *copied {
 	found := &copied{files: map[string]*copyFile{}, broken: map[string]error{}}
 	for _, l := range languages {
 		ours := slices.DeleteFunc(slices.Clone(read), func(f files.File) bool { return path.Ext(f.Name) != l.suffix || l.generated(f.Code) })
@@ -34,7 +29,7 @@ func findCopies(root string, names []string) (*copied, error) {
 		maps.Copy(found.broken, broken)
 		found.add(problems, ours)
 	}
-	return found, nil
+	return found
 }
 
 // add also says which places are accepted.
@@ -67,48 +62,61 @@ func checkedLanguages(changes map[string]git.Change, skipped []format.Skipped) [
 }
 
 // addCopies adds all copies in the files to the report.
-func addCopies(report *format.Report, root string, names []string) error {
-	found, err := findCopies(root, withoutBroken(names, report))
-	if err != nil {
-		return err
-	}
+func addCopies(report *format.Report, read []files.File) {
+	found := findCopies(slices.DeleteFunc(slices.Clone(read), func(f files.File) bool { return knownBroken(f.Name, report) }))
 	report.Problems = append(report.Problems, found.problems...)
 	addBroken(report, found.broken)
-	return nil
 }
 
-// addTouchedCopies adds the copies with a place that the change touched, and those places first. Any file
-// in the repo can have the other places, so all are read.
-func addTouchedCopies(ctx context.Context, report *format.Report, dir string, changes map[string]git.Change) error {
+// changedCopies looks for copies in the languages that the change touched. Any file in the repo can have the other places,
+// so all are read.
+func changedCopies(ctx context.Context, report *format.Report, dir string, changes map[string]git.Change) (*copied, error) {
 	suffixes := checkedLanguages(changes, report.Skipped)
 	if len(suffixes) == 0 { // nothing that can be a copy was touched
-		return nil
+		return &copied{}, nil
 	}
 	root, names, err := git.Files(ctx, dir, suffixes...)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	found, err := findCopies(root, withoutBroken(names, report))
+	names = slices.DeleteFunc(names, func(name string) bool { return knownBroken(name, report) })
+	read, _, err := readFiles(root, names)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	old, err := found.oldVersions(ctx, root, changes)
-	if err != nil {
-		return err
-	}
-	report.Problems = append(report.Problems, found.touched(changes, old)...)
-	addBroken(report, found.broken)
-	return nil
+	return findCopies(read), nil
 }
 
-// touched gives the copies with a place that the change touched. old has the files as they were.
-func (c *copied) touched(changes map[string]git.Change, old map[string]*copyFile) []format.Problem {
+func touches(changes map[string]git.Change, at format.Place) bool {
+	return changes[at.File].Touches(at.NearFirst, at.NearLast)
+}
+
+// untouchedFiles gives the changed files that have a copy which the change didn't touch.
+func (c *copied) untouchedFiles(changes map[string]git.Change) []string {
+	var names []string
+	for _, p := range c.problems {
+		for _, at := range p.Places {
+			if changes[at.File].Old != "" && !touches(changes, at) {
+				names = append(names, at.File)
+			}
+		}
+	}
+	return names
+}
+
+// touched gives the copies with a place that the change touched, or that wasn't listed before it. Those places are first.
+func (c *copied) touched(changes map[string]git.Change, was earlier) []format.Problem {
+	old := map[string]*copyFile{}
+	for _, file := range was.files {
+		old[file.Name] = newCopyFile(file)
+		old[file.Name].unknown = old[file.Name].unknown || was.unknown[file.Name]
+	}
 	touched := func(at format.Place) bool {
-		if changes[at.File].Touches(at.NearFirst, at.NearLast) {
+		if touches(changes, at) {
 			return true
 		}
-		was, ok := old[at.File]
-		return ok && was.hid(at, c.files[at.File])
+		before, ok := old[at.File]
+		return ok && before.hid(at, changes[at.File])
 	}
 	var problems []format.Problem
 	for _, p := range c.problems {
@@ -121,11 +129,9 @@ func (c *copied) touched(changes map[string]git.Change, old map[string]*copyFile
 	return problems
 }
 
-// withoutBroken leaves out the files that are already known to be broken.
-func withoutBroken(names []string, report *format.Report) []string {
-	return slices.DeleteFunc(slices.Clone(names), func(name string) bool {
-		return slices.ContainsFunc(report.Skipped, func(s format.Skipped) bool { return s.File == name && isBroken(s) })
-	})
+// knownBroken says if the report already lists the file as broken.
+func knownBroken(name string, report *format.Report) bool {
+	return slices.ContainsFunc(report.Skipped, func(s format.Skipped) bool { return s.File == name && isBroken(s) })
 }
 
 func split(places []format.Place, by func(format.Place) bool) (yes, no []format.Place) {
@@ -137,25 +143,6 @@ func split(places []format.Place, by func(format.Place) bool) (yes, no []format.
 		}
 	}
 	return yes, no
-}
-
-// oldVersions gives the changed files with copies as they were, if something in them could have hidden a copy.
-func (c *copied) oldVersions(ctx context.Context, root string, changes map[string]git.Change) (map[string]*copyFile, error) {
-	var names []string
-	for _, name := range slices.Sorted(maps.Keys(c.files)) {
-		if changes[name].Old != "" {
-			names = append(names, name)
-		}
-	}
-	old, err := oldVersions(ctx, root, changes, names)
-	if err != nil {
-		return nil, err
-	}
-	byName := map[string]*copyFile{}
-	for _, f := range old {
-		byName[f.Name] = newCopyFile(f)
-	}
-	return byName, nil
 }
 
 func readFiles(rootDir string, names []string) ([]files.File, []format.Skipped, error) {
@@ -170,8 +157,7 @@ func readFiles(rootDir string, names []string) ([]files.File, []format.Skipped, 
 // copyFile answers questions about the copies in a file, and is only parsed once.
 type copyFile struct {
 	accepted func(first, last int) *format.Accepted
-	unknown  bool     // it doesn't parse, or it's generated, so nothing is accepted
-	code     []string // its lines
+	unknown  bool // it doesn't parse, or it's generated, so nothing is accepted
 }
 
 func newCopyFile(file files.File) *copyFile {
@@ -179,34 +165,13 @@ func newCopyFile(file files.File) *copyFile {
 	if err != nil {
 		accepted = func(int, int) *format.Accepted { return nil }
 	}
-	return &copyFile{accepted, err != nil, strings.Split(strings.ReplaceAll(string(file.Code), "\r\n", "\n"), "\n")}
+	return &copyFile{accepted, err != nil}
 }
 
-// hid says if the file, which is an old version, kept a copy from being listed. No line in the copy has changed since. now
-// is the file that it is in.
-func (f *copyFile) hid(at format.Place, now *copyFile) bool {
+// hid says if the file, which is an old version, kept a copy from being listed. No line in the copy has changed since.
+func (f *copyFile) hid(at format.Place, change git.Change) bool {
 	if f.unknown {
 		return true
 	}
-	if at.Accepted != nil {
-		return false
-	}
-	code := now.code[at.FirstLine-1 : at.LastLine]
-	before, after := placesOf(code, f.code), placesOf(code, now.code)
-	acceptedAt := func(first int) bool { return f.accepted(first, first+len(code)-1) != nil }
-	if len(before) != len(after) { // it can't be known which one it was, so show too much
-		return len(before) == 0 || slices.ContainsFunc(before, acceptedAt)
-	}
-	return acceptedAt(before[slices.Index(after, at.FirstLine)])
-}
-
-// placesOf gives the first line of each place that has the code.
-func placesOf(code, all []string) []int {
-	var places []int
-	for i := range len(all) - len(code) + 1 {
-		if slices.Equal(all[i:i+len(code)], code) {
-			places = append(places, i+1)
-		}
-	}
-	return places
+	return at.Accepted == nil && f.accepted(change.LineBefore(at.FirstLine), change.LineBefore(at.LastLine)) != nil
 }

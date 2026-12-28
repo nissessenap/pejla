@@ -2,7 +2,6 @@
 package scala
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -15,7 +14,6 @@ import (
 	sitter "github.com/tree-sitter/go-tree-sitter"
 	grammar "github.com/tree-sitter/tree-sitter-scala/bindings/go"
 
-	"github.com/NissesSenap/pejla/internal/accept"
 	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/limits"
@@ -141,6 +139,3 @@ func acceptedBy(all []acceptedLines, rule string, line int) *format.Accepted {
 	}
 	return nil
 }
-
-// CanHide is a fast check for comments that can accept a problem.
-func CanHide(code []byte) bool { return bytes.Contains(code, []byte(accept.Word)) }

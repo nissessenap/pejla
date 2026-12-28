@@ -13,12 +13,12 @@ lichess-org/lila/modules/history/src/main/RatingChartApi.scala: unreadable: as i
 
 # tree-sitter ends an expression, a loop or a function without braces too early or too late.
 scala/scala3/compiler/src/dotty/tools/dotc/cc/Capability.scala: 1: || on the line after an indented block
-scala/scala3/compiler/src/dotty/tools/dotc/core/TypeComparer.scala: 1: as in Capability.scala
+scala/scala3/compiler/src/dotty/tools/dotc/core/TypeComparer.scala: 3: as in Capability.scala
 scala/scala3/compiler/src/dotty/tools/dotc/printing/PlainPrinter.scala: 1: as in Capability.scala
-scala/scala3/compiler/src/dotty/tools/dotc/typer/Typer.scala: 1: as in Capability.scala
+scala/scala3/compiler/src/dotty/tools/dotc/typer/Typer.scala: 2: as in Capability.scala
 scala/scala3/compiler/src/dotty/tools/dotc/transform/init/Objects.scala: 1: else after a line with only ()
 scala/scala3/compiler/src/dotty/tools/dotc/util/CommentParsing.scala: 1: a while with () on the next line, not indented
-scala/scala3/repl/test/dotty/tools/repl/DocTests.scala: 1: a comment before def on the same line, after a function without braces
+scala/scala3/repl/test/dotty/tools/repl/DocTests.scala: 3: a comment before def on the same line, after a function without braces
 
 # XML in the code. Scalafix counts some of its blank lines, and pejla none.
 apache/spark/core/src/main/scala/org/apache/spark/deploy/master/ui/ApplicationPage.scala: 1: length

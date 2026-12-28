@@ -5,8 +5,8 @@ What each rule measures, and its limit, is in [the table of rules](format.md#rul
 
 **What doesn't work yet:**
 
-- **Only Go and Scala.** What works in each, and what doesn't, is in [languages](languages.md). In short: for Scala, the length of a file is not checked, and pejla can't read a few files with unusual syntax. It always says which.
-- **There is no server or UI,** and no `pejla report`.
+- **Only Go and Scala.** What works in each, and what doesn't, is in [languages](languages.md). In short: for Scala, the length of a file is not checked, and pejla can't read a few files with unusual syntax. It always says which. Only files that end with `.scala` are checked, so not `build.sbt`.
+- **[The server](server.md) is new,** and not tried with real tokens and logins from GitHub.
 - **There are no releases.** You build pejla from source, and it doesn't update itself.
 
 ## Install
@@ -69,6 +69,7 @@ func Shipping(orders []Order, home string, free, member bool, limit int) int {
 - **You see all problems in a function you touched,** also those that were there before you. Functions you didn't touch are left out, with
   [a few exceptions](format.md#what-a-review-shows).
 - **0 functions touched** means that no function was checked, not that the code is healthy. Are you on the right branch, with the right `--base`?
+- **It's always the repo that the folder is in,** also in a git hook. If `GIT_DIR` is set to another repo, that is an error.
 - **Copied code** is listed when you touched one of the copies, see [below](#copied-code).
 - **In Go, generated files, `vendor` and `testdata` are skipped.** The output says how many files. In Scala only links are skipped.
 
@@ -201,6 +202,19 @@ jobs:
 - **Problems don't fail the job,** only code that pejla can't check does, and that error is shown on the pull request too. Add `--fail` if problems should too.
 - **Choose the commit of pejla yourself:** replace `main` after the `@` with the newest one in [the list](https://github.com/NissesSenap/pejla/commits/main). With `@main`, a change in pejla can fail your build.
 - **`git: exit status 128: fatal: Needed a single revision`** often means that the checkout has too little history, so check `fetch-depth`.
+
+## See what the server would get
+
+`pejla report` measures the last commit on main and sends the numbers to [a server](server.md#running-it) of your own. To see what would be sent:
+
+```sh
+pejla report --dry-run
+```
+
+- **It sends** names of files and functions, the types of parameters as they are written, numbers, how many commits touched each file in the last 12 months, and the reasons for accepting problems. Never code. [All of it](server.md#privacy).
+- **It reads the last commit,** and not the files on disk.
+- **It is an error** if any file can't be parsed, or if the clone doesn't have all of git's history. In GitHub's checkout, set `fetch-depth: 0`.
+- **Without `--dry-run`** it only works in GitHub Actions. [The workflow](server.md#what-the-cli-sends-and-when) is in the design.
 
 ## With a coding agent
 

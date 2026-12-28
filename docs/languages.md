@@ -21,10 +21,10 @@ How each thing is counted is in [counting rules](reference/counting-rules.md).
 
 ## Scala
 
-Every pull request to pejla compares it with Scalafix on five public repos: bootzooka, cats, gitbucket, lila and scala3. The test fails if any function gets another name, line or value, except in the files in
-[known.txt](../internal/scala/testdata/known.txt). On 2026-12-28 that was 62,645 functions in 5,599 files, and 15 files in the list.
+Every pull request to pejla compares it with Scalafix on six public repos: bootzooka, cats, gitbucket, lila, scala3 and spark. The test fails if any function gets another name, line or value, except in the files in
+[known.txt](../internal/scala/testdata/known.txt). On 2026-12-28 that was 121,334 functions in 9,304 files, and 22 files in the list. Folders called `tests` are left out, and so are spark's tests.
 
-**Valid code that pejla can't read** (8 of the 5,599 files):
+**Valid code that pejla can't read** (7 of the 9,304 files):
 
 - **`.value` on a line of its own, indented less than the code it's for** but more than the `def`. In 3 files in lila. It works if it's indented as much as the `for`:
 
@@ -35,10 +35,10 @@ Every pull request to pejla compares it with Scalafix on five public repos: boot
     .value
   ```
 - **Some large classes** that start with `with X {` on a line of its own, and a `val` with a lambda as its value before one with an annotated type. In 4 files in cats. Smaller code of the same kind works.
-- **Three objects or classes inside each other** with `{` on a line of its own for each. In 1 file in scala3.
+- **Rare code that no file in these repos has:** an infix operator last on a line with `null` first on the next, `a &&[Int] b`, a parameter called `using`, and `a match { ... } && b`.
 - **The experimental syntax for capture checking,** such as `uses`. Scalafix can't read that either.
 
-**Code that pejla reads in another way than Scala does,** so that a value can be wrong. In 7 files, all in the scala3 repo:
+**Code that pejla reads in another way than Scala does,** so that a value can be wrong. In 7 files, all in the scala3 repo. pejla can't tell when it happens:
 
 - `||` or `&&` first on a line after an indented block or a `match` can be counted as a condition of its own.
 - `else` after a line with only `()`, or a `while` with `()` on the next line at the same indentation, can give the wrong nesting.
@@ -47,6 +47,10 @@ Every pull request to pejla compares it with Scalafix on five public repos: boot
 **Broken code can be read as if it were valid.** We broke 500 files on purpose, and Scalafix rejected 418 of them. pejla accepted 8 of those. Your compiler finds that, so it only matters for code that doesn't compile.
 
 **Not measured:** code directly in a class or object, and functions in a `val`. Generated files are measured, as Scala has no fixed text that says so.
+
+**Taken care of,** as tree-sitter alone reads these wrong or not at all: `{` on a line of its own, and names such as `using`, `inline` and `extension` that Scala 3 has a use for too. pejla changes a copy of the code before tree-sitter reads it.
+
+**Where Scalafix counts in another way:** it counts some blank lines in XML as code, and pejla none (7 files in spark). It also ends a function too early if `{` is on the line after `= self.withScope` (1 file).
 
 We searched for upstream issues on 2026-12-28 and found none for these.
 

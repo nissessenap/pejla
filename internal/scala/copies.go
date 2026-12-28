@@ -1,6 +1,7 @@
 package scala
 
 import (
+	"bytes"
 	"slices"
 
 	"github.com/NissesSenap/pejla/internal/accept"
@@ -27,7 +28,7 @@ type acceptedLines struct {
 
 // acceptedLinesIn reads all comments in the code.
 func acceptedLinesIn(code []byte) ([]acceptedLines, error) {
-	if !CanHide(code) {
+	if !bytes.Contains(code, []byte(accept.Word)) {
 		return nil, nil
 	}
 	pieces, err := copies.Scala.Pieces(string(code))

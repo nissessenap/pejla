@@ -106,7 +106,7 @@ Low Cohesion, functions in the same file that have nothing to do with each other
   a function kept in a variable or property gets its name.
 - **`parameters`** has the types. In languages where a type can be left out, it's `""` for a parameter without one.
 - **Nesting counts from the start of the function,** not from an `if` around it.
-- **Matching a function with an older version** uses file, name and `parameters`. If those are equal, as for two `init` in one Go file, their order decides.
+- **Matching a function with an older version,** when its lines can have changed, uses file, name and `parameters`. If those are equal, as for two `init` in one Go file, their order decides.
 - **A function without a name has `""`,** and adds nothing to the names of those inside it. No `function` at all means that the place is not in one that is listed.
 - **Skipped files are listed,** with the reason `generated`, `excluded` or `broken`.
 - **`broken`** is a file that can't be parsed or measured, or that couldn't be compared with others to find copied code. So it can have problems that aren't listed, though some of its functions can be.
@@ -121,8 +121,9 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 `pejla review --all` has everything in the repo, as it is on disk.
 
 For `pejla review --base`, `functions` has only those that the change touched. A changed doc comment counts. So does a change that makes a problem no longer accepted, such as removing a
-`//nolint` above `package`. To see that, pejla also measures the old version of files where it can happen.
-If that one was generated or doesn't parse, all problems in the file are shown that aren't accepted.
+`//nolint` above `package`. To see that, pejla also measures the old version of a changed file, if the new one has problems in functions that weren't touched, or copies.
+If the old one was generated or doesn't parse, all problems in the file are shown that aren't accepted.
+Here a function is matched with the old version by its place, as none of its lines changed. So it makes no difference if something around it got a new name.
 
 If git doesn't have the old version of a changed file, as in a partial clone, the review is an error, as pejla never lets git download anything.
 
