@@ -3,10 +3,12 @@ package golang
 import (
 	"bytes"
 	"go/ast"
+	"go/token"
 	"regexp"
 	"slices"
 	"strings"
 
+	"github.com/NissesSenap/pejla/internal/accept"
 	"github.com/NissesSenap/pejla/internal/format"
 )
 
@@ -18,11 +20,23 @@ var sameAs = map[string][]string{
 	format.Length:     {"funlen"},
 }
 
-// nolint is one //nolint comment, and the lines it covers.
+// ownRules are for what pejla finds itself. Only our own comment accepts those.
+var ownRules = []string{format.Copy, format.Conditional}
+
+// area has the lines that a comment covers, and the column where the comments next to it start.
+type area struct{ from, to, column int }
+
+// nolint is one //nolint comment.
 type nolint struct {
-	from, to, column int
-	names            []string // none means all
-	reason           string
+	area
+	names  []string // none means all
+	reason string
+}
+
+// own is one of our comments.
+type own struct {
+	area
+	accept.Comment
 }
 
 // directive is one //revive:disable comment. revive itself says what it hides, this is for the reason.
@@ -42,6 +56,7 @@ var (
 
 func (s *source) readComments(tree *ast.File, pos position) {
 	for _, group := range tree.Comments {
+		around := area{pos(group.Pos()).Line, pos(group.End()).Line, pos(group.Pos()).Column}
 		for _, c := range group.List {
 			if isLineMark.MatchString(c.Text) {
 				s.lineMarks = append(s.lineMarks, pos(c.Pos()).Offset+len("//"))
@@ -50,8 +65,11 @@ func (s *source) readComments(tree *ast.File, pos position) {
 				s.directives = append(s.directives, d)
 			}
 			if n, ok := parseNolint(c.Text); ok {
-				n.from, n.to, n.column = pos(group.Pos()).Line, pos(group.End()).Line, pos(group.Pos()).Column
+				n.area = around
 				s.nolints = append(s.nolints, n)
+			}
+			if o, ok := accept.Parse(c.Text); ok {
+				s.accepts = append(s.accepts, own{around, o})
 			}
 		}
 	}
@@ -113,35 +131,55 @@ func (d directive) covers(h hit) bool {
 }
 
 // expand lets a comment cover all of what starts on the line below it, in the same column.
-// Like golangci-lint, only the first of several comments in a group counts for that.
+// Like golangci-lint, only the first of several //nolint comments in a group counts for that. Of ours, all do.
 func (s *source) expand(tree *ast.File, pos position) {
-	comments := s.nolints
-	if len(comments) == 0 {
+	nolints, accepts := s.nolints, s.accepts
+	if len(nolints)+len(accepts) == 0 {
 		return
 	}
 	ast.Inspect(tree, func(node ast.Node) bool {
 		if node == nil {
 			return false
 		}
-		start := pos(node.Pos())
-		i := slices.IndexFunc(comments, func(n nolint) bool { return n.to == start.Line-1 && n.column == start.Column })
-		if i >= 0 {
-			n := comments[i]
-			n.to = max(n.to, pos(node.End()).Line)
+		start, end := pos(node.Pos()), pos(node.End())
+		if i := slices.IndexFunc(nolints, func(n nolint) bool { return n.isAbove(start) }); i >= 0 {
+			n := nolints[i]
+			n.to = max(n.to, end.Line)
 			s.nolints = append(s.nolints, n)
+		}
+		for _, o := range accepts {
+			if o.isAbove(start) {
+				o.to = max(o.to, end.Line)
+				s.accepts = append(s.accepts, o)
+			}
 		}
 		return true
 	})
 }
 
-// accepted says why the hits are accepted, or gives nil if any of them isn't.
-func (s *source) accepted(hits []hit) *format.Accepted {
+func (a area) isAbove(start token.Position) bool {
+	return a.to == start.Line-1 && a.column == start.Column
+}
+
+func (a area) covers(h hit) bool { return a.from <= h.line && h.endLine <= a.to }
+
+// accepted says why the hits are accepted, by any kind of comment, or gives nil if any of them isn't.
+func (m *measured) accepted(hits []hit) *format.Accepted {
+	return allAccepted(hits, func(h hit) *format.Accepted {
+		if slices.Contains(ownRules, h.rule) {
+			return m.acceptedByUs(h)
+		}
+		if a := m.acceptedByNolint(h); a != nil {
+			return a
+		}
+		return m.acceptedByRevive(h)
+	})
+}
+
+func allAccepted(hits []hit, by func(hit) *format.Accepted) *format.Accepted {
 	var all *format.Accepted
 	for _, h := range hits {
-		a := s.acceptedByNolint(h)
-		if a == nil {
-			a = s.acceptedByRevive(h)
-		}
+		a := by(h)
 		if a == nil {
 			return nil
 		}
@@ -153,36 +191,54 @@ func (s *source) accepted(hits []hit) *format.Accepted {
 	return all
 }
 
+// acceptedByUs is for our own comment.
+func (s *source) acceptedByUs(h hit) *format.Accepted {
+	for _, o := range s.accepts {
+		if o.covers(h) && slices.Contains(o.Rules, h.rule) {
+			return &format.Accepted{Reason: o.Reason}
+		}
+	}
+	return nil
+}
+
 func (s *source) acceptedByNolint(h hit) *format.Accepted {
 	var general *format.Accepted
 	for _, n := range s.nolints {
-		if n.from > h.line || n.to < h.endLine {
+		if !n.covers(h) {
 			continue
 		}
-		named := slices.ContainsFunc(n.names, func(name string) bool { return slices.Contains(sameAs[h.rule], name) })
-		if named {
-			return &format.Accepted{Reason: n.reason}
+		a := n.accepts(h.rule)
+		if a != nil && !a.General {
+			return a
 		}
-		if general == nil && n.general() {
-			general = &format.Accepted{Reason: n.reason, General: true}
+		if general == nil {
+			general = a
 		}
 	}
 	return general
 }
 
-// general says if the comment is for all linters, or for revive, which has rules for nearly everything here.
-func (n nolint) general() bool { return n.names == nil || slices.Contains(n.names, "revive") }
+// accepts says why the comment accepts problems of the rule, or gives nil if it's about something else.
+func (n nolint) accepts(rule string) *format.Accepted {
+	if slices.ContainsFunc(n.names, func(name string) bool { return slices.Contains(sameAs[rule], name) }) {
+		return &format.Accepted{Reason: n.reason}
+	}
+	if n.names == nil || slices.Contains(n.names, "revive") {
+		return &format.Accepted{Reason: n.reason, General: true}
+	}
+	return nil
+}
 
 // hides says if revive's own comments hide the hit.
-func (s *source) hides(h hit) bool { return s.live != nil && !s.live[h] }
+func (m *measured) hides(h hit) bool { return m.notHidden != nil && !m.notHidden[h] }
 
 // acceptedByRevive is for what revive hides when its own comments work.
-func (s *source) acceptedByRevive(h hit) *format.Accepted {
-	if h.ours || !s.hides(h) {
+func (m *measured) acceptedByRevive(h hit) *format.Accepted {
+	if h.ours || !m.hides(h) {
 		return nil
 	}
 	var closest directive
-	for _, d := range s.directives { // the last one before the end of the problem
+	for _, d := range m.directives { // the last one before the end of the problem
 		if d.covers(h) && !closest.saysMore(d) {
 			closest = d
 		}
@@ -198,7 +254,10 @@ func (d directive) saysMore(than directive) bool {
 	return d.names != nil && than.names == nil
 }
 
-// CanAccept is a fast check for comments that can accept a problem.
-func CanAccept(code []byte) bool {
-	return bytes.Contains(code, []byte("nolint")) || bytes.Contains(code, []byte("revive:disable"))
+// CanHide is a fast check for what can keep a problem from being shown: a comment that accepts it, or the header of
+// generated code.
+func CanHide(code []byte) bool {
+	return slices.ContainsFunc([]string{"nolint", "revive:disable", accept.Word, "Code generated"}, func(word string) bool {
+		return bytes.Contains(code, []byte(word))
+	})
 }

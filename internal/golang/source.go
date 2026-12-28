@@ -11,7 +11,7 @@ import (
 	"github.com/NissesSenap/pejla/internal/format"
 )
 
-// source is one parsed file, and what revive said about it.
+// source is what the parser gives for one file. Its values are not complete without those from revive, see measured.
 type source struct {
 	file      string
 	code      []byte
@@ -21,11 +21,14 @@ type source struct {
 
 	whole *span   // the file itself
 	spans []*span // functions, in order. None is inside another
+	own   []hit   // the values that revive doesn't give
+
+	declarations, imports []lines // everything at the top level
 
 	nolints    []nolint
+	accepts    []own
 	directives []directive
-	lineMarks  []int        // where the word line is in each //line comment
-	live       map[hit]bool // what revive says when its own comments work. Only set if there are any
+	lineMarks  []int // where the word line is in each //line comment
 }
 
 // span is a part of a file that problems belong to: a function, or the file.
@@ -38,18 +41,23 @@ type span struct {
 	start, end                           int // offsets
 	docLine, firstLine, column, lastLine int
 	length                               int // lines in the body, as revive counts them
-
-	hits []hit
 }
 
-func (sp *span) all(rule string) []hit {
-	return slices.DeleteFunc(slices.Clone(sp.hits), func(h hit) bool { return h.rule != rule })
+// measured is a source with all its values. Make it only with addRevive, as the problems are not complete before that.
+type measured struct {
+	*source
+	hits      map[*span][]hit
+	notHidden map[hit]bool // what revive says when its own comments work. Only set if there are any
+}
+
+func (m *measured) all(sp *span, rule string) []hit {
+	return slices.DeleteFunc(slices.Clone(m.hits[sp]), func(h hit) bool { return h.rule != rule })
 }
 
 // value is the highest value for the rule, or 0.
-func (sp *span) value(rule string) int {
+func (m *measured) value(sp *span, rule string) int {
 	value := 0
-	for _, h := range sp.all(rule) {
+	for _, h := range m.all(sp, rule) {
 		value = max(value, h.value)
 	}
 	return value
@@ -57,8 +65,8 @@ func (sp *span) value(rule string) int {
 
 // at gives what comments must accept for the rule to be accepted: everything from the limit. For nesting that is
 // each block at the limit, as what is inside is a part of it.
-func (sp *span) at(rule string, limit int) []hit {
-	return slices.DeleteFunc(sp.all(rule), func(h hit) bool {
+func (m *measured) at(sp *span, rule string, limit int) []hit {
+	return slices.DeleteFunc(m.all(sp, rule), func(h hit) bool {
 		if rule == format.Nesting {
 			return h.value != limit
 		}
@@ -79,6 +87,12 @@ func parse(file string, code []byte) (*source, error) {
 	s.packageLine, s.lastDeclLine = pos(tree.Package).Line, pos(tree.End()).Line
 	s.whole = &span{firstLine: 1, column: 1, lastLine: lineTotal(code)}
 	for _, decl := range tree.Decls {
+		at := lines{pos(decl.Pos()).Line, pos(decl.End()).Line}
+		if d, ok := decl.(*ast.GenDecl); ok && d.Tok == token.IMPORT {
+			s.imports = append(s.imports, at)
+		} else {
+			s.declarations = append(s.declarations, at)
+		}
 		switch d := decl.(type) {
 		case *ast.FuncDecl:
 			s.spans = append(s.spans, declaration(d, pos))

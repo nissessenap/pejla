@@ -39,9 +39,9 @@ func (c Change) Touches(first, last int) bool {
 }
 
 // Changes compares the files on disk with the commit where HEAD left base. It returns the root of the repo,
-// and every file with the suffix that was changed or is new, also those not yet added to git. Deleted files are
+// and every file with one of the suffixes that was changed or is new, also those not yet added to git. Deleted files are
 // left out.
-func Changes(ctx context.Context, dir, base, suffix string) (string, map[string]Change, error) {
+func Changes(ctx context.Context, dir, base string, suffixes ...string) (string, map[string]Change, error) {
 	root, err := rootOf(ctx, dir)
 	if err != nil {
 		return "", nil, err
@@ -50,11 +50,11 @@ func Changes(ctx context.Context, dir, base, suffix string) (string, map[string]
 	if err != nil {
 		return "", nil, err
 	}
-	changes, err := tracked(ctx, root, commit, "*"+suffix)
+	changes, err := tracked(ctx, root, commit, suffixes)
 	if err != nil {
 		return "", nil, err
 	}
-	untracked, err := list(ctx, root, suffix, "--others", "--exclude-standard")
+	untracked, err := list(ctx, root, suffixes, "--others", "--exclude-standard")
 	if err != nil {
 		return "", nil, err
 	}
@@ -64,23 +64,23 @@ func Changes(ctx context.Context, dir, base, suffix string) (string, map[string]
 	return root, changes, nil
 }
 
-// Files gives the root of the repo that dir is in, and every file on disk with the suffix that git doesn't ignore,
+// Files gives the root of the repo that dir is in, and every file on disk with one of the suffixes that git doesn't ignore,
 // also those not yet added to git. Submodules are other repos, so they are left out.
-func Files(ctx context.Context, dir, suffix string) (string, []string, error) {
+func Files(ctx context.Context, dir string, suffixes ...string) (string, []string, error) {
 	root, err := rootOf(ctx, dir)
 	if err != nil {
 		return "", nil, err
 	}
-	files, err := indexed(ctx, root, suffix)
+	files, err := indexed(ctx, root, suffixes)
 	if err != nil {
 		return "", nil, err
 	}
-	untracked, err := list(ctx, root, suffix, "--others", "--exclude-standard")
+	untracked, err := list(ctx, root, suffixes, "--others", "--exclude-standard")
 	if err != nil {
 		return "", nil, err
 	}
 	maps.Copy(files, untracked)
-	gone, err := deleted(ctx, root, suffix)
+	gone, err := deleted(ctx, root, suffixes)
 	if err != nil {
 		return "", nil, err
 	}
@@ -92,13 +92,13 @@ func Files(ctx context.Context, dir, suffix string) (string, []string, error) {
 
 // deleted gives the files that git knows but that are not on disk. Neither command finds all of them: ls-files misses
 // those in a folder that is now a link to another one, and diff-files those with a merge conflict.
-func deleted(ctx context.Context, root, suffix string) (map[string]bool, error) {
-	files, err := list(ctx, root, suffix, "--deleted")
+func deleted(ctx context.Context, root string, suffixes []string) (map[string]bool, error) {
+	files, err := list(ctx, root, suffixes, "--deleted")
 	if err != nil {
 		return nil, err
 	}
-	out, err := run(ctx, root, "diff-files", "-z", "--name-only", "--diff-filter=D", "--no-ext-diff", "--no-textconv",
-		"--no-relative", "--ignore-submodules=all", "--", "*"+suffix)
+	out, err := run(ctx, root, append([]string{"diff-files", "-z", "--name-only", "--diff-filter=D", "--no-ext-diff", "--no-textconv",
+		"--no-relative", "--ignore-submodules=all", "--"}, patterns(suffixes)...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -112,8 +112,8 @@ func deleted(ctx context.Context, root, suffix string) (map[string]bool, error) 
 const submodule = "160000 "
 
 // indexed gives the files that git knows, without submodules.
-func indexed(ctx context.Context, root, suffix string) (map[string]bool, error) {
-	entries, err := list(ctx, root, suffix, "--cached", "--stage")
+func indexed(ctx context.Context, root string, suffixes []string) (map[string]bool, error) {
+	entries, err := list(ctx, root, suffixes, "--cached", "--stage")
 	if err != nil {
 		return nil, err
 	}
@@ -135,9 +135,18 @@ func rootOf(ctx context.Context, dir string) (string, error) {
 	return strings.TrimSuffix(string(top), "\n"), err
 }
 
+// patterns match the files with the suffixes, in any folder.
+func patterns(suffixes []string) []string {
+	var all []string
+	for _, suffix := range suffixes {
+		all = append(all, "*"+suffix)
+	}
+	return all
+}
+
 // list gives the entries from git ls-files.
-func list(ctx context.Context, root, suffix string, which ...string) (map[string]bool, error) {
-	out, err := run(ctx, root, slices.Concat([]string{"ls-files", "-z"}, which, []string{"--", "*" + suffix})...)
+func list(ctx context.Context, root string, suffixes []string, which ...string) (map[string]bool, error) {
+	out, err := run(ctx, root, slices.Concat([]string{"ls-files", "-z"}, which, []string{"--"}, patterns(suffixes))...)
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +160,7 @@ func list(ctx context.Context, root, suffix string, which ...string) (map[string
 }
 
 // tracked gives the files that git knows and that differ from commit.
-func tracked(ctx context.Context, root, commit, files string) (map[string]Change, error) {
+func tracked(ctx context.Context, root, commit string, suffixes []string) (map[string]Change, error) {
 	noFilters, err := filtersOff(ctx, root)
 	if err != nil {
 		return nil, err
@@ -160,7 +169,7 @@ func tracked(ctx context.Context, root, commit, files string) (map[string]Change
 	// change or alter the output. --text is for a .gitattributes that calls the code binary.
 	diff := slices.Concat(noFilters, []string{"diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-relative", "--text",
 		"--find-renames", "--ignore-submodules=all", "--src-prefix=a/", "--dst-prefix=b/"})
-	raw, err := run(ctx, root, slices.Concat(diff, []string{"--raw", "--no-abbrev", "-z", "--diff-filter=d", "--end-of-options", commit, "--", files})...)
+	raw, err := run(ctx, root, slices.Concat(diff, []string{"--raw", "--no-abbrev", "-z", "--diff-filter=d", "--end-of-options", commit, "--"}, patterns(suffixes))...)
 	if err != nil {
 		return nil, err
 	}
@@ -168,7 +177,7 @@ func tracked(ctx context.Context, root, commit, files string) (map[string]Change
 	if err != nil {
 		return nil, err
 	}
-	patch, err := run(ctx, root, slices.Concat(diff, []string{"--unified=0", "--inter-hunk-context=0", "--end-of-options", commit, "--", files})...)
+	patch, err := run(ctx, root, slices.Concat(diff, []string{"--unified=0", "--inter-hunk-context=0", "--end-of-options", commit, "--"}, patterns(suffixes))...)
 	if err != nil {
 		return nil, err
 	}
@@ -383,7 +392,7 @@ func runWith(ctx context.Context, dir string, stdin io.Reader, args ...string) (
 	// settings, which allows no protocol at all. The rest keep * working for files in any folder.
 	cmd.Env = append(os.Environ(), "LC_ALL=C", "GIT_DIFF_OPTS=", "GIT_OPTIONAL_LOCKS=0",
 		"GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=none", "GIT_LITERAL_PATHSPECS=0", "GIT_NOGLOB_PATHSPECS=0",
-		"GIT_GLOB_PATHSPECS=0")
+		"GIT_GLOB_PATHSPECS=0", "GIT_ICASE_PATHSPECS=0")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

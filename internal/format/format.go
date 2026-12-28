@@ -2,7 +2,7 @@
 package format
 
 // Version goes up with every change to the types here, also a new field or rule name.
-const Version = 1
+const Version = 2
 
 const (
 	Complexity  = "complexity"
@@ -12,11 +12,15 @@ const (
 	Length      = "length"
 	Conditional = "conditional"
 	FileLength  = "file-length"
+	Copy        = "copy"
 )
 
+// The reasons in Skipped.
 const (
 	Generated = "generated"
 	Excluded  = "excluded"
+	// Broken is for a file that can't be read, or only partly. Unlike the others it is an error, as it can hide problems.
+	Broken = "broken"
 )
 
 type Report struct {
@@ -63,6 +67,11 @@ type Place struct {
 	LastLine  int       `json:"last_line"`
 	Line      int       `json:"line,omitempty"`
 	Accepted  *Accepted `json:"accepted,omitempty"`
+
+	// NearFirst and NearLast are for a copy. They are its lines, together with shorter copies that have most of their
+	// lines there and so aren't listed. They are not part of the format.
+	NearFirst int `json:"-"`
+	NearLast  int `json:"-"`
 }
 
 type Accepted struct {
@@ -73,6 +82,9 @@ type Accepted struct {
 type Skipped struct {
 	File   string `json:"file"`
 	Reason string `json:"reason"`
+
+	// Err says why a file is broken, for people. It can have code in it, so it is not part of the format.
+	Err error `json:"-"`
 }
 
 // Accepted says if all places are, and if any of them has a comment that doesn't name what it accepts.

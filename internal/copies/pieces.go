@@ -1,0 +1,38 @@
+package copies
+
+import (
+	"fmt"
+	"strings"
+)
+
+// Piece is a comment, or a token: a word, a sign or a string.
+type Piece struct {
+	Line, Column int // where it starts
+	Text         string
+	IsToken      bool
+}
+
+// LastLine is where it ends.
+func (p Piece) LastLine() int { return p.Line + strings.Count(p.Text, "\n") }
+
+// Pieces gives all there is in the code but spaces.
+func (l Language) Pieces(code string) ([]Piece, error) {
+	var all []Piece
+	line, lineStart := 1, 0
+	for at := 0; at < len(code); {
+		n, isToken := l.next(code[at:])
+		if n == unclosed {
+			return nil, fmt.Errorf("%d: a string or comment that never ends", line)
+		}
+		text := code[at : at+n]
+		if isToken || strings.TrimSpace(text) != "" {
+			all = append(all, Piece{line, at - lineStart + 1, text, isToken})
+		}
+		if newline := strings.LastIndexByte(text, '\n'); newline >= 0 {
+			line += strings.Count(text, "\n")
+			lineStart = at + newline + 1
+		}
+		at += n
+	}
+	return all, nil
+}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -19,23 +20,27 @@ func show(r *format.Report, accepted bool) []format.Problem {
 	return shown
 }
 
-// text writes the problems, together for each function, and then what was left out.
+// text writes the problems, together for each function or group of copies, and then what was left out.
 func text(r *format.Report, shown []format.Problem, all bool) string {
 	var b strings.Builder
 	last := ""
 	for _, p := range shown {
-		if w := where(p.Places[0]); w != last {
+		w, d := where(p.Places[0]), details(p.Places[0])
+		if p.Rule == format.Copy {
+			w, d = places(p.Places), ""
+		}
+		if w != last {
 			fmt.Fprintln(&b, w)
 			last = w
 		}
-		fmt.Fprintf(&b, "  %s%s\n", measured(p), details(p.Places[0]))
+		fmt.Fprintf(&b, "  %s%s\n", measured(p), d)
 	}
 	if len(shown) > 0 {
 		b.WriteString("\n")
 	}
-	functions := "Go functions touched"
+	functions := "Functions touched"
 	if all {
-		functions = "Go functions"
+		functions = "Functions"
 	}
 	fmt.Fprintf(&b, "Problems: %d. %s: %d.\n", len(shown), functions, len(r.Functions))
 	b.WriteString(leftOut(r, len(shown)))
@@ -49,9 +54,22 @@ func measured(p format.Problem) string {
 func where(p format.Place) string {
 	s := fmt.Sprintf("%s:%d", escape(p.File), p.FirstLine)
 	if p.Function != "" {
-		s += " " + p.Function
+		s += " " + escape(p.Function)
 	}
 	return s
+}
+
+// places gives a line for each place of a copy, as some of them can be accepted and others not.
+func places(all []format.Place) string {
+	var lines []string
+	for _, p := range all {
+		lines = append(lines, linesOf(p)+details(p))
+	}
+	return strings.Join(lines, "\n")
+}
+
+func linesOf(p format.Place) string {
+	return fmt.Sprintf("%s:%d-%d", escape(p.File), p.FirstLine, p.LastLine)
 }
 
 func details(p format.Place) string {
@@ -68,15 +86,16 @@ func details(p format.Place) string {
 // leftOut says what the list of problems doesn't cover, so that a short list doesn't look better than it is.
 func leftOut(r *format.Report, shown int) string {
 	var b strings.Builder
+	b.WriteString(brokenFiles(r.Skipped))
 	if hidden := len(r.Problems) - shown; hidden > 0 {
 		fmt.Fprintf(&b, "Accepted problems not shown: %d. List them with --accepted.\n", hidden)
 	}
 	if general := count(r.Problems, func(p format.Problem) bool { _, g := p.Accepted(); return g }); general > 0 {
 		fmt.Fprintf(&b, "Accepted by a comment that doesn't name what it accepts, so it may be about something else: %d.\n", general)
 	}
-	if len(r.Skipped) > 0 {
-		generated := count(r.Skipped, func(s format.Skipped) bool { return s.Reason == format.Generated })
-		fmt.Fprintf(&b, "Files skipped: %d generated, %d excluded. --json lists them.\n", generated, len(r.Skipped)-generated)
+	generated, excluded := skippedAs(r, format.Generated), skippedAs(r, format.Excluded)
+	if generated+excluded > 0 {
+		fmt.Fprintf(&b, "Files skipped: %d generated, %d excluded. --json lists them.\n", generated, excluded)
 	}
 	var linters []string
 	for _, l := range r.Linters {
@@ -85,8 +104,25 @@ func leftOut(r *format.Report, shown int) string {
 	if len(linters) > 0 {
 		fmt.Fprintf(&b, "Measured with %s.\n", strings.Join(linters, " and "))
 	}
-	b.WriteString("Not checked yet: copied code.\n")
+	if slices.ContainsFunc(r.Linters, func(l format.Linter) bool { return l.Name == "scalafix" }) {
+		b.WriteString("Not checked yet: the length of Scala files.\n")
+	}
 	return b.String()
+}
+
+// brokenFiles names them here too, as the errors are not in the job summary on GitHub.
+func brokenFiles(skipped []format.Skipped) string {
+	var b strings.Builder
+	for _, s := range skipped {
+		if s.Reason == format.Broken {
+			fmt.Fprintf(&b, "NOT CHECKED, or only partly, because of an error: %s\n", escape(s.File))
+		}
+	}
+	return b.String()
+}
+
+func skippedAs(r *format.Report, reason string) int {
+	return count(r.Skipped, func(s format.Skipped) bool { return s.Reason == reason })
 }
 
 func count[T any](list []T, is func(T) bool) int {
@@ -99,7 +135,7 @@ func count[T any](list []T, is func(T) bool) int {
 	return n
 }
 
-// escape makes characters visible that could change what a terminal or a CI log shows. File names can have them.
+// escape makes characters visible that could change what a terminal or a CI log shows. File names can have them, and in Scala names of functions too.
 func escape(s string) string {
 	var b strings.Builder
 	for _, r := range s {

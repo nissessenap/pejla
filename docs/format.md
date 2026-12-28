@@ -1,13 +1,13 @@
 # The format
 
-**Built for Go,** except `copy`. The rest is planned. Every linter's output is turned into this. The CLI, the server and the UI know only this format, and not the linters.
+**Built for Go and Scala.** The rest is planned. Every linter's output is turned into this. The CLI, the server and the UI know only this format, and not the linters.
 
 It has the linters that ran, the functions with their values, the problems, and the files that were skipped. This is what `pejla report` sends,
 together with the commit and [how often each file changed](server.md#what-the-cli-sends-and-when).
 
 ```json
 {
-  "format": 1,
+  "format": 2,
   "linters": [{"name": "revive", "version": "1.18.0"}, {"name": "pejla", "version": "0.1.0"}],
   "functions": [
     {
@@ -108,10 +108,13 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 - **Nesting counts from the start of the function,** not from an `if` around it.
 - **Matching a function with an older version** uses file, name and `parameters`. If those are equal, as for two `init` in one Go file, their order decides.
 - **A function without a name has `""`,** and adds nothing to the names of those inside it. No `function` at all means that the place is not in one that is listed.
-- **Skipped files are listed,** with the reason `generated` or `excluded`. A file that can't be read is an error, and gives no report.
+- **Skipped files are listed,** with the reason `generated`, `excluded` or `broken`.
+- **`broken`** is a file that can't be parsed or measured, or that couldn't be compared with others to find copied code. So it can have problems that aren't listed, though some of its functions can be.
+  It is always an error too, which says why. The format doesn't, as that text can contain code. A report with such a file is not complete, so it must not be sent to the server.
+  A file that can't be opened, or is missing on disk, gives no report at all.
 - **No code and no linter messages,** as a message can contain code. The reason for accepting is the only free text. **Decided:** it is sent to the server too,
   so that the UI can show why.
-- **`format` goes up with every change,** also for a new field or rule name, and for what [`pejla report` sends with it](server.md#what-the-cli-sends-and-when). A server reads all older ones, and answers a newer one with "update the server".
+- **`format` goes up with every change,** also for a new field or rule name, and for what [`pejla report` sends with it](server.md#what-the-cli-sends-and-when). 2 added `broken`. A server reads all older ones, and answers a newer one with "update the server".
 
 ## What a review shows
 
@@ -119,24 +122,26 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 
 For `pejla review --base`, `functions` has only those that the change touched. A changed doc comment counts. So does a change that makes a problem no longer accepted, such as removing a
 `//nolint` above `package`. To see that, pejla also measures the old version of files where it can happen.
-If that one doesn't parse, all problems in the file are shown that aren't accepted.
+If that one was generated or doesn't parse, all problems in the file are shown that aren't accepted.
 
 If git doesn't have the old version of a changed file, as in a partial clone, the review is an error, as pejla never lets git download anything.
 
 - Problems in the functions that a change touched.
 - Problems for a whole file, or outside any function, in the files it touched.
-- Copied code, when a changed line is in one of the places.
+- Copied code, when a changed line is in one of the places, or when a change means that one of them is no longer accepted. The places that the change touched come first.
+  A shorter copy that is mostly inside a longer one isn't listed by itself, so then the changed line can be just outside the lines of the place. In Scala it can also be in equal code right before or after it. pejla reads all files in the repo for this, so
+  one that is missing is an error, also if the change didn't touch it. One with a string or comment that never ends is `broken`.
 
 ## Where it comes from
 
 | | Values | First and last line | Accepted |
 |---|---|---|---|
 | Go | revive, built in, with limit 0, but 1 for `length` and `file-length`, as 0 turns those off. For nesting, one rule for each level | Go's parser | Go's parser finds the comments |
-| Scala | Our own rule. Not `cognitive` or `file-length` yet | Our own rule | Our own rule [lists all values](../scalafix/README.md#the-list-for-pejla) when `PEJLA_LIST` is set, and Scalafix prints only problems that aren't accepted. pejla reads the reason from the code |
+| Scala | Our own rule. Not `cognitive` or `file-length` yet | Our own rule | Our own rule [lists all values](../scalafix/README.md#the-list-for-pejla) when `PEJLA_LIST` is set, and Scalafix prints only problems that aren't accepted. The list has the comments too, and pejla finds the reason there |
 | Python | ruff with low limits, complexipy | complexipy | ruff `--ignore-noqa` and complexipy `--no-ignore`, compared with a normal run. pejla reads the reason from the line |
 | TypeScript | eslint with limit 0 | `max-lines-per-function` counts every line, so the last line can be worked out | In the output, with the reason |
 
-- **`copy`** will come from pejla's own check, for all languages.
+- **`copy`** comes from pejla's own check. The rules are in [counting rules](reference/counting-rules.md#copied-code).
 - **`length` 1, and `arguments` without names,** come from Go's parser. revive can't give a length of 1, and counts `func f(int, string)` as 0 arguments.
 - **`nesting`** in Go also covers functions in the first line of a statement, such as `if err := retry(func() error {...}); err != nil`. revive skips those, so pejla runs revive's rule on them.
 - **`conditional`** is every `&&` and `||` in a whole condition, also in parentheses and in the arguments of a call. A function inside the condition is counted on its own. In Go,
@@ -145,12 +150,17 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
   the parts and not the signs, so one more, and only looks at `if`.
 - **A linter's own ignore comments** hide a problem completely, such as `//revive:disable`. pejla gives the linter a copy of those files where the
   comment does nothing. For Go it then runs revive once more with the comments on, and what disappears is accepted.
-  That works only for what revive counts: `conditional`, and `arguments` without names, need a `//nolint`. Scala does it another way, see the table. There `PEJLA_LIST` is the absolute path of a new file for each run, and
+  That works only for what revive counts: `arguments` without names needs a `//nolint`, and `conditional` [pejla's own comment](#accepted-problems-in-go). Scala does it another way, see the table. There `PEJLA_LIST` is the absolute path of a new file for each run, and
   [can't be used with `--diff` or `--diff-base`](../scalafix/README.md#the-list-for-pejla).
 
 **Known gaps:**
 
-- **Files that `--base` misses in Go:** those marked `assume-unchanged` or `skip-worktree` in git. Removing a `Code generated` header doesn't touch the functions in the file.
+- **Scala:** a file with a carriage return that has no newline after it is `broken`, as Scalafix and git count its lines differently. So is one that Scalafix can't parse, and that goes for some valid Scala too. It's the same with `--all`, and the other files are still checked.
+  Generated files are measured, as Scala has no fixed text that says so. Code directly in a class or object is not measured.
+- **XML in Scala:** when pejla looks for copied code, `//` and `/*` in the text of an XML literal are read as comments. The rest of the line, or all up to the next `*/`, is then not seen, and with a `/*` that never ends the file is `broken`. So it is with strings inside the code of other strings, more than 8 deep.
+- **The reason in Scala** is a guess when several comments accept the same problem, as Scalafix doesn't say which one it used.
+- **Files that `--base` misses in Go:** those marked `assume-unchanged` or `skip-worktree` in git.
+- **Files moved out of `vendor` or `testdata`** with `git mv`: `--base` only sees the lines that changed, though none of the file was checked before.
 - **Files that `--all` gets wrong in Go:** a folder with files marked like that, and then replaced by a link to another folder, is listed twice. Code in a folder that git still has as a submodule is left out.
 - **Go functions kept in a variable** (`var run = func() {...}`) only get `nesting` and `conditional`, as revive doesn't measure the rest. Functions inside another
   value, such as `&cobra.Command{Run: func() {...}}`, are not listed. Their `nesting` and `conditional` problems are, without `function` and with the lines of the inner one, so
@@ -163,10 +173,13 @@ The last two are for when we build those languages. A parser would solve both. T
 
 ## Accepted problems in Go
 
-`//nolint` works as in golangci-lint:
+What pejla finds itself, `copy` and `conditional`, is accepted with pejla's own comment: `//pejla:accept copy; reason`, or `//pejla:accept copy, conditional; reason` for both. Nothing else accepts those two, and it accepts
+nothing else. It can also have a space after `//`, but then Go shows it in the documentation of the function. Without the semicolon before the reason it does nothing.
 
-- **Names:** `//nolint` and `//nolint:all` accept everything. `//nolint:gocyclo,funlen` accepts what those linters measure.
-- **Place:** it covers what starts on the line below the comment, if both start at the same column. That can be a function, a block such as an `if`, or the whole file when it's
+For the others, `//nolint` works as in golangci-lint:
+
+- **Names:** `//nolint` and `//nolint:all` accept everything that a linter finds. `//nolint:gocyclo,funlen` accepts what those linters measure.
+- **Place,** also for pejla's own comment: it covers what starts on the line below the comment, if both start at the same column. That can be a function, a block such as an `if`, or the whole file when it's
   above `package`. In a function's doc comment it can be on any line. At the end of a line it covers that line.
 - **Reason:** what comes after a second `//`.
 - **Several deep blocks in one function:** `nesting` is accepted when all of them are.
@@ -179,12 +192,25 @@ Every golangci-lint linter that measures the same thing counts, whichever one pe
 | `cognitive` | gocognit | The same |
 | `nesting` | nestif | The same |
 | `length` | funlen | The same |
-| `arguments`, `file-length`, `conditional` | None | The same |
-| `copy` | dupl | all, or no name |
+| `arguments`, `file-length` | None | The same |
+
+A copy can go through several functions, types and so on. Then a place is accepted only when each of them has a comment, so that one for the first function doesn't hide the next. Imports before them don't need one.
 
 To accept only `arguments`, use revive's own comment on the line above: `//revive:disable-next-line:argument-limit` and then the reason. Without `next-line` it covers the rest of the file.
 
 revive is general as it has many rules, and most have nothing to do with size. Names of other linters, such as `errcheck`, are fine but accept nothing here.
+
+## Accepted problems in Scala
+
+[Scalafix's own way](../scalafix/README.md#accept-a-problem). `Pejla.nesting` names what it accepts. `Pejla` and `all` are general, as is a comment without names.
+
+For `copy` it's pejla's own comment, as Scalafix doesn't know about copies: `// pejla:accept copy; reason`. `conditional` is found by our Scalafix rule, so there it's `scalafix:ok` as for the others. What `scalafix:` comments and `@SuppressWarnings` say does nothing for copies.
+
+- **It covers the definition below it,** such as a function or an object, and not what comes after that. Other comments and annotations can be between them. After code on the same line it does nothing.
+- **pejla has no Scala parser for this.** A definition ends before the first line that isn't indented more than its first one, unless that line starts with a closing bracket, `else` or something like that at the same indentation. If the comment
+  is indented more than what comes after it, it does nothing. With tabs and spaces mixed, it can go wrong.
+- **A place is accepted when most of it is covered,** and what is left is shorter than 10 lines, as a copy can start or end a bit outside the function. So in one that goes through several functions, each long one needs the comment.
+- **Without the semicolon** before the reason, the comment does nothing, as in Scalafix. `copy` is the only name that works.
 
 ## How well it's tested
 
@@ -196,7 +222,7 @@ On 2026-12-27, with throwaway scripts:
   golangci-lint's nestif points at the outer `if`, and revive at the deep one, so a comment at the end of the outer line doesn't count here.
 - **`general` is needed.** All seven accepted problems in prometheus came from comments about something else, such as `//nolint:revive // unexported-return`.
 - **`conditional`** from 2 gave 1,031 problems, 3.5% of the functions. From 3 it would be 312.
-- **`conditional` with Go's parser** has unit tests, but the numbers above come from ast-grep and can differ. Our own check for copies has only been
-  [tried in a small test](reference/wrapping-linters.md#less-to-install-2026-12-27).
+- **`conditional` with Go's parser** has unit tests, but the numbers above come from ast-grep and can differ.
+- **`copy`** was [compared with jscpd](reference/wrapping-linters.md#our-check-for-copied-code-2026-12-27) on five Go repos.
 - **Ignore comments:** we changed `//revive:disable` and `jscpd:ignore-start` in a copy, and the problems came back. Marking those as accepted is tested on small cases for `//revive:disable`. We no longer plan to use jscpd.
 - **Python, Scala and TypeScript:** [twelve real projects](reference/format-check.md). Functions, their values and the problems in them fit, but some fields were not tried, such as `accepted`.

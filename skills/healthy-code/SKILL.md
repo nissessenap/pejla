@@ -1,6 +1,6 @@
 ---
 name: healthy-code
-description: Use when writing, changing or refactoring code in a repo that checks code health, before editing and before saying the work is done.
+description: Use when healthy code is part of the goal - refactoring, cleaning up, or building a feature or a larger fix in a repo that checks code health. Read it before editing. Not for a small fix or one small function, unless the user asks for better code too.
 ---
 
 # Healthy code
@@ -11,16 +11,22 @@ Code that is easy to understand and safe to change is a goal of this task, as im
 
 ## Which job is it?
 
-**A feature or a fix.** The target is zero problems in the functions you touch. If one you must change is unhealthy, clean it up first, in a commit of its own, and then make your change. Keep public functions as they are.
+What the user wants to achieve decides how far to go.
+
+**A small fix, or one small function.** Make only that change. Don't clean up old problems and don't accept them, unless the user asks for better code too. The rest of this skill is not for this job.
+
+**A feature, or a larger fix.** The target is zero problems in the functions you touch, apart from those already accepted. If one you must change is unhealthy, clean it up first, in a commit of its own, and then make your change. Keep public functions as they are.
 
 **A refactoring.** Settle the goal before you edit. If the task doesn't say, ask:
 
 1. What are we trying to achieve?
-   - **As good as it can get.** The target is zero problems. Public functions may change, however many files that touches, and you update every caller.
+   - **As good as it can get.** The target is zero problems, also counting accepted ones. Public functions may change, however many files that touches, and you update every caller.
    - **As good as it can get without breaking others.** Public functions stay as they are. What can't be fixed without changing them stays in the list.
 2. Does anyone outside this repo call the code? You can't update those callers.
 
 If nobody can answer, take the second and say what it left.
+
+In both, look at the accepted problems too, such as those with `//nolint` or `pejla:accept`. With pejla, `--accepted` shows them. Fix those that have a good fix, and take the problem out of the comment, or the whole comment if nothing else is in it. If every fix would make the code worse, keep it accepted: then the target is missed by that one, and you say so when you finish.
 
 ## How to work
 
@@ -52,11 +58,12 @@ Take one file at a time, and start with a small one to get the first entries.
 The check is a signal, not the goal. These satisfy it and make the code worse:
 
 - cutting a function in pieces that have no clear name, or only make sense together
+- cutting it so that several functions parse or work out the same thing again, instead of passing the result on
 - grouping unrelated values only to make a list shorter
 - joining lines, or hiding branches in clever expressions
 - turning a check off, changing its limits, or accepting a problem that has a good fix
 
-When every fix left would make the code worse, leave the code and accept the problem in the linter's own way, such as `//nolint:gocyclo // flat list of cases, easy to read`. Accept only that problem, and always give the reason. It is still a problem that is left, so list it when you finish.
+When every fix left would make the code worse, leave the code and accept the problem in the linter's own way, such as `//nolint:gocyclo // flat list of cases, easy to read`. With pejla, copied code is accepted with `//pejla:accept copy; reason` above each copy, and a long condition in Go with `//pejla:accept conditional; reason`. Accept only that problem, and always give the reason. It is still a problem that is left, so list it when you finish.
 
 Don't accept it, and only leave it in the list, when:
 
