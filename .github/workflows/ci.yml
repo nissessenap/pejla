@@ -34,7 +34,8 @@ jobs:
       - run: go build ./...
       - run: go test -race ./...
 
-      # The image that release.yml pushes, built for both platforms but not pushed. In this job as main requires it.
+      # The image that release.yml pushes, built for both platforms but not pushed. Only the one for
+      # Intel is run. In this job as main requires it.
       - run: sudo apt-get update -q && sudo apt-get install -qy gcc-aarch64-linux-gnu
       - run: go install github.com/google/ko@v0.19.2 # the same version as in release.yml
       - run: ko build --bare --push=false ./cmd/pejla
