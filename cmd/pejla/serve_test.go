@@ -142,19 +142,6 @@ func TestServeLocal(t *testing.T) {
 	if page := get(t, address+link); link == "" || !strings.Contains(page, "<h1>acme/shop") {
 		t.Errorf("%q:\n%s", link, page)
 	}
-	request, err := http.NewRequest(http.MethodGet, address, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	request.Host = "evil.example.com"
-	response, err := http.DefaultClient.Do(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	response.Body.Close() //nolint:errcheck // nothing was read
-	if response.StatusCode != http.StatusForbidden {
-		t.Errorf("another name for this computer gives %s", response.Status)
-	}
 	stop()
 }
 
@@ -170,6 +157,25 @@ func TestServeErrors(t *testing.T) {
 			t.Errorf("exit %d\n%s%s", exit, stdout, stderr)
 		}
 	}
+}
+
+// A web page can have a name that points to this computer.
+func TestServeLocalRefusesOtherNames(t *testing.T) {
+	address, stop := start(t, []string{"--local"})
+	request, err := http.NewRequest(http.MethodGet, address, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Host = "evil.example.com"
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close() //nolint:errcheck // nothing was read
+	if response.StatusCode != http.StatusForbidden {
+		t.Errorf("got %s", response.Status)
+	}
+	stop()
 }
 
 func TestServeRefusesUncheckedReports(t *testing.T) {
