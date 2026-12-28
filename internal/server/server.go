@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/NissesSenap/pejla/internal/format"
@@ -24,6 +26,8 @@ type Server struct {
 	Identity *identity.Checker
 	Store    *store.Store
 	Log      *slog.Logger
+
+	parsing sync.Mutex // one at a time, as it takes a lot of memory
 }
 
 func (s *Server) Handler() http.Handler {
@@ -55,33 +59,43 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	log := s.Log.With("repo", run.Repo, "repo_id", run.RepoID, "commit", run.Commit, "run", run.ID)
-	size, err := s.save(w, r, run)
+	sent := &counted{ReadCloser: http.MaxBytesReader(w, r.Body, maxReport)}
+	document, err := s.read(sent, r.Header.Get("Content-Encoding"), run)
+	if err != nil {
+		refuse(log, w, fmt.Errorf("%w: %w", errInvalid, err))
+		return
+	}
+	stored, err := s.Store.Save(r.Context(), run, document)
 	if err != nil {
 		refuse(log, w, err)
 		return
 	}
-	log.Info("report stored", "bytes", size)
+	log.Info("report received", "bytes", sent.n, "stored", stored) // not if a later run has sent the same commit
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// save gives the size of the report as it was sent.
-func (s *Server) save(w http.ResponseWriter, r *http.Request, run *identity.Run) (int64, error) {
-	if r.Header.Get("Content-Encoding") != "gzip" {
-		return 0, fmt.Errorf("%w: it must be compressed with gzip", errInvalid)
+func (s *Server) read(sent io.ReadCloser, encoding string, run *identity.Run) (*format.Document, error) {
+	if encoding != "gzip" {
+		return nil, errors.New("it must be compressed with gzip")
 	}
-	body := &counted{ReadCloser: http.MaxBytesReader(w, r.Body, maxReport)}
-	text, err := gzip.NewReader(body)
+	unzipped, err := gzip.NewReader(sent)
 	if err != nil {
-		return 0, fmt.Errorf("%w: %w", errInvalid, err)
+		return nil, err
 	}
-	document, err := format.Read(http.MaxBytesReader(nil, text, maxReport))
+	text, err := io.ReadAll(http.MaxBytesReader(nil, unzipped, maxReport))
 	if err != nil {
-		return 0, fmt.Errorf("%w: %w", errInvalid, err)
+		return nil, err
+	}
+	s.parsing.Lock()
+	defer s.parsing.Unlock()
+	document, err := format.Parse(text)
+	if err != nil {
+		return nil, err
 	}
 	if document.Commit != run.Commit {
-		return 0, fmt.Errorf("%w: it is for the commit %s, and the token for %s", errInvalid, document.Commit, run.Commit)
+		return nil, fmt.Errorf("it is for the commit %s, and the token for %s", document.Commit, run.Commit)
 	}
-	return body.n, s.Store.Save(r.Context(), run, document)
+	return document, nil
 }
 
 // refuse answers with the error. In the log there is only what kind it was, as the text can have names or reasons from the report.

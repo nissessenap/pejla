@@ -46,7 +46,7 @@ type Checker struct {
 
 // New doesn't call the issuer until there is a token to check.
 func New(rules Rules, issuer string, transport http.RoundTripper) *Checker {
-	ctx := oidc.ClientContext(context.Background(), &http.Client{Transport: &seldom{next: transport}, Timeout: keyTimeout})
+	ctx := oidc.ClientContext(context.Background(), &http.Client{Transport: &seldom{next: transport}})
 	return &Checker{rules: rules, issuer: issuer, keys: oidc.NewRemoteKeySet(ctx, issuer+"/.well-known/jwks")}
 }
 

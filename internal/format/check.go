@@ -1,15 +1,16 @@
 package format
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"regexp"
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Month is how a month is written in Churn, for time.Format.
@@ -20,12 +21,15 @@ var functionRules = []string{Complexity, Cognitive, Nesting, Arguments, Length, 
 
 var rules = append([]string{FileLength, Copy}, functionRules...)
 
-// Read gives the document in r, if it follows the format and has nothing more. So that code isn't sent by mistake, a field
-// that isn't in the format is an error.
-func Read(r io.Reader) (*Document, error) {
-	text, err := io.ReadAll(r)
-	if err != nil {
-		return nil, err
+// maxObjects is far more than any repo has, as prometheus has about 30,000. An empty object takes a lot more space in memory
+// than in the text, so without this a small report could use all of it.
+const maxObjects = 1_000_000
+
+// Parse gives the document, if it follows the format and has nothing more. So that code isn't sent by mistake, a field that
+// isn't in the format is an error.
+func Parse(text []byte) (*Document, error) {
+	if bytes.Count(text, []byte("{")) > maxObjects {
+		return nil, errors.New("the report has too many functions, problems and files")
 	}
 	// First only the version, as a newer one can have more fields.
 	var version struct{ Report struct{ Format int } }
@@ -35,7 +39,7 @@ func Read(r io.Reader) (*Document, error) {
 	if version.Report.Format > Version {
 		return nil, fmt.Errorf("the report has format %d, and this server knows up to %d. Update the server", version.Report.Format, Version)
 	}
-	in := json.NewDecoder(strings.NewReader(string(text)))
+	in := json.NewDecoder(bytes.NewReader(text))
 	in.DisallowUnknownFields()
 	var document Document
 	if err := in.Decode(&document); err != nil {
@@ -43,6 +47,9 @@ func Read(r io.Reader) (*Document, error) {
 	}
 	return &document, document.Check()
 }
+
+// linter is a name or a version, such as 0.0.0-20261227204606-2182cfd75427+dirty or (devel).
+var linter = regexp.MustCompile(`^[0-9A-Za-z._+()-]{1,100}$`)
 
 var commitID = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 
@@ -84,8 +91,8 @@ func (c *checker) report(r *Report) error {
 		return errors.New("linters, functions, problems or skipped is missing")
 	}
 	for _, l := range r.Linters {
-		if err := checkText(l.Name, l.Version); err != nil {
-			return err
+		if !linter.MatchString(l.Name) || !linter.MatchString(l.Version) {
+			return fmt.Errorf("%q %q is not a linter and its version", l.Name, l.Version)
 		}
 	}
 	return errors.Join(first(r.Functions, c.function), first(r.Problems, c.problem), first(r.Skipped, checkSkipped))
@@ -126,17 +133,20 @@ func (c *checker) function(f Function) error {
 }
 
 func (c *checker) problem(p Problem) error {
+	if len(p.Places) == 0 {
+		return errors.New("a problem has no places")
+	}
 	if !slices.Contains(rules, p.Rule) {
 		return fmt.Errorf("unknown rule %q", p.Rule)
 	}
 	if p.Limit < 1 || p.Value < p.Limit {
-		return fmt.Errorf("a problem with %s has value %d and limit %d", p.Rule, p.Value, p.Limit)
+		return fmt.Errorf("a problem with %s in %s has value %d and limit %d", p.Rule, p.Places[0].File, p.Value, p.Limit)
 	}
-	if one := len(p.Places) == 1; len(p.Places) == 0 || one == (p.Rule == Copy) {
+	if one := len(p.Places) == 1; one == (p.Rule == Copy) {
 		return fmt.Errorf("a problem with %s can't have %d places", p.Rule, len(p.Places))
 	}
-	if err := checkText(p.Linter); err != nil {
-		return err
+	if !linter.MatchString(p.Linter) {
+		return fmt.Errorf("%q is not a linter", p.Linter)
 	}
 	return first(p.Places, c.place)
 }
@@ -193,6 +203,9 @@ func checkLines(file string, firstLine, column, lastLine int) error {
 }
 
 func checkFile(name string) error {
+	if !utf8.ValidString(name) {
+		return fmt.Errorf("the name of the file %q is not in UTF-8, so it can't be in a report", name)
+	}
 	if name == "." || !fs.ValidPath(name) {
 		return fmt.Errorf("%q is not a path from the root of the repo", name)
 	}

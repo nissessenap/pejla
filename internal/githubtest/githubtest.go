@@ -23,6 +23,7 @@ type Issuer struct {
 	URL   string
 	Asked atomic.Int32 // for the keys
 	Down  atomic.Bool
+	Says  atomic.Pointer[string] // instead of the keys, if it is set
 	key   atomic.Pointer[jose.JSONWebKey]
 }
 
@@ -40,6 +41,10 @@ func (i *Issuer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	i.Asked.Add(1)
 	if r.URL.Path != "/.well-known/jwks" || i.Down.Load() {
 		http.Error(w, "down", http.StatusBadGateway)
+		return
+	}
+	if says := i.Says.Load(); says != nil {
+		w.Write([]byte(*says)) //nolint:errcheck // the test sees it
 		return
 	}
 	json.NewEncoder(w).Encode(jose.JSONWebKeySet{Keys: []jose.JSONWebKey{i.key.Load().Public()}}) //nolint:errcheck // the test sees it

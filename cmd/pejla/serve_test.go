@@ -38,7 +38,7 @@ func TestSettings(t *testing.T) {
 		t.Errorf("got %+v %v", got, err)
 	}
 	for _, c := range [][]string{
-		{"PEJLA_DATABASE_URL", ""}, {"PEJLA_ADDRESS", ""}, {"PEJLA_ADDRESS", "http://pejla.example.com"},
+		{"PEJLA_DATABASE_URL", ""}, {"PEJLA_ADDRESS", ""}, {"PEJLA_ADDRESS", "http://pejla.example.com"}, {"PEJLA_ADDRESS", "https://"}, {"PEJLA_ADDRESS", "https:pejla"}, {"PEJLA_ADDRESS", "https://a?b"},
 		{"PEJLA_OWNERS", ""}, {"PEJLA_OWNERS", "acme"}, {"PEJLA_OWNERS", "42,"}, {"PEJLA_OWNERS", "0"},
 		{"PEJLA_BRANCHES", "acme/shop=main"}, {"PEJLA_BRANCHES", "1"}, {"PEJLA_BRANCHES", "1="},
 	} {

@@ -1,8 +1,10 @@
 package identity
 
 import (
+	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -114,4 +116,53 @@ func TestKeysAreFetchedSeldom(t *testing.T) {
 		time.Sleep(time.Hour)
 		check(nil, 3) // it has the keys
 	})
+}
+
+// An answer without keys is a failure, and doesn't replace the keys that work.
+func TestAnswerWithoutKeys(t *testing.T) {
+	for _, says := range []string{"<html>", "{}", `{"keys": []}`, "null", ""} {
+		github, other := githubtest.New(t), githubtest.New(t)
+		synctest.Test(t, func(t *testing.T) {
+			c := New(rules(), github.URL, roundTrip(github.Answer))
+			good := github.Sign(t, github.Claims(nil))
+			github.Says.Store(&says)
+			if _, err := c.Check(t.Context(), good); !errors.Is(err, ErrUnavailable) {
+				t.Errorf("%q: %v", says, err)
+			}
+			synctest.Wait()
+			time.Sleep(afterFailure + time.Second)
+			github.Says.Store(nil)
+			if _, err := c.Check(t.Context(), good); err != nil {
+				t.Errorf("%q: %v", says, err)
+			}
+			synctest.Wait()
+			time.Sleep(betweenKeys + time.Second)
+			github.Says.Store(&says)
+			if _, err := c.Check(t.Context(), other.Sign(t, github.Claims(nil))); err == nil { // makes it ask again
+				t.Error("signed by others, but no error")
+			}
+			synctest.Wait()
+			if _, err := c.Check(t.Context(), good); err != nil {
+				t.Errorf("%q made it forget the keys: %v", says, err)
+			}
+		})
+	}
+}
+
+func TestGitHubHangs(t *testing.T) {
+	github := githubtest.New(t)
+	hangs := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
+	defer hangs.Close()
+	soon := roundTrip(func(r *http.Request) (*http.Response, error) {
+		if _, limited := r.Context().Deadline(); !limited {
+			t.Error("it would wait forever")
+		}
+		ctx, stop := context.WithTimeout(r.Context(), 50*time.Millisecond)
+		defer stop()
+		return http.DefaultTransport.RoundTrip(r.WithContext(ctx))
+	})
+	c := New(rules(), hangs.URL, soon)
+	if _, err := c.Check(t.Context(), github.Sign(t, github.Claims(map[string]any{"iss": hangs.URL}))); !errors.Is(err, ErrUnavailable) {
+		t.Error(err)
+	}
 }

@@ -190,7 +190,7 @@ A guess: a GitHub App that may only read metadata is enough. pejla would then ca
 | `GET /` and `GET /repos/{id}` | People, after [the login proxy](#how-people-log-in) | [The pages](#how-the-answer-is-shown) |
 | `GET /healthz` | Anyone | 200 if the database answers |
 
-Errors in `/api` are `{"error": "…"}`: 400 for a report that breaks the format, 401 for a bad token, 403 for a repo, branch or event that isn't allowed, 503 if GitHub's keys can't be fetched, and 413 for a report over 64 MB, also when it is that large only after gzip is undone.
+Errors in `/api` are `{"error": "…"}`: 400 for a report that breaks the format, 401 for a bad token, 403 for a repo, branch or event that isn't allowed, 503 if GitHub's keys can't be fetched, and 413 for a report over 64 MB, also when it is that large only after gzip is undone. More than a million functions, problems and files together is a 400.
 The token is checked before the report is read.
 
 **The server checks the whole document.** Unknown fields, rules and reasons for skipping a file are refused, so that code isn't sent by mistake. A report with a [`broken`](format.md) file is refused too, as it isn't complete. If a place names a function, that one must be in the list. Names, and the reasons for accepting, can be any text.

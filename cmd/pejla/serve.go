@@ -10,13 +10,13 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/NissesSenap/pejla/internal/identity"
+	"github.com/NissesSenap/pejla/internal/send"
 	"github.com/NissesSenap/pejla/internal/server"
 	"github.com/NissesSenap/pejla/internal/store"
 )
@@ -71,9 +71,9 @@ func readSettings(getenv func(string) string) (settings, error) {
 	if s.database == "" {
 		return s, errors.New("PEJLA_DATABASE_URL is not set. See pejla serve --help")
 	}
-	address := strings.TrimRight(getenv("PEJLA_ADDRESS"), "/")
-	if u, err := url.Parse(address); err != nil || u.Scheme != "https" {
-		return s, errors.New("PEJLA_ADDRESS must be this server's address, and start with https://")
+	address, err := send.Address("PEJLA_ADDRESS", getenv("PEJLA_ADDRESS"))
+	if err != nil {
+		return s, err
 	}
 	owners, err := readOwners(getenv("PEJLA_OWNERS"))
 	if err != nil {
@@ -123,7 +123,7 @@ func readID(s string) (int64, error) {
 	return id, nil
 }
 
-// serve runs until ctx is done, and then finishes the reports that it is reading.
+// serve runs until ctx is done, and then has 10 seconds to finish the reports that it is reading.
 func serve(ctx context.Context, s settings, stdout io.Writer) error {
 	log := slog.New(slog.NewTextHandler(stdout, nil))
 	db, err := store.Open(ctx, s.database)
@@ -145,7 +145,11 @@ func serve(ctx context.Context, s settings, stdout io.Writer) error {
 	context.AfterFunc(ctx, func() {
 		last, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		stopped <- web.Shutdown(last)
+		err := web.Shutdown(last)
+		if err != nil {
+			err = errors.Join(err, web.Close()) // so that nothing holds on to the database
+		}
+		stopped <- err
 	})
 	log.Info("listening", "address", listener.Addr().String())
 	if err := web.Serve(listener); !errors.Is(err, http.ErrServerClosed) {

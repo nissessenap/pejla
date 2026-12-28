@@ -88,9 +88,10 @@ func TestCommitErrors(t *testing.T) {
 		files map[string]string
 		want  string
 	}{
-		"broken":           {map[string]string{"a.go": wide, "b.go": "package a\nfunc {\n"}, "could not check everything: b.go:2"},
-		"nothing we know":  {map[string]string{"README": "x\n"}, "found no Go or Scala files"},
-		"nothing measured": {map[string]string{"_a.go": wide}, "nothing was checked"},
+		"broken":                  {map[string]string{"a.go": wide, "b.go": "package a\nfunc {\n"}, "could not check everything: b.go:2"},
+		"nothing we know":         {map[string]string{"README": "x\n"}, "found no Go or Scala files"},
+		"name that can't be sent": {map[string]string{"a.go": wide, "caf\xe9.go": "package a\n", "_caf\xe9.go": "x"}, "not in UTF-8"},
+		"nothing measured":        {map[string]string{"_a.go": wide}, "nothing was checked"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			inNewRepo(t, c.files)

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -78,27 +79,36 @@ func apply(ctx context.Context, tx pgx.Tx, number int, name string) error {
 	return err
 }
 
+// saveTimeout is so that a database that hangs doesn't hold on to requests.
+const saveTimeout = 30 * time.Second
+
 // Save stores the report completely or not at all. If the commit has one already, it is replaced, but not by an older run.
-func (s *Store) Save(ctx context.Context, run *identity.Run, document *format.Document) error {
+// Then stored is false.
+func (s *Store) Save(ctx context.Context, run *identity.Run, document *format.Document) (stored bool, err error) {
 	text, err := json.Marshal(document)
 	if err != nil {
-		return err
+		return false, err
 	}
-	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+	ctx, stop := context.WithTimeout(ctx, saveTimeout)
+	defer stop()
+	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		// This also locks the row, so that there is only one report at a time for each repo.
 		if _, err := tx.Exec(ctx, "INSERT INTO repos (id) VALUES ($1) ON CONFLICT (id) DO UPDATE SET id = excluded.id", run.RepoID); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `
+		done, err := tx.Exec(ctx, `
 			INSERT INTO reports (repo_id, commit, run_id, run_attempt, time, document) VALUES ($1, $2, $3, $4, $5, $6)
 			ON CONFLICT (repo_id, commit) DO UPDATE
 			SET run_id = excluded.run_id, run_attempt = excluded.run_attempt, time = excluded.time, document = excluded.document
 			WHERE (reports.run_id, reports.run_attempt) <= (excluded.run_id, excluded.run_attempt)`,
-			run.RepoID, document.Commit, run.ID, run.Attempt, document.Time, text); err != nil {
+			run.RepoID, document.Commit, run.ID, run.Attempt, document.Time, text)
+		if err != nil {
 			return err
 		}
+		stored = done.RowsAffected() > 0
 		return rename(ctx, tx, run)
 	})
+	return stored && err == nil, err
 }
 
 // rename sets the name of the repo, unless a later run has already sent.

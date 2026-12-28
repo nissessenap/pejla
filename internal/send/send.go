@@ -35,12 +35,9 @@ func FromEnv(getenv func(string) string) (*Sender, error) {
 	if server == "" {
 		return nil, errors.New("PEJLA_SERVER is not set. It is the address of the server, such as https://pejla.example.com. --dry-run works without it")
 	}
-	address, err := https("PEJLA_SERVER", server)
+	server, err := Address("PEJLA_SERVER", server)
 	if err != nil {
 		return nil, err
-	}
-	if address.RawQuery != "" || address.Fragment != "" {
-		return nil, errors.New("PEJLA_SERVER can't have a ? or a # in it")
 	}
 	tokenURL, tokenRequest := getenv("ACTIONS_ID_TOKEN_REQUEST_URL"), getenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
 	if tokenURL == "" || tokenRequest == "" {
@@ -51,7 +48,7 @@ func FromEnv(getenv func(string) string) (*Sender, error) {
 		return nil, err
 	}
 	return &Sender{
-		server: strings.TrimRight(server, "/"), tokenURL: github, tokenRequest: tokenRequest,
+		server: server, tokenURL: github, tokenRequest: tokenRequest,
 		client: &http.Client{
 			Timeout: time.Minute,
 			// The answer to a redirect could be a login page, which looks like all went well.
@@ -59,6 +56,19 @@ func FromEnv(getenv func(string) string) (*Sender, error) {
 		},
 		waits: []time.Duration{2 * time.Second, 10 * time.Second, 30 * time.Second},
 	}, nil
+}
+
+// Address checks a setting with the address of the server. It must be written the same way by who sends and who receives, as the
+// token is made for it.
+func Address(name, address string) (string, error) {
+	u, err := https(name, address)
+	if err != nil {
+		return "", err
+	}
+	if u.RawQuery != "" || u.Fragment != "" {
+		return "", fmt.Errorf("%s can't have a ? or a # in it", name)
+	}
+	return strings.TrimRight(address, "/"), nil
 }
 
 // https never puts the address in an error, as it could have a password in it.

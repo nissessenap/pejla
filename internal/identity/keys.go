@@ -2,6 +2,8 @@ package identity
 
 import (
 	"bytes"
+	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"sync"
@@ -45,15 +47,23 @@ func (s *seldom) RoundTrip(request *http.Request) (*http.Response, error) {
 	}, nil
 }
 
+// get gives nil for anything but keys, as go-oidc would forget those it has.
 func (s *seldom) get(request *http.Request) []byte {
-	response, err := s.next.RoundTrip(request)
+	// Not with http.Client's own timeout, as that hides ErrUnavailable.
+	ctx, stop := context.WithTimeout(request.Context(), keyTimeout)
+	defer stop()
+	response, err := s.next.RoundTrip(request.WithContext(ctx))
 	if err != nil {
 		return nil
 	}
 	defer response.Body.Close() //nolint:errcheck // it has been read
-	keys, err := io.ReadAll(io.LimitReader(response.Body, maxKeys))
+	text, err := io.ReadAll(io.LimitReader(response.Body, maxKeys))
 	if err != nil || response.StatusCode != http.StatusOK {
 		return nil
 	}
-	return keys
+	var set struct{ Keys []json.RawMessage }
+	if json.Unmarshal(text, &set) != nil || len(set.Keys) == 0 {
+		return nil
+	}
+	return text
 }

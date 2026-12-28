@@ -111,6 +111,7 @@ func TestReportErrors(t *testing.T) {
 		"cut off":           {good, io.LimitReader(text(valid), 100), 400, "unexpected EOF"},
 		"code":              {good, text(strings.Replace(valid, `"commit"`, `"secretName": 1, "commit"`, 1)), 400, `unknown field \"secretName\"`},
 		"zero byte":         {good, text(strings.Replace(valid, "secretName", `\u0000`, 1)), 400, "zero byte"},
+		"large and empty":   {good, &emptyZips{one: zipped(t, strings.NewReader("")).Bytes()}, 413, "the report is over 64 MB"},
 		"large when undone": {good, zipped(t, large()), 413, "the report is over 64 MB"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -146,6 +147,18 @@ func (spaces) Read(p []byte) (int, error) {
 		p[i] = ' '
 	}
 	return len(p), nil
+}
+
+// emptyZips never ends, and there is nothing in it when gzip is undone.
+type emptyZips struct{ one, left []byte }
+
+func (e *emptyZips) Read(p []byte) (int, error) {
+	if len(e.left) == 0 {
+		e.left = bytes.Repeat(e.one, 1000)
+	}
+	n := copy(p, e.left)
+	e.left = e.left[n:]
+	return n, nil
 }
 
 type untouched struct{ t *testing.T }

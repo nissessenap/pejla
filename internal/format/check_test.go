@@ -30,8 +30,8 @@ const valid = `{
   "churn": [{"file": "a.go", "commits": {"2026-11": 9, "2026-12": 4}}, {"file": "c/d.go", "commits": {"2026-12": 1}}]
 }`
 
-func TestRead(t *testing.T) {
-	document, err := Read(strings.NewReader(valid))
+func TestParse(t *testing.T) {
+	document, err := Parse([]byte(valid))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,15 +42,15 @@ func TestRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Read(strings.NewReader(string(text))); err != nil {
+	if _, err := Parse([]byte(string(text))); err != nil {
 		t.Errorf("can't read what it wrote: %v", err)
 	}
-	if _, err := Read(strings.NewReader(strings.Replace(valid, `"format": 2`, `"format": 1`, 1))); err != nil {
+	if _, err := Parse([]byte(strings.Replace(valid, `"format": 2`, `"format": 1`, 1))); err != nil {
 		t.Errorf("can't read an older format: %v", err)
 	}
 }
 
-func TestReadErrors(t *testing.T) {
+func TestParseErrors(t *testing.T) {
 	for _, c := range []struct{ old, new, want string }{
 		{valid, "", "unexpected end"},
 		{valid, valid + valid, "after top-level value"},
@@ -72,7 +72,11 @@ func TestReadErrors(t *testing.T) {
 		{`"api.pb.go"`, `""`, "not a path"},
 		{`"api.pb.go"`, `"a\u0000.go"`, "zero byte"},
 		{`<b>why</b>`, `\u0000`, "zero byte"},
-		{`"version": "1.18.0"`, `"version": "\u0000"`, "zero byte"},
+		{`"version": "1.18.0"`, `"version": "\u0000"`, "not a linter"},
+		{`"name": "revive"`, `"name": "func main() {}"`, "not a linter"},
+		{`"linter": "pejla"`, `"linter": "x := 1"`, "not a linter"},
+		{`"linter": "pejla"`, `"linter": ""`, "not a linter"},
+		{valid, `{"report":{"functions":[` + strings.Repeat("{},", maxObjects) + `{}]}}`, "too many"},
 		{`["string"]`, `["\u0000"]`, "zero byte"},
 		{`"conditional": 0`, `"conditional": -1`, "below 0"},
 		{`"conditional": 0`, `"copy": 0`, "unknown value"},
@@ -96,11 +100,11 @@ func TestReadErrors(t *testing.T) {
 		if text == valid {
 			t.Fatalf("%q is not in the text", c.old)
 		}
-		if document, err := Read(strings.NewReader(text)); err == nil || !strings.Contains(err.Error(), c.want) {
+		if document, err := Parse([]byte(text)); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s -> %s: got %v, want %q (%v)", c.old[:min(len(c.old), 60)], c.new[:min(len(c.new), 60)], err, c.want, document != nil)
 		}
 	}
-	document, err := Read(strings.NewReader(valid))
+	document, err := Parse([]byte(valid))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -31,11 +31,13 @@ func sent(commit, version string) *format.Document {
 	}
 }
 
-func save(t *testing.T, s *Store, run identity.Run, document *format.Document) {
+func save(t *testing.T, s *Store, run identity.Run, document *format.Document) (stored bool) {
 	t.Helper()
-	if err := s.Save(t.Context(), &run, document); err != nil {
+	stored, err := s.Save(t.Context(), &run, document)
+	if err != nil {
 		t.Fatal(err)
 	}
+	return stored
 }
 
 func check(t *testing.T, address, sql string, want ...string) {
@@ -58,9 +60,15 @@ func TestSave(t *testing.T) {
 	check(t, address, allRepos, "1 acme/shop") // the late one has the old name
 
 	// The same commit again: only a run that isn't older replaces it.
-	save(t, s, identity.Run{RepoID: 1, Repo: "acme/shop", ID: 20, Attempt: 2}, sent("b", "second"))
-	save(t, s, identity.Run{RepoID: 1, Repo: "acme/shop", ID: 20, Attempt: 1}, sent("b", "first again"))
-	save(t, s, identity.Run{RepoID: 1, Repo: "acme/shop", ID: 19, Attempt: 9}, sent("b", "older run"))
+	if !save(t, s, identity.Run{RepoID: 1, Repo: "acme/shop", ID: 20, Attempt: 2}, sent("b", "second")) {
+		t.Error("a later attempt is not stored")
+	}
+	if save(t, s, identity.Run{RepoID: 1, Repo: "acme/shop", ID: 20, Attempt: 1}, sent("b", "first again")) {
+		t.Error("says that it stored an older attempt")
+	}
+	if save(t, s, identity.Run{RepoID: 1, Repo: "acme/shop", ID: 19, Attempt: 9}, sent("b", "older run")) {
+		t.Error("says that it stored an older run")
+	}
 	check(t, address, allReports, "1 a 10 5 late", "1 b 20 2 second")
 	save(t, s, identity.Run{RepoID: 1, Repo: "acme/shop", ID: 20, Attempt: 2}, sent("b", "sent twice"))
 	check(t, address, allReports, "1 a 10 5 late", "1 b 20 2 sent twice")
@@ -79,7 +87,7 @@ func TestSave(t *testing.T) {
 func TestSaveAllOrNothing(t *testing.T) {
 	s, address := open(t)
 	bad := sent("a", "zero \x00 byte") // which the server refuses before this
-	if err := s.Save(t.Context(), &identity.Run{RepoID: 1, Repo: "acme/shop", ID: 1, Attempt: 1}, bad); err == nil {
+	if _, err := s.Save(t.Context(), &identity.Run{RepoID: 1, Repo: "acme/shop", ID: 1, Attempt: 1}, bad); err == nil {
 		t.Error("no error")
 	}
 	check(t, address, allRepos)
@@ -90,7 +98,7 @@ func TestSaveAtTheSameTime(t *testing.T) {
 	var all sync.WaitGroup
 	for i := range int64(20) {
 		all.Go(func() {
-			if err := s.Save(t.Context(), &identity.Run{RepoID: 1, Repo: "acme/shop", ID: i + 1, Attempt: 1}, sent("a", "x")); err != nil {
+			if _, err := s.Save(t.Context(), &identity.Run{RepoID: 1, Repo: "acme/shop", ID: i + 1, Attempt: 1}, sent("a", "x")); err != nil {
 				t.Error(err)
 			}
 		})
