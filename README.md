@@ -39,8 +39,9 @@ Pre-alpha. `pejla review` works for Go, with [revive](https://github.com/mgechev
 
 ```sh
 # Linux and Mac, from the first release after 0.1.0
-curl -sSfL "https://github.com/NissesSenap/pejla/releases/latest/download/pejla_$(uname -s)_$(uname -m).tar.gz" | tar -xz pejla
-sudo mkdir -p /usr/local/bin && sudo mv pejla /usr/local/bin/
+sudo mkdir -p /usr/local/bin
+curl -sSfL "https://github.com/NissesSenap/pejla/releases/latest/download/pejla_$(uname -s)_$(uname -m).tar.gz" |
+  sudo tar -xz --no-same-owner -C /usr/local/bin pejla
 
 pejla review --base origin/main  # problems in the functions you touched
 pejla review --all               # problems in the whole repo

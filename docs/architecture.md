@@ -70,7 +70,7 @@ What follows from this:
 - revive must run so that accepted problems are still reported. [How](format.md#where-it-comes-from).
 - The version of pejla decides the answer. New syntax in a language, or a new revive, needs a new release of pejla.
 - **pejla needs a C compiler to be built,** as tree-sitter is written in C. So that nobody else needs it, releases have ready-made programs for Linux and Mac, on Intel and ARM, and for Windows on Intel.
-  **Planned, and built:** [programs.yml](../.github/workflows/programs.yml) builds them when a release is published, and runs each one on its own kind of computer first. 0.1.0 is older than this, so it has none. They have checksums but no signature yet, which auto-update needs.
+  **Planned, and built:** [programs.yml](../.github/workflows/programs.yml) builds them when a release is published, and first runs each one on its own kind of computer. A release doesn't wait for the one for Macs with ARM to be run, as GitHub often has no such Mac free. 0.1.0 is older than this, so it has none. They have checksums but no signature yet, which auto-update needs.
 - **tree-sitter can't read all valid Scala.** Such a file is an error, as decided below. In six public repos it was 7 of 9,304 files. The Scalafix rule stays in the repo, only to compare with.
 - Near copies are not found. Reviewers missed those most in [our trials](reference/agent-trials.md#scala-three-files-from-gitbucket), so the skill still tells agents to look for them.
 

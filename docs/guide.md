@@ -14,16 +14,17 @@ What each rule measures, and its limit, is in [the table of rules](format.md#rul
 The only other thing you need is git. On Linux or a Mac, with Intel or ARM:
 
 ```sh
-curl -sSfL "https://github.com/NissesSenap/pejla/releases/latest/download/pejla_$(uname -s)_$(uname -m).tar.gz" | tar -xz pejla
-sudo mkdir -p /usr/local/bin && sudo mv pejla /usr/local/bin/
+sudo mkdir -p /usr/local/bin
+curl -sSfL "https://github.com/NissesSenap/pejla/releases/latest/download/pejla_$(uname -s)_$(uname -m).tar.gz" |
+  sudo tar -xz --no-same-owner -C /usr/local/bin pejla
 pejla version
 ```
 
-- **Release 0.1.0 has no programs,** only the ones after it do. If you get a 404, there is no newer release yet, so [build it](#build-it-yourself).
+- **Release 0.1.0 has no programs,** only the ones after it do. A 404 means that there is no newer one yet, so [build it](#build-it-yourself), or that one was just published. It takes about ten minutes until it has its programs.
 - **On Windows,** download `pejla_Windows_x86_64.zip` from [the releases](https://github.com/NissesSenap/pejla/releases), and put `pejla.exe` in a folder that is in your `PATH`.
 - **On a Mac, use the command above and not the browser.** The programs are not signed with an Apple account, so macOS stops one that a browser downloaded. If you already did, run `xattr -d com.apple.quarantine pejla`.
 - **To check the download,** get the archive and `checksums.txt` from the same release, and run `sha256sum --check --ignore-missing checksums.txt`, or `shasum -a 256` with the same options on a Mac.
-- **The archive also has the licences** of pejla and of the code that is built into it.
+- **The archive also has the licences** of pejla and of the code that is built into it, also the C library.
 - **Nothing else is needed for Scala,** neither Java nor Scalafix. pejla only reads the files, so sbt, Gradle or anything else makes no difference.
 
 ### Build it yourself
@@ -228,7 +229,7 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           curl -sSfLO "https://github.com/NissesSenap/pejla/releases/download/$VERSION/pejla_Linux_x86_64.tar.gz"
-          echo "$SHA256  pejla_Linux_x86_64.tar.gz" | sha256sum --check
+          echo "$SHA256  pejla_Linux_x86_64.tar.gz" | sha256sum -c
           sudo tar -xzf pejla_Linux_x86_64.tar.gz --no-same-owner -C /usr/local/bin pejla
         env:
           VERSION: '' # the name of a release after 0.1.0
@@ -239,7 +240,7 @@ jobs:
 - **`--github`** shows each problem that nobody accepted as a warning on its line in the pull request, and the whole report in the job summary. GitHub shows only 10 warnings from a step, so with more problems the last one says how many are left.
 - **Problems don't fail the job,** only code that pejla can't check does, and that error is shown on the pull request too. Add `--fail` if problems should too.
 - **Fill in `VERSION` and `SHA256`** from [the releases](https://github.com/NissesSenap/pejla/releases). Then a new release can't change your results until you choose it, and the job stops if the file isn't the one you chose.
-- **On a runner with ARM,** use `pejla_Linux_aarch64.tar.gz`. In other CI, the same commands work on any Linux, as the program needs no libraries.
+- **On a runner with ARM,** use `pejla_Linux_aarch64.tar.gz`. In other CI, the program runs on any Linux, as it needs no libraries, only git. As root, leave out `sudo`.
 - **`git: exit status 128: fatal: Needed a single revision`** often means that the checkout has too little history, so check `fetch-depth`.
 
 ## See what the server would get

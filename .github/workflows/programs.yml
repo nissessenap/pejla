@@ -8,8 +8,11 @@ on:
     paths:
       - .github/workflows/programs.yml
       - scripts/build-program.sh
-      - go.mod
-      - go.sum
+      - '**/go.mod'
+      - '**/go.sum'
+  schedule: # so that code that only fails on Windows or a Mac is noticed before a release
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
 
 permissions: {}
 
@@ -27,7 +30,7 @@ jobs:
         include:
           - { os: linux, runner: ubuntu-latest }
           - { os: windows, runner: ubuntu-latest }
-          - { os: darwin, runner: macos-latest }
+          - { os: darwin, runner: macos-26-intel } # also for ARM, as there can be hours of waiting for a Mac with that
     name: build (${{ matrix.os }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
@@ -54,7 +57,7 @@ jobs:
           path: dist
           if-no-files-found: error
 
-  # Each program is unpacked and run on its own kind of computer.
+  # Each program except the one for Macs with ARM is unpacked and run on its own kind of computer.
   try:
     needs: build
     strategy:
@@ -65,7 +68,6 @@ jobs:
           - { runner: ubuntu-24.04-arm, os: linux, file: pejla_Linux_aarch64.tar.gz }
           - { runner: windows-latest, os: windows, file: pejla_Windows_x86_64.zip }
           - { runner: macos-26-intel, os: darwin, file: pejla_Darwin_x86_64.tar.gz }
-          - { runner: macos-latest, os: darwin, file: pejla_Darwin_arm64.tar.gz }
     name: try (${{ matrix.file }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
@@ -90,11 +92,31 @@ jobs:
             *) tar -xzf "$RUNNER_TEMP/dist/pejla_$(uname -s)_$(uname -m).tar.gz" pejla ;;
           esac
       - run: |
-          PATH=$RUNNER_TEMP/bin:$PATH
-          got=$(pejla version)
+          pejla=$RUNNER_TEMP/bin/pejla
+          got=$("$pejla" version)
           echo "$got"
           [ "$got" = "pejla ${VERSION#v}" ]
-          pejla review --all | tail -n 5
+          "$pejla" review --all | tail -n 5
+
+  # The same for Macs with ARM. In a job of its own, as a release doesn't wait for it: GitHub may have no such Mac free.
+  try-mac-arm:
+    needs: build
+    name: try (pejla_Darwin_arm64.tar.gz)
+    runs-on: macos-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: gh run download "$GITHUB_RUN_ID" --name programs-darwin --dir "$RUNNER_TEMP/dist"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: tar -xzf "$RUNNER_TEMP/dist/pejla_$(uname -s)_$(uname -m).tar.gz" -C "$RUNNER_TEMP" pejla
+      - run: '[ "$("$RUNNER_TEMP/pejla" version)" = "pejla ${VERSION#v}" ]'
+      - run: '"$RUNNER_TEMP/pejla" review --all | tail -n 5'
 
   publish:
     if: github.event_name == 'release'
