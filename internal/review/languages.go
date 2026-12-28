@@ -4,9 +4,7 @@ import (
 	"context"
 	"maps"
 	"path"
-	"runtime/debug"
 	"slices"
-	"strings"
 
 	"github.com/NissesSenap/pejla/internal/copies"
 	"github.com/NissesSenap/pejla/internal/files"
@@ -16,6 +14,7 @@ import (
 	"github.com/NissesSenap/pejla/internal/scala"
 	"github.com/NissesSenap/pejla/internal/settings"
 	"github.com/NissesSenap/pejla/internal/typescript"
+	"github.com/NissesSenap/pejla/internal/version"
 )
 
 // language is how to check the files in one language.
@@ -99,8 +98,8 @@ func measureFiles(ctx context.Context, all []files.File) (*format.Report, map[st
 		report.Skipped = append(report.Skipped, part.Skipped...)
 		maps.Copy(broken, bad)
 	}
-	if info, ok := debug.ReadBuildInfo(); ok && len(report.Linters) > 0 { // some of the values are our own
-		report.Linters = append(report.Linters, format.Linter{Name: "pejla", Version: strings.TrimPrefix(info.Main.Version, "v")})
+	if len(report.Linters) > 0 { // some of the values are our own
+		report.Linters = append(report.Linters, format.Linter{Name: "pejla", Version: version.String()})
 	}
 	return report, broken, nil
 }

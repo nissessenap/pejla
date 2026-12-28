@@ -390,3 +390,15 @@ func TestBadSettings(t *testing.T) {
 	write(t, ".pejla.yml", "exclude: ['**']\n")
 	ran(t, "review --all", exitError, "nothing was checked")
 }
+
+// The same as in the report, so that people can say which one they use.
+func TestVersion(t *testing.T) {
+	inRepo(t)
+	version := strings.TrimPrefix(strings.TrimSpace(ran(t, "version", exitOK)), "pejla ")
+	if version == "" || version == "unknown" {
+		t.Errorf("got %q", version)
+	}
+	ran(t, "--version", exitOK, "pejla "+version+"\n")
+	write(t, "a.go", "package a\n")
+	ran(t, "review --all", exitOK, " and pejla "+version+".\n")
+}
