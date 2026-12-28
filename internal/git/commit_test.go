@@ -102,6 +102,12 @@ func TestChurn(t *testing.T) {
 	commit("2026-03-11T00:00:00Z", "new")
 	commit("2026-04-01T00:00:00Z", "old") // another file, with a name that was free
 
+	commit("2026-07-01T00:00:00Z", "x")
+	git("rm", "-q", "x")
+	commit("2026-07-02T00:00:00Z", "y")
+	git("mv", "y", "x")
+	commit("2026-08-01T00:00:00Z") // the first x is another file
+
 	git("checkout", "-qb", "work")
 	commit("2026-05-01T00:00:00Z", "a", "b")
 	commit("2026-05-02T00:00:00Z", "a")
@@ -122,7 +128,7 @@ func TestChurn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := head.Churn(t.Context(), []string{"a", "b", "new", "old", "was"}, time.Date(2026, 12, 31, 23, 0, 0, 0, time.FixedZone("", 0)))
+	got, err := head.Churn(t.Context(), []string{"a", "b", "new", "old", "was", "x"}, time.Date(2026, 12, 31, 23, 0, 0, 0, time.FixedZone("", 0)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,6 +137,7 @@ func TestChurn(t *testing.T) {
 		"b":   {"2026-06": 1, "2026-12": 1},
 		"new": {"2026-01": 1, "2026-03": 2},
 		"old": {"2026-04": 1, "2026-05": 1},
+		"x":   {"2026-07": 1, "2026-08": 1},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %v\nwant %v", got, want)

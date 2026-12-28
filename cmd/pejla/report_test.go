@@ -34,6 +34,7 @@ func TestReportDryRun(t *testing.T) {
 
 func TestReportErrors(t *testing.T) {
 	t.Setenv("PEJLA_SERVER", "")
+	t.Setenv("GITHUB_ACTIONS", "")
 	inRepo(t)
 	write(t, "b.go", "package a\nfunc {\n")
 	git(t, "add", ".")
@@ -49,6 +50,10 @@ func TestReportErrors(t *testing.T) {
 			t.Errorf("%s: exit %d\n%s", args, exit, stdout)
 		}
 		checkOutput(t, stderr, want)
+	}
+	t.Setenv("GITHUB_ACTIONS", "true") // where a file name could be a command
+	if _, _, stderr := execute(t, "report", "--dry-run"); !strings.HasPrefix(stderr, "::error ") {
+		t.Errorf("not an error that GitHub shows: %s", stderr)
 	}
 }
 

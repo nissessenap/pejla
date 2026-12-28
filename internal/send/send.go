@@ -53,7 +53,7 @@ func FromEnv(getenv func(string) string) (*Sender, error) {
 	return &Sender{
 		server: strings.TrimRight(server, "/"), tokenURL: github, tokenRequest: tokenRequest,
 		client: &http.Client{
-			Timeout: 2 * time.Minute,
+			Timeout: time.Minute,
 			// The answer to a redirect could be a login page, which looks like all went well.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
@@ -81,6 +81,8 @@ var errRetry = errors.New("tried several times")
 
 // Send tries a few times if the server or GitHub doesn't answer, and gives an error unless the server has stored the report.
 func (s *Sender) Send(ctx context.Context, document *format.Document) error {
+	ctx, stop := context.WithTimeout(ctx, 5*time.Minute)
+	defer stop()
 	body, err := compress(document)
 	if err != nil {
 		return err

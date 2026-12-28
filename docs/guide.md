@@ -242,7 +242,7 @@ For Scala, add this before the last step, with the commit of an action if you wa
 pejla report --dry-run
 ```
 
-- **It sends** names of files, functions and types, their numbers, how many commits touched each file in the last 12 months, and the reasons for accepting problems. Never code. [All of it](server.md#privacy).
+- **It sends** names of files and functions, the types of parameters as they are written, numbers, how many commits touched each file in the last 12 months, and the reasons for accepting problems. Never code. [All of it](server.md#privacy).
 - **It reads the last commit,** and not the files on disk.
 - **It is an error** if any file can't be parsed, or if the clone doesn't have all of git's history. In GitHub's checkout, set `fetch-depth: 0`.
 - **Without `--dry-run`** it only works in GitHub Actions. [The workflow](server.md#what-the-cli-sends-and-when) is in the design.

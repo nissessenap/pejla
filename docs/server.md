@@ -57,7 +57,7 @@ These are planned:
 
 - **`report`** is [the format](format.md), for every function in the repo. It is measured on the commit, not on the files on disk.
 - **`time`** is the commit's committer date.
-- **`churn`** is how many commits on main touched a file, for each of the last 12 months. A merged branch counts once, and a renamed file keeps its count. It has only files that are in `report`.
+- **`churn`** is how many commits on main touched a file, for each of the last 12 months. A merged branch counts once, and a renamed file keeps its count, unless one commit moved and edited more than 10,000 files. It has only files that are in `report`.
   Months are in UTC. A commit dated in the future counts for this month.
   The server adds up this month and the 11 before it, counted from today. So the numbers go down over time in a repo that nobody touches.
 - `format` covers the whole document. A server that gets a newer one than it knows answers "update the server", so **update the server before the CLI**.
@@ -73,7 +73,7 @@ again when main is rewritten. git keeps the history, so we can send more of it t
 - it doesn't run in GitHub Actions with `id-token: write`
 - `PEJLA_SERVER` is missing, or doesn't start with `https://`
 
-If the server doesn't answer, or refuses the report, that is an error too. If there is no answer, or one that says that the server has a problem, it tries again up to three times in about a minute. The next push sends everything again, so a lost report only leaves a gap in the trend.
+If the server doesn't answer, or refuses the report, that is an error too. If there is no answer, or one that says that the server has a problem, it tries again up to three times, for at most 5 minutes. The next push sends everything again, so a lost report only leaves a gap in the trend.
 
 `pejla report --dry-run` writes the document and sends nothing. It works everywhere, so anyone can see what would leave the repo.
 
@@ -257,7 +257,7 @@ One page for each level, made on the server without JavaScript. This is the firs
 
 ## Privacy
 
-- **Sent:** names of files, functions and types, numbers, and the reasons for accepting problems. For a private repo that can still say something about the business, so treat the database like the code's own names.
+- **Sent:** names of files and functions, the types of parameters as they are written in the code, numbers, and the reasons for accepting problems. For a private repo that can still say something about the business, so treat the database like the code's own names.
 - **Never sent:** code, linter messages, commit messages, or who wrote what.
 - **The reasons are the only free text.** People can write anything there, so tell them that it is sent.
 - **Names and reasons are shown as plain text** on the page, as a repo could put HTML in them.

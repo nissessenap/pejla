@@ -15,7 +15,7 @@ import (
 
 const reportUsage = `pejla report measures the last commit in the repo and sends the numbers to the server in PEJLA_SERVER.
 
-It sends names of files, functions and types, their numbers, and the reasons for accepting problems. Never code.
+It sends names of files and functions, the types of parameters, numbers, and the reasons for accepting problems. Never code.
 It only sends from GitHub Actions, in a job with the permission id-token: write, and needs all of git's history.
 
 Exit code: 0, or 2 when something could not be measured or sent.
@@ -38,7 +38,7 @@ func runReport(ctx context.Context, args []string, stdout, stderr io.Writer) int
 		err = report(ctx, stdout, *dryRun)
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, errorLine(err, false))
+		fmt.Fprintln(stderr, errorLine(err, os.Getenv("GITHUB_ACTIONS") == "true"))
 		return exitError
 	}
 	return exitOK

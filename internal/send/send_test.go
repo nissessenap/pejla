@@ -103,6 +103,7 @@ func TestSendErrors(t *testing.T) {
 		want         string // in the error, or empty for none
 	}{
 		"works the second time":   {200, token, []http.HandlerFunc{down, ok}, 2, 2, ""},
+		"asked to wait":           {200, token, []http.HandlerFunc{answer(429, ""), ok}, 2, 2, ""},
 		"no answer at first":      {200, token, []http.HandlerFunc{hangUp, hangUp, ok}, 3, 3, ""},
 		"the server is down":      {200, token, []http.HandlerFunc{down}, 3, 3, "sending the report: tried several times: status 502"},
 		"refused":                 {200, token, []http.HandlerFunc{answer(403, refusal)}, 1, 1, "the server refused the report: only main can send"},

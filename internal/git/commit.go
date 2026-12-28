@@ -89,14 +89,15 @@ const Month = "2006-01"
 const Months = 12
 
 // Churn gives how many commits touched each of the files, for each month. A merged branch counts as one commit, and a renamed
-// file keeps its count. Months are in UTC, and those without commits are left out.
+// file keeps its count, unless one commit moved and edited more than 10,000 files. Months are in UTC, and those without commits
+// are left out.
 func (c *Commit) Churn(ctx context.Context, files []string, now time.Time) (map[string]map[string]int, error) {
 	now = now.UTC()
 	// git reads "<date> - 1 year" as something else, so the date is worked out here.
 	start := time.Date(now.Year(), now.Month()-(Months-1), 1, 0, 0, 0, 0, time.UTC)
 	// --since stops at the first older commit, also when newer ones come after it, as dates can be in any order.
 	out, err := run(ctx, c.Root, "-c", "log.showRoot=true", "log", "-z", "--first-parent", "--diff-merges=first-parent",
-		"--since-as-filter="+start.Format(time.RFC3339), "--name-status", "--find-renames", "-l1000", "--format=format:%x00%ct",
+		"--since-as-filter="+start.Format(time.RFC3339), "--name-status", "--find-renames", "-l10000", "--format=format:%x00%ct",
 		"--no-show-signature", "--no-color", "--no-notes", "--no-ext-diff", "--no-textconv", "--no-relative", "--ignore-submodules=all",
 		"--end-of-options", c.ID)
 	if err != nil {
