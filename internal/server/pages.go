@@ -77,11 +77,13 @@ type details struct {
 	Files              []file
 	Accepted           int
 	Trend              *trend
+	Map                *fileMap
 }
 
 type category struct{ Rule, Score, Change string }
 
 type file struct {
+	ID       string // to link to it on the page
 	Name     string
 	Commits  int
 	Problems int
@@ -117,12 +119,18 @@ func (s *Server) repo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := time.Now()
+	d := detailsOf(id, name, document, now)
+	folder := r.FormValue("in")
+	d.Map = mapOf(score.Files(document, now), d.Files, folder, r.FormValue("by"))
+	if d.Map == nil && folder != "" { // it was in an older commit
+		http.NotFound(w, r)
+		return
+	}
 	history, err := s.Store.History(ctx, id, now, 200)
 	if err != nil {
 		s.failed(w, err)
 		return
 	}
-	d := detailsOf(id, name, document, now)
 	d.addTrend(history[id])
 	s.show(w, "repo.html", d)
 }
@@ -139,8 +147,8 @@ func detailsOf(id int64, name string, document *format.Document, now time.Time) 
 		}
 	}
 	link := linkTo(name, document.Commit)
-	for _, f := range score.ToFix(document, now) {
-		d.Files = append(d.Files, file{Name: f.Name, Commits: f.Commits, Problems: len(f.Problems), Groups: grouped(f.Problems, link)})
+	for i, f := range score.ToFix(document, now) {
+		d.Files = append(d.Files, file{ID: fmt.Sprintf("fix-%d", i+1), Name: f.Name, Commits: f.Commits, Problems: len(f.Problems), Groups: grouped(f.Problems, link)})
 	}
 	return d
 }

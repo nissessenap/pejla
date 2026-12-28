@@ -61,3 +61,21 @@ summary { padding: .625rem 0; cursor: pointer }
 .small .line { width: 6rem; height: 1.5rem }
 .small .tick { display: none }
 .small .value { white-space: nowrap }
+
+.map { max-width: 44rem }
+.map nav { display: flex; flex-wrap: wrap; gap: .25rem .75rem; margin: 0 0 .5rem; overflow-wrap: anywhere }
+.map svg { display: block; width: 100%; height: auto; overflow: visible }
+.level-0 { --fill: light-dark(#ffffff, #21262d) }
+.level-1 { --fill: light-dark(#fde0c8, #4d2a12) }
+.level-2 { --fill: light-dark(#f9b483, #7d3f14) }
+.level-3 { --fill: light-dark(#ec7a32, #b85c1b) }
+.level-4 { --fill: light-dark(#b8480f, #f08a3e) }
+.level-5 { --fill: light-dark(#6e2503, #ffd2a8) }
+.folder { fill: color-mix(in srgb, var(--quiet) 10%, transparent); stroke: var(--line) }
+.file { fill: var(--fill); stroke: var(--quiet); stroke-width: .5px }
+.first { stroke: var(--text); stroke-width: 4px }
+a:hover > .folder, a:focus-visible > .folder, a:hover > .file { stroke: var(--link); stroke-width: 3px }
+.map text { fill: var(--text); stroke: var(--page); stroke-width: 6px; paint-order: stroke; font-size: 22px; font-weight: 600; text-anchor: middle; pointer-events: none }
+.legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; list-style: none; margin: 1rem 0; padding: 0; color: var(--quiet); font-size: .875rem }
+.swatch { display: inline-block; width: .875rem; height: .875rem; margin-right: .375rem; vertical-align: -.125rem; border: 1px solid var(--quiet); border-radius: 50%; background: var(--fill) }
+.problems:target { background: var(--raised) }

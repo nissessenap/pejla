@@ -3,6 +3,7 @@ package score
 import (
 	"fmt"
 	"math"
+	"slices"
 	"testing"
 	"time"
 
@@ -134,5 +135,19 @@ func TestSince(t *testing.T) {
 		if got := Since(at); got != want {
 			t.Errorf("%s: %s, want %s", now, got, want)
 		}
+	}
+}
+
+func TestFiles(t *testing.T) {
+	document := &format.Document{
+		Report: &format.Report{
+			Functions: []format.Function{{File: "a.go", LastLine: 90}, {File: "a.go", LastLine: 20}, {File: "b.go", LastLine: 95}, {File: "a_test.go", LastLine: 5}},
+			Problems:  []format.Problem{{Places: []format.Place{{File: "b.go", LastLine: 80}, {File: "table.go", LastLine: 700}}}},
+		},
+		Churn: []format.Churn{{File: "table.go", Commits: map[string]int{"2026-12": 2, "2025-12": 50}}},
+	}
+	got := Files(document, time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC))
+	if want := []Measured{{"table.go", 700, 2}, {"b.go", 95, 0}, {"a.go", 90, 0}}; !slices.Equal(got, want) {
+		t.Errorf("got %v", got)
 	}
 }
