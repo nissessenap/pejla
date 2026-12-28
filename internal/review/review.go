@@ -4,7 +4,6 @@ package review
 import (
 	"context"
 	"errors"
-	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -68,7 +67,11 @@ func Run(ctx context.Context, dir, base string) (*format.Report, error) {
 		touched[placeOf(f)] = changes[f.File].Touches(f.DocLine, f.LastLine)
 	}
 	open := untouchedProblems(report, touched)
-	old, err := oldVersions(ctx, root, changes, slices.Sorted(maps.Keys(open)))
+	found, err := changedCopies(ctx, report, dir, changes)
+	if err != nil {
+		return nil, err
+	}
+	old, err := readOld(ctx, root, changes, slices.Concat(slices.Collect(maps.Keys(open)), found.untouchedFiles(changes)))
 	if err != nil {
 		return nil, err
 	}
@@ -76,11 +79,10 @@ func Run(ctx context.Context, dir, base string) (*format.Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	was.touchNoLongerAccepted(open, signatures(report), touched)
+	was.touchNotListed(open, changes, touched)
 	keep(report, touched)
-	if err := addTouchedCopies(ctx, report, dir, changes); err != nil {
-		return nil, err
-	}
+	report.Problems = append(report.Problems, found.touched(changes, was)...)
+	addBroken(report, found.broken)
 	return report, nil
 }
 
@@ -124,32 +126,27 @@ type place struct {
 func placeOf(f format.Function) place { return place{f.File, f.FirstLine, f.Column} }
 func placeAt(p format.Place) place    { return place{p.File, p.FirstLine, p.Column} }
 
-// problem is the same before and after a change. Two functions in a file can be alike, such as init. Then both are
-// listed if one was accepted.
-type problem struct{ file, function, rule string }
-
-// signatures gives what each function is known by, also in an older version. Scala can have several with one name.
-func signatures(report *format.Report) map[place]string {
-	all := map[place]string{}
-	for _, f := range report.Functions {
-		all[placeOf(f)] = fmt.Sprintf("%s%q", f.Name, f.Parameters)
-	}
-	return all
-}
-
-// earlier is what someone had accepted before the change.
+// earlier is what was in the changed files before the change.
 type earlier struct {
-	accepted map[problem]bool
-	unknown  map[string]bool // files that could not be measured, or were generated
+	files   []files.File
+	listed  map[problem]bool // those that nobody had accepted
+	unknown map[string]bool  // files that could not be measured, or were generated
 }
 
-// touchNoLongerAccepted adds functions with a problem that was accepted before the change and isn't now, though no
-// line in them changed. The comment that did it can be anywhere: above package, or a //revive:disable further up.
-func (was earlier) touchNoLongerAccepted(open map[string][]format.Problem, now map[place]string, touched map[place]bool) {
+type problem struct {
+	place
+	rule string
+}
+
+// touchNotListed adds functions with a problem that wasn't listed before the change, though no line in them changed. The
+// comment that accepted it can be anywhere: above package, or a //revive:disable further up. Or the file was generated, or
+// didn't parse. No line changed, so the place is enough to find the function. Its name can have changed with what is around it.
+func (was earlier) touchNotListed(open map[string][]format.Problem, changes map[string]git.Change, touched map[place]bool) {
 	for file, problems := range open {
 		for _, p := range problems {
 			at := placeAt(p.Places[0])
-			if was.unknown[file] || was.accepted[problem{file, now[at], p.Rule}] { // when unknown, show too much
+			before := place{file, changes[file].LineBefore(at.line), at.column}
+			if !was.listed[problem{before, p.Rule}] {
 				touched[at] = true
 			}
 		}
@@ -171,11 +168,13 @@ func untouchedProblems(report *format.Report, touched map[place]bool) map[string
 	return open
 }
 
-// oldVersions gives the files as they were, if something in them could have hidden a problem.
-func oldVersions(ctx context.Context, root string, changes map[string]git.Change, names []string) ([]files.File, error) {
+// readOld gives the files as they were.
+func readOld(ctx context.Context, root string, changes map[string]git.Change, names []string) ([]files.File, error) {
 	if len(names) == 0 {
 		return nil, nil
 	}
+	slices.Sort(names)
+	names = slices.Compact(names)
 	var objects []string
 	for _, name := range names {
 		objects = append(objects, changes[name].Old)
@@ -186,9 +185,7 @@ func oldVersions(ctx context.Context, root string, changes map[string]git.Change
 	}
 	var old []files.File
 	for i, name := range names {
-		if languageOf(name).canHide(codes[i]) {
-			old = append(old, files.File{Name: name, Code: codes[i]})
-		}
+		old = append(old, files.File{Name: name, Code: codes[i]})
 	}
 	return old, nil
 }
@@ -196,7 +193,7 @@ func oldVersions(ctx context.Context, root string, changes map[string]git.Change
 // measureOld takes all the old versions at once, as a linter can take seconds to start. A file that can't be
 // read only makes the review show too much. If the linter itself fails, that is an error.
 func measureOld(ctx context.Context, old []files.File) (earlier, error) {
-	was := earlier{accepted: map[problem]bool{}, unknown: map[string]bool{}}
+	was := earlier{files: old, listed: map[problem]bool{}, unknown: map[string]bool{}}
 	report, broken, err := measureFiles(ctx, old)
 	if err != nil {
 		return was, err
@@ -207,11 +204,9 @@ func measureOld(ctx context.Context, old []files.File) (earlier, error) {
 	for _, s := range report.Skipped {
 		was.unknown[s.File] = true
 	}
-	functions := signatures(report)
 	for _, p := range report.Problems {
-		if is, _ := p.Accepted(); is {
-			at := p.Places[0]
-			was.accepted[problem{at.File, functions[placeAt(at)], p.Rule}] = true
+		if is, _ := p.Accepted(); !is {
+			was.listed[problem{placeAt(p.Places[0]), p.Rule}] = true
 		}
 	}
 	return was, nil

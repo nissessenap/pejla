@@ -70,6 +70,7 @@ func TestCopies(t *testing.T) {
 		"comment moved away":   {repo{"a.go": acceptedA, "b.go": acceptedB}, repo{"b.go": strings.Replace(acceptedB, "twin b\n", "twin b\n\n", 1)}, "b.go:5-19 a.go:4-18(twin a)"},
 		"another reason":       {repo{"a.go": acceptedA, "b.go": acceptedB}, repo{"b.go": strings.Replace(acceptedB, "twin b", "other", 1)}, ""},
 		"was generated":        {repo{"a.go": a, "b.go": generated + b}, repo{"b.go": b}, "b.go:3-17 a.go:3-17"},
+		"didn't parse":         {repo{"a.go": a, "b.go": b + "\nfunc {\n"}, repo{"b.go": b + "\n"}, "b.go:3-17 a.go:3-17"},
 		"one of two comments is removed": {repo{"a.go": acceptedA + block("f", "x") + block("g", "x")}, repo{"a.go": acceptedA + block("f", "x") + block("g", "")},
 			"a.go:43-57 a.go:23-37(x)"},
 		"only a comment for other code": {repo{"a.go": a + other, "b.go": b}, repo{"a.go": a + strings.Replace(other, "old", "new", 1)}, ""},
@@ -98,6 +99,31 @@ func TestCopies(t *testing.T) {
 				t.Errorf("got  %s\nwant %s", got, c.want)
 			}
 		})
+	}
+}
+
+// With the ident attribute, git writes something else to disk than it has. It's not a change, so an old copy isn't listed.
+func TestCopiesIdent(t *testing.T) {
+	emptyRepo(t)
+	code := func(name string) string {
+		return "package a\n" + strings.Replace(function(name, ""), "{\n", "{ // $Id$\n", 1)
+	}
+	writeAll(t, map[string]string{".gitattributes": "*.go ident\n", "a.go": code("a"), "b.go": code("b")})
+	runGit(t, "add .")
+	runGit(t, "commit -qm base")
+	remove(t, "b.go")
+	runGit(t, "checkout b.go")
+	onDisk, err := os.ReadFile("b.go")
+	if err != nil || !strings.Contains(string(onDisk), "$Id: ") {
+		t.Fatalf("%s %v", onDisk, err)
+	}
+	writeFile(t, "b.go", string(onDisk)+"\nvar x int\n")
+	report, err := Run(t.Context(), ".", "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := copiesIn(report); got != "" {
+		t.Error(got)
 	}
 }
 

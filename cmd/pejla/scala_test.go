@@ -122,6 +122,37 @@ func TestScalaNoLongerAccepted(t *testing.T) {
 	reviewed(t, exitProblems, "F.scala:3 F.f\n  arguments 5, should be below 5\n\nProblems: 1. Functions touched: 1.\n")
 }
 
+// No line of the functions and the copies changes, but only those in Same.scala were listed before.
+func TestScalaNotListedBefore(t *testing.T) {
+	sampleApp(t)
+	const f = "\n  def f(a: Int, b: Int, c: Int, d: Int, e: Int) = 1\n\n"
+	copied := func(n string) string {
+		return "\n  def g = {\n" + strings.Repeat("    println("+n+", 2, 3)\n", 12) + "  }\n"
+	}
+	for name, code := range map[string]string{
+		"Accepted.scala": "object Old {\n  // scalafix:off\n" + f + "}\n",
+		"Broken.scala":   "object Broken {\n  val = 1\n" + f + "}\n",
+		"Copy.scala":     "object Copy {\n  val = 1\n" + copied("1") + "}\n",
+		"Twin.scala":     "object Twin {\n" + copied("1") + "}\n",
+		"Same.scala":     "object Old {\n" + f + copied("4") + "}\n",
+		"Other.scala":    "object Other {\n" + copied("4") + "}\n",
+	} {
+		write(t, name, code)
+	}
+	git(t, "add", ".")
+	git(t, "commit", "-qm", "before")
+	git(t, "branch", "-f", "main")
+
+	change(t, "Accepted.scala", "Old {\n  // scalafix:off\n", "New {\n")
+	change(t, "Broken.scala", "val =", "val x =")
+	change(t, "Copy.scala", "val =", "val x =")
+	change(t, "Same.scala", "Old", "New")
+	out := reviewed(t, exitProblems, "Accepted.scala:3 New.f\n  arguments 5", "Broken.scala:4 Broken.f\n  arguments 5", "\nCopy.scala:", "Problems: 3. Functions touched: 2.")
+	if strings.Contains(out, "Same.scala") {
+		t.Errorf("lists what only is in a renamed object:\n%s", out)
+	}
+}
+
 // Code that only one of Scala 2 and 3 can read, in the same review.
 func TestScalaVersions(t *testing.T) {
 	sampleApp(t)

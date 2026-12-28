@@ -1,11 +1,13 @@
 package golang
 
 import (
+	"bytes"
 	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
 
+	"github.com/NissesSenap/pejla/internal/accept"
 	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
 )
@@ -21,7 +23,7 @@ func Generated(code []byte) bool {
 // When they go through several declarations, there must be a comment for each. That way a comment for one function
 // doesn't hide the next one. Imports before them don't need any.
 func AcceptsCopies(file files.File) (func(first, last int) *format.Accepted, error) {
-	if !CanHide(file.Code) {
+	if !bytes.Contains(file.Code, []byte(accept.Word)) {
 		return func(int, int) *format.Accepted { return nil }, nil
 	}
 	s, err := parse(file.Name, file.Code)
