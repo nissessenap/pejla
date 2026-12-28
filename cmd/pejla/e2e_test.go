@@ -318,7 +318,8 @@ func TestCommandLine(t *testing.T) {
 		want string
 	}{
 		{"", exitError, "needs either --base <ref> or --all"},
-		{"report", exitError, `unknown command "report"`},
+		{"what", exitError, `unknown command "what"`},
+		{"report --help", exitOK, "Never code."},
 		{"review --what", exitError, "not defined: -what"},
 		{"--help", exitOK, "Exit code:"},
 		{"review --help", exitOK, "Exit code:"},

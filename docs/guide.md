@@ -6,7 +6,7 @@ What each rule measures, and its limit, is in [the table of rules](format.md#rul
 **What doesn't work yet:**
 
 - **Only Go and Scala.** For Scala, the length of a file is not checked. The output says so each time. Only files that end with `.scala` are checked, so not `build.sbt`.
-- **There is no server or UI,** and no `pejla report`.
+- **There is no server or UI.** `pejla report` can send numbers, but there is nothing to send them to yet.
 - **There are no releases.** You build pejla from source, and it doesn't update itself.
 
 ## Install
@@ -233,6 +233,19 @@ For Scala, add this before the last step, with the commit of an action if you wa
 - **Problems don't fail the job,** only code that pejla can't check does, and that error is shown on the pull request too. Add `--fail` if problems should too.
 - **Choose the commit of pejla yourself:** replace `main` after the `@` with the newest one in [the list](https://github.com/NissesSenap/pejla/commits/main). With `@main`, a change in pejla can fail your build.
 - **`git: exit status 128: fatal: Needed a single revision`** often means that the checkout has too little history, so check `fetch-depth`.
+
+## See what the server would get
+
+`pejla report` measures the last commit on main and sends the numbers to a server of your own. The server isn't built yet, but you can see what would be sent:
+
+```sh
+pejla report --dry-run
+```
+
+- **It sends** names of files, functions and types, their numbers, how many commits touched each file in the last 12 months, and the reasons for accepting problems. Never code. [All of it](server.md#privacy).
+- **It reads the last commit,** and not the files on disk.
+- **It is an error** if any file can't be parsed, or if the clone doesn't have all of git's history. In GitHub's checkout, set `fetch-depth: 0`.
+- **Without `--dry-run`** it only works in GitHub Actions. [The workflow](server.md#what-the-cli-sends-and-when) is in the design.
 
 ## With a coding agent
 

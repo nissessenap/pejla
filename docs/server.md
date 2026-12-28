@@ -4,7 +4,7 @@ A design for `pejla report` and `pejla serve`. They should answer one question: 
 The [architecture](architecture.md#from-repos-to-the-server) has the whole plan.
 
 **Decided:** repos prove who they are with [GitHub OIDC](#how-a-repo-proves-who-it-is), metrics leave the repo but code never does, and the six choices under [Decisions](#decisions). **Everything else here is planned.** A **guess** is
-something we haven't tested. The server isn't built yet, and a person says when to start.
+something we haven't tested. **State:** `pejla report` is built. The server is next.
 
 We built a throwaway version first, with tokens instead of OIDC, and ran it on cobra, caddy and prometheus. [What it taught us](#what-the-first-try-taught-us) is at the end.
 
@@ -58,6 +58,7 @@ These are planned:
 - **`report`** is [the format](format.md), for every function in the repo. It is measured on the commit, not on the files on disk.
 - **`time`** is the commit's committer date.
 - **`churn`** is how many commits on main touched a file, for each of the last 12 months. A merged branch counts once, and a renamed file keeps its count. It has only files that are in `report`.
+  Months are in UTC. A commit dated in the future counts for this month.
   The server adds up this month and the 11 before it, counted from today. So the numbers go down over time in a repo that nobody touches.
 - `format` covers the whole document. A server that gets a newer one than it knows answers "update the server", so **update the server before the CLI**.
 
@@ -70,8 +71,9 @@ again when main is rewritten. git keeps the history, so we can send more of it t
 - there is no code in a language that pejla measures, as an empty report would look healthy
 - a file can't be parsed, or git fails. So one such file keeps the whole repo's numbers old until it is fixed
 - it doesn't run in GitHub Actions with `id-token: write`
+- `PEJLA_SERVER` is missing, or doesn't start with `https://`
 
-If the server doesn't answer, or refuses the report, that is an error too. A few tries are made first. The next push sends everything again, so a lost report only leaves a gap in the trend.
+If the server doesn't answer, or refuses the report, that is an error too. If there is no answer, or one that says that the server has a problem, it tries again up to three times in about a minute. The next push sends everything again, so a lost report only leaves a gap in the trend.
 
 `pejla report --dry-run` writes the document and sends nothing. It works everywhere, so anyone can see what would leave the repo.
 
