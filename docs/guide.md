@@ -7,27 +7,39 @@ What each rule measures, and its limit, is in [the table of rules](format.md#rul
 
 - **Only Go, Python and Scala.** What works in each, and what doesn't, is in [languages](languages.md). In short: for Python and Scala, the length of a file is not checked, and pejla can't read a few files with unusual syntax. It always says which. Only files that end with `.py` or `.scala` are checked, so not `.pyi` or `build.sbt`.
 - **[The server](server.md) is new,** and not tried with real tokens and logins from GitHub.
-- **There is no ready-made program to download.** The releases only have [a container image](server.md#running-it) for the server. You build the CLI from source, and it doesn't update itself.
+- **pejla doesn't update itself.** [Install](#install) a newer release over the old one.
 
 ## Install
 
-You need git, Go 1.21 or later, and a C compiler such as gcc or clang, as the parsers for Python and Scala are written in C. pejla is built with Go 1.27, which an older Go downloads by itself unless `GOTOOLCHAIN` is `local`.
+The only other thing you need is git. On Linux or a Mac, with Intel or ARM:
 
 ```sh
-go install github.com/NissesSenap/pejla/cmd/pejla@main
+sudo mkdir -p /usr/local/bin
+curl -sSfL "https://github.com/NissesSenap/pejla/releases/latest/download/pejla_$(uname -s)_$(uname -m).tar.gz" |
+  sudo tar -xz --no-same-owner -C /usr/local/bin pejla
+pejla version
 ```
 
-`@main` can give you a version that is behind, as Go's proxy remembers for a while which commit `main` was. If something in this guide is missing, such as `--all`,
-skip the proxy for pejla:
-
-```sh
-GONOPROXY=github.com/NissesSenap/pejla go install github.com/NissesSenap/pejla/cmd/pejla@main
-```
-
-If the shell can't find `pejla` afterwards, add `$(go env GOPATH)/bin` to your `PATH`.
-
-- **`build constraints exclude all Go files`,** or `undefined` names in `tree-sitter`, means that Go found no C compiler. Install one: `xcode-select --install` on a Mac, `gcc` on Linux, or [MinGW-w64](https://www.mingw-w64.org/) on Windows. Also check that `go env CGO_ENABLED` is 1.
+- **Release 0.1.0 has no programs,** only the ones after it do. A 404 means that there is no newer one yet, so [build it](#build-it-yourself), or that one was just published. It takes about ten minutes until it has its programs.
+- **On Windows,** download `pejla_Windows_x86_64.zip` from [the releases](https://github.com/NissesSenap/pejla/releases), and put `pejla.exe` in a folder that is in your `PATH`.
+- **On a Mac, use the command above and not the browser.** The programs are not signed with an Apple account, so macOS stops one that a browser downloaded. If you already did, run `xattr -d com.apple.quarantine pejla`.
+- **To check the download,** get the archive and `checksums.txt` from the same release, and run `sha256sum --check --ignore-missing checksums.txt`, or `shasum -a 256` with the same options on a Mac.
+- **The archive also has the licences** of pejla and of the code that is built into it, also the C library.
 - **Nothing else is needed for Python and Scala,** neither Python itself, ruff, Java nor Scalafix. pejla only reads the files, so sbt, Gradle or anything else makes no difference.
+
+### Build it yourself
+
+For a computer that has no ready-made program, or for changes that are not released yet. It needs git, the version of Go in [go.mod](../go.mod), and a C compiler such as gcc or clang, as the parsers for Python and Scala are written in C.
+An older Go, from 1.21, downloads the right one by itself unless `GOTOOLCHAIN` is `local`.
+
+```sh
+git clone https://github.com/NissesSenap/pejla
+cd pejla
+go build ./cmd/pejla
+```
+
+The program is then in that folder. If you get `build constraints exclude all Go files`, or `undefined` names in `tree-sitter`, Go found no C compiler.
+Install one: `xcode-select --install` on a Mac, `gcc` on Linux, or [MinGW-w64](https://www.mingw-w64.org/) on Windows. Also check that `go env CGO_ENABLED` is 1.
 
 ## Review a change
 
@@ -214,16 +226,22 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2 # the merge commit and its parents. The first parent is the base branch
-      - uses: actions/setup-go@v7
-        with:
-          go-version: stable # not the version in your go.mod: pejla needs 1.27, and this action turns off the download of a newer Go
-      - run: go install github.com/NissesSenap/pejla/cmd/pejla@main # better: a commit, see below
+      - name: Install pejla
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -sSfLO "https://github.com/NissesSenap/pejla/releases/download/$VERSION/pejla_Linux_x86_64.tar.gz"
+          echo "$SHA256  pejla_Linux_x86_64.tar.gz" | sha256sum -c
+          sudo tar -xzf pejla_Linux_x86_64.tar.gz --no-same-owner -C /usr/local/bin pejla
+        env:
+          VERSION: '' # the name of a release after 0.1.0
+          SHA256: '' # for pejla_Linux_x86_64.tar.gz, from checksums.txt in that release
       - run: pejla review --base HEAD^1 --github
 ```
 
 - **`--github`** shows each problem that nobody accepted as a warning on its line in the pull request, and the whole report in the job summary. GitHub shows only 10 warnings from a step, so with more problems the last one says how many are left.
 - **Problems don't fail the job,** only code that pejla can't check does, and that error is shown on the pull request too. Add `--fail` if problems should too.
-- **Choose the commit of pejla yourself:** replace `main` after the `@` with the newest one in [the list](https://github.com/NissesSenap/pejla/commits/main). With `@main`, a change in pejla can fail your build.
+- **Fill in `VERSION` and `SHA256`** from [the releases](https://github.com/NissesSenap/pejla/releases). Then a new release can't change your results until you choose it, and the job stops if the file isn't the one you chose.
+- **On a runner with ARM,** use `pejla_Linux_aarch64.tar.gz`. In other CI, the program runs on any Linux, as it needs no libraries, only git. As root, leave out `sudo`.
 - **`git: exit status 128: fatal: Needed a single revision`** often means that the checkout has too little history, so check `fetch-depth`.
 
 ## See what the server would get
@@ -261,8 +279,7 @@ Code health check for Go, Python and Scala, for refactorings, clean-ups, feature
 unless the user asks for better code too. Before the first edit, `pejla review --all` lists the problems that are already in the repo.
 After each change, and before you say that you are done, run `pejla review --base origin/main`. It only lists functions that
 this branch has touched. For a refactoring or clean-up, add `--accepted` to both, to also see the problems that someone accepted.
-Install: `GONOPROXY=github.com/NissesSenap/pejla go install github.com/NissesSenap/pejla/cmd/pejla@main`.
-It needs a C compiler.
+If `pejla` is missing, install it: https://github.com/NissesSenap/pejla/blob/main/docs/guide.md#install
 ```
 
 For cleaning up a lot of old code, read [large refactorings](large-refactorings.md) first.

@@ -15,6 +15,7 @@ import (
 
 	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/review"
+	"github.com/NissesSenap/pejla/internal/version"
 )
 
 const (
@@ -27,6 +28,7 @@ const usage = `pejla review --base <ref> lists the problems in the Go, Python an
 pejla review --all lists the problems in the whole repo.
 pejla report sends the numbers for the last commit, and never code, to your own server. See pejla report --help.
 pejla serve is that server. See pejla serve --help.
+pejla version writes which version this is.
 
 Both kinds of review read the files on disk, also those not yet added to git. --base compares them with the commit where HEAD left <ref>.
 Copied code is listed with --base if the change touched one of the copies.
@@ -91,6 +93,9 @@ func given(flags *flag.FlagSet, name string) bool {
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	command := "review"
+	if len(args) > 0 && args[0] == "--version" {
+		args = []string{"version"}
+	}
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		command, args = args[0], args[1:]
 	}
@@ -106,8 +111,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return runReport(ctx, args, stdout, stderr)
 	case "serve":
 		return runServe(ctx, args, stdout, stderr)
+	case "version":
+		fmt.Fprintln(stdout, "pejla "+version.String())
+		return exitOK
 	}
-	fmt.Fprintf(stderr, "pejla: unknown command %q, only review, report and serve exist\n", command)
+	fmt.Fprintf(stderr, "pejla: unknown command %q, only review, report, serve and version exist\n", command)
 	return exitError
 }
 
