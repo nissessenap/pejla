@@ -80,14 +80,14 @@ func TestGitHubErrors(t *testing.T) {
 			t.Setenv(summaryEnv, c.summary)
 			write(t, "a.go", c.code)
 			exit, stdout, stderr := pejla(t, c.args)
-			if exit != exitError || stdout != "" {
-				t.Errorf("exit %d, want an error and no output\n%s", exit, stdout)
+			if exit != exitError || stderr != "" {
+				t.Errorf("exit %d, want an error, and only on stdout\n%s", exit, stderr)
 			}
-			if !strings.Contains(stderr, c.want) {
-				t.Errorf("error %q, want %q", stderr, c.want)
+			if !strings.Contains(stdout, c.want) {
+				t.Errorf("error %q, want %q", stdout, c.want)
 			}
-			if !strings.HasPrefix(stderr, "::error title=pejla::") || strings.Count(stderr, "\n") != 1 {
-				t.Errorf("not one error command: %q", stderr)
+			if !strings.HasPrefix(stdout, "::error title=pejla::") || strings.Count(stdout, "\n") != 1 {
+				t.Errorf("not one error command: %q", stdout)
 			}
 			if _, err := os.Stat(summary); err == nil {
 				t.Error("an error, but also a job summary")
@@ -103,14 +103,12 @@ func TestGitHubBrokenFile(t *testing.T) {
 	t.Setenv(summaryEnv, summary)
 	write(t, "a.go", changed)
 	write(t, "b.go", "package a\nfunc {\n")
-	exit, _, stderr := pejla(t, "--base main --github")
+	exit, stdout, _ := pejla(t, "--base main --github")
 	if exit != exitError {
 		t.Errorf("exit %d", exit)
 	}
-	const start = "::error title=pejla::could not check everything: b.go:2"
-	if !strings.HasPrefix(stderr, start) || strings.Count(stderr, "\n") != 1 {
-		t.Errorf("not one error command: %q", stderr)
-	}
+	_, commands := splitLog(t, stdout) // the error must come after the report, where GitHub reads commands again
+	checkOutput(t, commands, "::warning file=a.go,line=3", "\n::error title=pejla::could not check everything: b.go:2")
 	checkOutput(t, read(t, summary), "a.go:3 touched", "because of an error: b.go\n")
 }
 

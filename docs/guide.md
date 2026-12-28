@@ -133,7 +133,7 @@ Problems are only a warning, unless you add `--fail`:
 | 1 | Problems, with `--fail` |
 | 2 | pejla couldn't check the code, with or without `--fail`. For example a file that doesn't parse, Scala code without Scalafix installed, or a `--base` that git doesn't know |
 
-One file that can't be read, such as one with a syntax error, doesn't stop the review of the others. The report then has a line with `NOT CHECKED` and the name of the file,
+If a file that pejla looks at can't be read, such as one with a syntax error, the others are still reviewed. With `--base`, a syntax error in a file that you didn't change is not noticed. The report then has a line with `NOT CHECKED` and the name of the file,
 the error says what is wrong in it, and the exit code is 2. So a short list is not a good result when that line is there.
 
 ## Accept a problem

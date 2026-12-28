@@ -30,7 +30,7 @@ Both read the files on disk, also those not yet added to git. --base compares th
 Copied code is listed with --base if the change touched one of the copies.
 
 Exit code: 0, or 1 for problems with --fail, or 2 when something could not be checked.
-A file that can't be read doesn't stop the review of the others, but the exit code is then always 2.
+If a file that it looks at can't be read, the others are still reviewed, but the exit code is then always 2.
 
 `
 
@@ -105,6 +105,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		problems, err = reviewTo(ctx, stdout, o)
 	}
 	if err != nil {
+		if o.github { // in the same stream as the report, as GitHub reads no commands until the end of that
+			stderr = stdout
+		}
 		fmt.Fprintln(stderr, errorLine(err, o.github))
 		return exitError
 	}

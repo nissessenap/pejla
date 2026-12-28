@@ -86,16 +86,14 @@ func TestReview(t *testing.T) {
 // What is wrong in one file doesn't hide the problems in another, and is an error in every kind of output.
 func TestBrokenFile(t *testing.T) {
 	inRepo(t)
-	t.Setenv(summaryEnv, "")
 	write(t, "a.go", changed)
 	write(t, "b.go", "package a\nfunc {\n")
 	const problem, listed = "a.go:3 touched\n  arguments 5", "NOT CHECKED, or only partly, because of an error: b.go\n"
 	for args, want := range map[string][]string{
-		"--base main":          {problem, listed},
-		"--base main --fail":   {problem, listed},
-		"--all":                {problem, listed},
-		"--base main --github": {problem, listed, "::warning file=a.go,line=3"},
-		"--base main --json":   {`"function": "touched"`, "\"file\": \"b.go\",\n      \"reason\": \"broken\"\n"},
+		"--base main":        {problem, listed},
+		"--base main --fail": {problem, listed},
+		"--all":              {problem, listed},
+		"--base main --json": {`"function": "touched"`, "\"file\": \"b.go\",\n      \"reason\": \"broken\"\n"},
 	} {
 		t.Run(args, func(t *testing.T) {
 			exit, stdout, stderr := pejla(t, args)
