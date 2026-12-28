@@ -8,29 +8,52 @@ import (
 )
 
 // typeText gives a type on one line. It's without the values that a type can have, Literal["a"] and the b in Annotated[int, b], as those are
-// other code than names of types, and what we give can be sent to a server.
+// other code than names of types, and what we give can be sent to a server. It doesn't know if they are imported with another name.
 func typeText(code string) string {
 	return strings.Join(strings.Fields(withoutValues(code)), " ")
 }
 
 func withoutValues(code string) string {
 	pieces, err := copies.Python.Pieces(code)
-	if err != nil {
-		return "" // can't happen, as the whole file was read in the same way
+	if err != nil { // in a type in quotes, as the whole file has been read
+		return ""
 	}
-	for i := 1; i < len(pieces); i++ {
-		name, open := pieces[i-1].Text, pieces[i]
-		if open.Text != "[" || name != "Literal" && name != "Annotated" {
+	var text strings.Builder
+	end := 0 // of what is written
+	replace := func(from, to int, with string) {
+		text.WriteString(code[end:from] + with)
+		end = to
+	}
+	for i, p := range pieces {
+		if p.Offset < end {
 			continue
 		}
-		comma, closing := firstIn(pieces[i:])
-		before, after := code[:open.Offset], withoutValues(code[closing+1:])
-		if name == "Annotated" {
-			before += "[" + withoutValues(code[open.Offset+1:comma]) + "]"
+		if quote, inside := inQuotes(p.Text); inside != "" {
+			replace(p.Offset, p.Offset+len(p.Text), quote+withoutValues(inside)+quote)
 		}
-		return before + after
+		if p.Text != "[" || i == 0 {
+			continue
+		}
+		switch pieces[i-1].Text {
+		case "Literal":
+			_, closing := firstIn(pieces[i:])
+			replace(p.Offset, closing+1, "")
+		case "Annotated":
+			comma, closing := firstIn(pieces[i:])
+			replace(p.Offset+1, closing, withoutValues(code[p.Offset+1:comma]))
+		}
 	}
-	return code
+	return text.String() + code[end:]
+}
+
+// inQuotes is for a type in quotes, such as "A", which can be used before A is defined. For other tokens it gives nothing.
+func inQuotes(token string) (quote, inside string) {
+	for _, quote := range []string{`"""`, "'''", `"`, "'"} {
+		if strings.HasPrefix(token, quote) && len(token) >= 2*len(quote) {
+			return quote, token[len(quote) : len(token)-len(quote)]
+		}
+	}
+	return "", ""
 }
 
 // firstIn gives where the first thing in a bracket ends, and where the bracket is closed.

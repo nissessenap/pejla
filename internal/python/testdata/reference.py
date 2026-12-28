@@ -113,20 +113,25 @@ class File:
         return " ".join(re.sub("#.*", "", code).split())
 
     def type_text(self, annotation):
-        """Without the values in Literal and Annotated."""
-        cuts = []
+        """Without the values in Literal and Annotated, also when the type is in quotes."""
+        cuts = []  # where from and to, and what to have there
         for n in ast.walk(annotation):
             name = isinstance(n, ast.Subscript) and ast.unparse(n.value).split(".")[-1]
             if name == "Literal":
-                cuts.append((n.value.end_lineno, n.value.end_col_offset, n.end_lineno, n.end_col_offset))
+                cuts.append((n.value.end_lineno, n.value.end_col_offset, n.end_lineno, n.end_col_offset, ""))
             elif name == "Annotated" and isinstance(n.slice, ast.Tuple):
                 first = n.slice.elts[0]
-                cuts.append((first.end_lineno, first.end_col_offset, n.end_lineno, n.end_col_offset - 1))
+                cuts.append((first.end_lineno, first.end_col_offset, n.end_lineno, n.end_col_offset - 1, ""))
+            elif isinstance(n, ast.Constant) and isinstance(n.value, str) and re.search("Literal|Annotated", n.value):
+                inside = File(n.value)
+                quote = self.between(n.lineno, n.col_offset, n.end_lineno, n.end_col_offset)[0]
+                text = quote + inside.type_text(inside.tree.body[0].value) + quote
+                cuts.append((n.lineno, n.col_offset, n.end_lineno, n.end_col_offset, text))
         line, column, text = annotation.lineno, annotation.col_offset, ""
         for cut in sorted(cuts):
             if cut[:2] >= (line, column):
-                text += self.between(line, column, *cut[:2])
-                line, column = cut[2:]
+                text += self.between(line, column, *cut[:2]) + cut[4]
+                line, column = cut[2:4]
         return text + self.between(line, column, annotation.end_lineno, annotation.end_col_offset)
 
     def nesting(self, node, depth=0):

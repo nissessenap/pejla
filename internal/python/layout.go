@@ -14,8 +14,8 @@ import (
 // token is a word, a sign or a string.
 type token struct {
 	copies.Piece
-	isFirst     bool   // on its line, which doesn't go on from the one before
-	indentation string // the spaces and tabs before it, if it's first
+	isFirst bool // on its line, which doesn't go on from the one before
+	level   int  // how many blocks it's in, if it's first
 }
 
 func (t token) isString() bool { return strings.ContainsAny(t.Text, `"'`) }
@@ -46,8 +46,8 @@ type layout struct {
 // goesOn is for a \ at the end of a line.
 type goesOn struct {
 	line   int    // the one after it, or 0
-	indent string // if there is nothing before the \, the spaces there are what counts
-	alone  bool
+	alone  bool   // there is nothing before the \
+	indent string // then the first line with spaces is the one that counts
 }
 
 // indentation is how far in a line starts, with a tab as up to 8 spaces and as 1. Python compares both, so that
@@ -79,14 +79,13 @@ func tokensIn(code string, pieces []copies.Piece) ([]token, error) {
 }
 
 func (l *layout) lineGoesOn(p copies.Piece) {
-	before := goesOn{}
-	if l.goesOn.line == p.Line {
-		before = l.goesOn
-	} else if len(l.open) == 0 && p.Line > l.last.LastLine() {
-		before = goesOn{indent: l.before(p), alone: true}
+	if l.goesOn.line != p.Line {
+		l.goesOn = goesOn{alone: len(l.open) == 0 && p.Line > l.last.LastLine()}
 	}
-	before.line = p.Line + 1
-	l.goesOn = before
+	if l.goesOn.alone && l.goesOn.indent == "" {
+		l.goesOn.indent = l.before(p)
+	}
+	l.goesOn.line = p.Line + 1
 }
 
 func (l *layout) add(p copies.Piece) (token, error) {
@@ -95,13 +94,14 @@ func (l *layout) add(p copies.Piece) (token, error) {
 		return t, fmt.Errorf("%d:%d: this is Python 2, and pejla only reads Python 3", p.Line, p.Column)
 	}
 	if t.isFirst = l.startsLine(p); t.isFirst {
-		t.indentation = l.before(p)
-		if l.goesOn.line == p.Line {
-			t.indentation = l.goesOn.indent
+		indent := l.before(p)
+		if l.goesOn.line == p.Line && l.goesOn.indent != "" {
+			indent = l.goesOn.indent
 		}
-		if err := l.newLine(indentationOf(t.indentation)); err != nil {
+		if err := l.newLine(indentationOf(indent)); err != nil {
 			return t, fmt.Errorf("%d: %w", p.Line, err)
 		}
+		t.level = len(l.levels) - 1
 	}
 	l.last, l.goesOn = t, goesOn{}
 	return t, l.bracket(t)

@@ -396,7 +396,7 @@ In the repo, add [the workflow](#what-the-cli-sends-and-when) with `workflow_dis
 
 ## Privacy
 
-- **Sent:** names of files and functions, the types of parameters as they are written in the code (in Python without the values in `Literal[...]` and `Annotated[...]`), numbers, and the reasons for accepting problems, and [who changed each file](#what-the-cli-sends-and-when). For a private repo that can still say something about the business, so treat the database like the code's own names.
+- **Sent:** names of files and functions, the types of parameters as they are written in the code (in Python without the values in `Literal[...]` and `Annotated[...]`, unless they are imported with another name), numbers, and the reasons for accepting problems, and [who changed each file](#what-the-cli-sends-and-when). For a private repo that can still say something about the business, so treat the database like the code's own names.
 - **Never sent:** code, linter messages, commit messages, email addresses, or who wrote which line.
 - **Names of people** are personal data, so tell those who work in the repos that they are sent. Only those from each repo's latest report are kept, and they are gone when a report no longer has them.
   Everyone who can open the pages sees them. They say who to ask about a file, and are not a measure of anyone's work. A backup can have older ones.

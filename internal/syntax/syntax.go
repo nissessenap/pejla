@@ -69,8 +69,7 @@ func Parse(language *sitter.Language, code, prepared []byte) (*Node, error) {
 }
 
 func newFile(code string) *file {
-	afterMark := len(code) - len(strings.TrimPrefix(code, files.ByteOrderMark))
-	f := &file{code: code, starts: []int{afterMark}}
+	f := &file{code: code, starts: []int{0}}
 	for i := range len(code) {
 		if code[i] == '\n' {
 			f.starts = append(f.starts, i+1)
@@ -149,7 +148,7 @@ func (n *Node) isString() bool { return strings.Contains(n.Kind, "string") }
 // Column counts from 1, in the same way as Java and JavaScript do.
 func (n *Node) Column() int {
 	line := n.file.code[n.file.starts[n.FirstLine-1]:n.start]
-	return 1 + len(utf16.Encode([]rune(line)))
+	return 1 + len(utf16.Encode([]rune(strings.TrimPrefix(line, files.ByteOrderMark))))
 }
 
 // CodeLines adds the lines that have code. A comment has none.

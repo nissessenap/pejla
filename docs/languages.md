@@ -67,6 +67,8 @@ Every pull request to pejla compares it with Scalafix on six public repos: bootz
 
 **Not measured:** code directly in a class or object, and functions in a `val`. Generated files are measured, as Scala has no fixed text that says so.
 
+**An accept comment above an unusual decorator does nothing,** such as `@a if b else c`, so the problem is still shown. `@a.b(c)`, `@a[0]` and `@(a or b)` work.
+
 **Taken care of,** as tree-sitter alone reads these wrong or not at all: `{` on a line of its own, and names such as `using`, `inline` and `extension` that Scala 3 has a use for too. pejla changes a copy of the code before tree-sitter reads it.
 
 **Where Scalafix counts in another way:** it counts some blank lines in XML as code, and pejla none (7 files in spark). It also ends a function too early if `{` is on the line after `= self.withScope` (1 file).
@@ -91,13 +93,13 @@ We also compared once with Python's own parser on Home Assistant (`home-assistan
 
 **Valid code that pejla can't read:**
 
-- A type with more after its square brackets: `x: a[b][c]`, `x: a[b](c)` or `x: a[b] or c`. `a[b] | c` works.
-- A type with both a comma and a colon in square brackets, `x: a[:, b:c]`, or with only a colon, `x: a[:]`. In 1 of the 9,954 files, a test in Python itself. It works outside types.
+- A type with more after its square brackets: `x: a[b][c]`, `x: a[b](c)`, `x: a[b] + c` or `x: a[b] or c`. `a[b] | c` works.
+- A type with both a comma and a colon in square brackets, `x: a[:, b:c]`, or with a colon that has nothing on one side or comes twice, such as `x: a[:]`. In 1 of the 9,954 files, a test in Python itself. It works outside types.
 - What the table below takes care of, when it's in an f-string: `f"{a[*(b)]}"`.
 - `a[*lambda: b]` and `[*(a), b] = c`.
 - Files that aren't UTF-8, also when a comment in them says which encoding they have.
 
-**Broken code can be read as if it were valid.** We broke 2,500 files on purpose, and Python rejected 1,627 of them. pejla accepted 10 of those, such as `f(a=1, b)`. Python finds that when it runs, so it only matters for code that doesn't work.
+**Broken code can be read as if it were valid.** We broke 2,500 files on purpose, and Python rejected 1,627 of them. pejla accepted 10 of those, such as `f(a=1, b)`. A line that isn't finished, `if a` with `and b:` on the next line, can also pass. Python finds that when it runs, so it only matters for code that doesn't work.
 Wrong indentation and brackets are errors, as pejla checks those itself. tree-sitter alone lets much of it pass.
 
 **Python 2 is an error** where the syntax isn't valid in Python 3, such as `print "a"`, `a <> b` and `0777`.
@@ -113,6 +115,7 @@ Wrong indentation and brackets are errors, as pejla checks those itself. tree-si
 | `case +1` and `case A(_=1)` | 3.15 for the first | Not searched for |
 | Defaults for type parameters, `def f[T = int]` | 3.13 | [#346](https://github.com/tree-sitter/tree-sitter-python/issues/346) |
 | `a[*b, *(c)]` | 3.11 | Not searched for |
+| `f"{a:=^80}"` | 3.6 | Not searched for |
 | `match [a]:` and `match (a).b:` | 3.10 | Not searched for |
 | Lines in brackets, comments, and lines after a `\`, that are indented in another way than the code around them | Always valid | Not searched for |
 

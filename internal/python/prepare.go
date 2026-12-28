@@ -5,11 +5,12 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/NissesSenap/pejla/internal/copies"
 	"github.com/NissesSenap/pejla/internal/files"
 )
 
 // prepare gives a copy of the code for tree-sitter, where each token is where it was. Between them are only spaces, with a line
-// break and the indentation before each statement, as tree-sitter can read comments and broken lines wrong. It also changes syntax that tree-sitter can't
+// break and a space for each block before a statement, as tree-sitter can read comments and broken lines wrong. It also changes syntax that tree-sitter can't
 // read yet, to something else that we count in the same way. What that is for is in docs/languages.md.
 func prepare(code []byte, tokens []token) ([]byte, error) {
 	p := preparer{code: bytes.Repeat([]byte(" "), len(code)), tokens: tokens}
@@ -18,7 +19,7 @@ func prepare(code []byte, tokens []token) ([]byte, error) {
 	}
 	for i, t := range tokens {
 		if t.isFirst && i > 0 {
-			newLine := "\n" + t.indentation
+			newLine := "\n" + strings.Repeat(" ", t.level) // each level has at least one space or tab, so there is room
 			p.write(t.Offset-len(newLine), newLine)
 		}
 		p.write(t.Offset, t.Text)
@@ -64,7 +65,9 @@ func (p *preparer) before(i, n int) string {
 
 func (p *preparer) change(i int) error {
 	t := p.tokens[i]
-	if !t.isString() {
+	if t.isString() {
+		p.changeFormats(t)
+	} else {
 		p.write(t.Offset, strings.ReplaceAll(t.Text, "+", "-")) // for case +1. In other code we count both in the same way
 	}
 	p.changeLazy(i)
@@ -78,6 +81,15 @@ func (p *preparer) change(i int) error {
 	}
 	p.changeBracket(i)
 	return nil
+}
+
+// changeFormats is for f"{a:=^80}", which tree-sitter reads as a := in an expression.
+func (p *preparer) changeFormats(t token) {
+	for _, colon := range copies.PythonFormats(t.Text) {
+		if strings.HasPrefix(t.Text[colon:], ":=") {
+			p.write(t.Offset+colon+1, "<")
+		}
+	}
 }
 
 func isEquals(sign string) bool {

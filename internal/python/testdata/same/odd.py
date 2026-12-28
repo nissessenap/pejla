@@ -58,6 +58,22 @@ def broken_lines(a):
       or b
 
 
+def breaks_first(a, b):
+    c = 1
+\
+    if a and b:
+        if c: return 1
+    \
+\
+  return 2
+
+
+def tabs(a, b):
+    	if a:
+          return b
+    	return a and b
+
+
 def docstring():
     ("Text."
      "More.")
@@ -78,8 +94,11 @@ def long_types(
     b: Literal["a", "b]"] | None = None,
     c: t.Annotated[Literal[1], 2] = 1,
     *d: Annotated[Annotated[int, 1], 2],
+    e: "Literal['a'] | A",
+    f: list["t.Annotated[str, Field(pattern='^a')]"] = 1,
+    g: "" = 1,
 ) -> Literal[1]: raise a.lazy from b
 
 
 def texts(a):
-    return f"{a:\"}" f'{a:\'>5}' f"{lambda_:{a or 1}}" rf"{a:\d}" f"{ {'a': 1}['a'] }"
+    return f"{a:\"}" f'{a:\'>5}' f"{a:=^80} {a!r:=>5} {a:=} {(a:=5)} {a:=={f'{a or 1:=5}'}}" f"{a[1:2]:=,}" f"{a:=010}" f"{lambda_:{a or 1}}" rf"{a:\d}" f"{ {'a': 1}['a'] }"

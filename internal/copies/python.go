@@ -6,7 +6,7 @@ import (
 )
 
 // Python is for Python 3. The indentation makes no difference to it, as spaces don't in any language.
-var Python = Language{Comment: pythonComment, String: func(code string) int { return pythonString(code, 0) }, Declares: pythonDeclares}
+var Python = Language{Comment: pythonComment, String: pythonStrings{}.length, Declares: pythonDeclares}
 
 var pythonDeclaration = regexp.MustCompile(`^(?:@[\w.]+(?:\([^()\n]*\))?\s+)*(?:(?:async\s+)?def|class)\b`)
 
@@ -25,14 +25,27 @@ func pythonComment(code string) int {
 
 var pythonStringStart = regexp.MustCompile(`^(?i:[bu]|br|rb|([ft]r?|r[ft]?))?("""|'''|"|')`)
 
-// pythonString takes the whole of an f-string, with the code in it.
-func pythonString(code string, depth int) int {
+// PythonFormats gives where each colon is that ends the code in an f-string, and starts how to show it: f"{a:>5}". The code is one string.
+func PythonFormats(code string) []int {
+	var all []int
+	pythonStrings{onFormat: func(rest string) { all = append(all, len(code)-len(rest)) }}.length(code)
+	return all
+}
+
+// pythonStrings has what is around a string.
+type pythonStrings struct {
+	depth    int               // how many others it is in
+	onFormat func(rest string) // gets the code from the colon, or nil
+}
+
+// length is that of the whole of an f-string, with the code in it.
+func (s pythonStrings) length(code string) int {
 	start := pythonStringStart.FindStringSubmatch(code)
 	if start == nil {
 		return 0
 	}
 	kind := strings.ToLower(start[1])
-	text := pythonText{quote: start[2], hasCode: strings.ContainsAny(kind, "ft"), raw: strings.Contains(kind, "r"), depth: depth}
+	text := pythonText{quote: start[2], hasCode: strings.ContainsAny(kind, "ft"), raw: strings.Contains(kind, "r"), pythonStrings: s}
 	for at := len(start[0]); at < len(code); {
 		if strings.HasPrefix(code[at:], text.quote) {
 			return at + len(text.quote)
@@ -50,7 +63,7 @@ func pythonString(code string, depth int) int {
 type pythonText struct {
 	quote        string
 	hasCode, raw bool
-	depth        int // how many strings it is in
+	pythonStrings
 }
 
 // next gives the length of the next part of the text.
@@ -87,7 +100,7 @@ func (t pythonText) inBraces(code string) int {
 	if t.depth > maxDepth {
 		return unclosed
 	}
-	inside := Language{Comment: pythonComment, String: func(code string) int { return pythonString(code, t.depth) }}
+	inside := Language{Comment: pythonComment, String: t.pythonStrings.length}
 	open := 0
 	for at := 0; at < len(code); {
 		n, isToken := inside.next(code[at:])
@@ -118,6 +131,9 @@ func colonIn(token string) int {
 // showAs goes on from the colon.
 func (t pythonText) showAs(code string, at int) int {
 	t.depth++
+	if t.onFormat != nil {
+		t.onFormat(code[at:])
+	}
 	for at < len(code) && !strings.HasPrefix(code[at:], t.quote) {
 		n := 1
 		switch code[at] {
