@@ -78,6 +78,17 @@ object Braces:
       { if x > 1 then a }
       if x > 2 then b
 
+  def afterWhile(x: Int) =
+    while
+      { y = 1 }
+      x > 2
+    do ()
+
+  def longStart(x: Int,
+                y: Int) =
+    { if x > 1 then a }
+    if x > 2 then b
+
 extension (x: Int)
   def one(y: Int) = 1
 end extension

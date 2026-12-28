@@ -42,6 +42,7 @@ Every pull request to pejla compares it with Scalafix on six public repos: bootz
 
 - `||` or `&&` first on a line after an indented block or a `match` can be counted as a condition of its own.
 - `else` after a line with only `()`, or a `while` with `()` on the next line at the same indentation, can give the wrong nesting.
+- A line that starts with `{` and isn't indented more than the line before it belongs to that line, as in Scala 2. In Scala 3 it can be a statement of its own. No file in these repos has that.
 - A comment before `def` on the same line, as in `/* a */ def f`, after a function without braces: the first function then goes on for too long.
 
 **Broken code can be read as if it were valid.** We broke 500 files on purpose, and Scalafix rejected 418 of them. pejla accepted 8 of those. Your compiler finds that, so it only matters for code that doesn't compile.

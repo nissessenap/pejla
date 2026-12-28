@@ -15,39 +15,68 @@ func prepare(code []byte) ([]byte, error) {
 		return nil, err
 	}
 	prepared := slices.Clone(code)
-	var beforePrevious, previous copies.Piece // the last two tokens
-	var comments []copies.Piece               // after them
-	inImport := false
+	var before position
+	var comments []copies.Piece // after the last token
 	for _, p := range all {
 		if !p.IsToken {
 			comments = append(comments, p)
 			continue
 		}
-		if p.Line > previous.LastLine() {
-			if p.Text == "{" && !inImport && canContinue(previous) {
-				joinLines(prepared, previous.Offset+len(previous.Text), p.Offset, comments)
-			}
-			inImport = p.Text == "import" || p.Text == "export"
+		last := before.last
+		if p.Text == "{" && p.Line > last.LastLine() && before.continuesWith(p) {
+			joinLines(prepared, last.Offset+len(last.Text), p.Offset, comments)
 		}
-		if isName(previous, p) && beforePrevious.Text != "end" {
-			prepared[previous.Offset] = 'X'
+		if isName(last, p) && before.secondLast.Text != "end" {
+			prepared[last.Offset] = 'X'
 		}
 		if strings.HasPrefix(p.Text, `inline"`) {
 			prepared[p.Offset] = 'X'
 		}
-		beforePrevious, previous, comments = previous, p, nil
+		before.add(p)
+		comments = nil
 	}
 	return prepared, nil
 }
 
-// canContinue says if a { on the next line belongs to what ends with the token. After a word such as "then" it does too, but
+// position is what we know about a place in the code from the tokens before it.
+type position struct {
+	secondLast, last copies.Piece
+	open             []string // the brackets that aren't closed
+	indent           int      // the column where the line starts, or the one with the ( or [ that the line is in
+	inImport         bool
+	importDepth      int // how many brackets were open at the import
+}
+
+func (at *position) add(p copies.Piece) {
+	isFirst := p.Line > at.last.LastLine()
+	if isFirst && (len(at.open) == 0 || at.open[len(at.open)-1] == "{") {
+		at.indent = p.Column
+	}
+	if p.Text == ";" || isFirst && at.last.Text != "," && len(at.open) <= at.importDepth {
+		at.inImport = false
+	}
+	if p.Text == "import" || p.Text == "export" {
+		at.inImport, at.importDepth = true, len(at.open)
+	}
+	switch bracket(p) {
+	case 1:
+		at.open = append(at.open, p.Text)
+	case -1:
+		at.open = at.open[:max(len(at.open)-1, 0)]
+	}
+	at.secondLast, at.last = at.last, p
+}
+
+// continuesWith says if a { on the next line belongs to what is before it. After a word such as "then" it does too, but
 // tree-sitter knows that. In Scala 3 it can also be the first of several statements there, which the line break shows.
-func canContinue(last copies.Piece) bool {
-	switch last.Text {
-	case "", "}", ";", ":", "=", "=>", "?=>", "<-", "then", "else", "do", "try", "finally", "yield", "return", "throw":
+func (at *position) continuesWith(brace copies.Piece) bool {
+	switch at.last.Text {
+	case "=":
+		return brace.Column <= at.indent // tree-sitter doesn't know this one
+	case "", "}", ";", ":", "=>", "?=>", "<-", "if", "then", "else", "while", "do", "try", "finally", "yield", "return", "throw":
 		return false
 	}
-	return true
+	return !at.inImport
 }
 
 // joinLines takes away the line breaks in what is between two tokens, and the comments that end with one. After a blank line the {
@@ -60,7 +89,7 @@ func joinLines(code []byte, start, end int, comments []copies.Piece) {
 		}
 	}
 	for _, c := range comments {
-		if strings.HasPrefix(c.Text, "//") && strings.Contains(c.Text, "</") {
+		if strings.HasPrefix(c.Text, "//") && (strings.Contains(c.Text, "</") || strings.Contains(c.Text, "/>")) {
 			return
 		}
 	}

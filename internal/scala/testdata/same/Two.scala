@@ -104,4 +104,39 @@ object Braces {
   {
     if (x > 1) c
   }
+
+  def nested(x: Int) = {
+    def inner(x: Int): Int =
+    {
+      if (x > 1) c
+    }
+    def second(x: Int,
+        y: Int): Int = // why
+    {
+      if (x > 1) c
+    }
+    inner(1)
+    if (d) e
+  }
+
+  def otherImports(x: Int) = { import a._
+    { if (x > 1) c }
+    b.map { implicit s => import b._
+      { if (c) d }
+    }
+    a; import b._
+    { if (c) d }
+    import a.b,
+      c.d
+    { if (c) d }
+    import a.{
+      b
+    }
+    new D
+    {
+      if (c) d
+    }
+    <a><img src='//b/c'/>
+      {if (b) c}</a>
+  }
 }
