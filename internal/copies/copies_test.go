@@ -32,9 +32,9 @@ func find(t *testing.T, codes ...string) []string {
 	for i, code := range codes {
 		all = append(all, files.File{Name: string(rune('a' + i)), Code: []byte(code)})
 	}
-	problems, err := Find(Go, all)
-	if err != nil {
-		t.Fatal(err)
+	problems, broken := Find(Go, all)
+	if len(broken) > 0 {
+		t.Fatal(broken)
 	}
 	var got []string
 	for _, p := range problems {
@@ -203,9 +203,9 @@ func (c *corpus) equal(i, j int) int {
 
 func TestColumn(t *testing.T) {
 	x := block("x", 10, 75)
-	problems, err := Find(Go, []files.File{{Name: "a", Code: []byte("func a() { " + x)}, {Name: "b", Code: []byte("func b() {\n\t" + x)}})
-	if err != nil {
-		t.Fatal(err)
+	problems, broken := Find(Go, []files.File{{Name: "a", Code: []byte("func a() { " + x)}, {Name: "b", Code: []byte("func b() {\n\t" + x)}})
+	if len(broken) > 0 {
+		t.Fatal(broken)
 	}
 	// ( ) { are also the same, so the copy starts there.
 	places := problems[0].Places
@@ -264,9 +264,22 @@ func texts(language Language, code string) ([]string, error) {
 	return texts, nil
 }
 
-func TestError(t *testing.T) {
-	_, err := Find(Go, []files.File{{Name: "a.go", Code: []byte("a\nb /*\n")}})
-	if err == nil || !strings.HasPrefix(err.Error(), "a.go:2: ") {
-		t.Errorf("got %v", err)
+// The broken file is between two others, and has the same code. Nothing of it may be left, and the names must still be right.
+func TestBroken(t *testing.T) {
+	x := block("x", 10, 75)
+	problems, broken := Find(Go, []files.File{
+		{Name: "a.go", Code: []byte("func a() {\n" + x)}, {Name: "b.go", Code: []byte("func b() {\n" + x + "/*\n")}, {Name: "c.go", Code: []byte("func c() {\n" + x)},
+	})
+	if got, want := fmt.Sprint(broken), "map[b.go:b.go:12: a string or comment that never ends]"; got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+	var names []string
+	for _, p := range problems {
+		for _, at := range p.Places {
+			names = append(names, at.File)
+		}
+	}
+	if !slices.Equal(names, []string{"a.go", "c.go"}) {
+		t.Errorf("copies in %v", names)
 	}
 }

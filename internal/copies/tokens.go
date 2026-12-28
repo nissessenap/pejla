@@ -25,6 +25,7 @@ type corpus struct {
 	ids    map[string]int
 }
 
+// add adds nothing if there is an error.
 func (c *corpus) add(language Language, file files.File) error {
 	start := len(c.tokens)
 	code := string(file.Code)
@@ -33,6 +34,7 @@ func (c *corpus) add(language Language, file files.File) error {
 	for at := 0; at < len(code); {
 		length, isToken := language.next(code[at:])
 		if length == unclosed {
+			c.tokens = c.tokens[:start]
 			return fmt.Errorf("%s:%d: a string or comment that never ends", file.Name, line)
 		}
 		text := code[at : at+length]

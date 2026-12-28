@@ -68,9 +68,9 @@ func TestScalaDeclarations(t *testing.T) {
 		for _, name := range []string{"a", "b"} {
 			all = append(all, files.File{Name: name, Code: []byte("def " + name + " = {\n" + x + "}\n\n  " + next + " z" + name + "\n")})
 		}
-		problems, err := Find(Scala, all)
-		if err != nil {
-			t.Fatal(err)
+		problems, broken := Find(Scala, all)
+		if len(broken) > 0 {
+			t.Fatal(broken)
 		}
 		if len(problems) != 1 || problems[0].Places[0].LastLine != 12 {
 			t.Errorf("%s: got %v", next, problems)
@@ -84,9 +84,9 @@ func TestScalaLocalFunction(t *testing.T) {
 	for _, name := range []string{"a", "b"} {
 		all = append(all, files.File{Name: name, Code: []byte("def " + name + " = {\n" + block("y", 5, 40) + "  def local = {\n" + block("x", 10, 75) + "  }\n}\n")})
 	}
-	problems, err := Find(Scala, all)
-	if err != nil {
-		t.Fatal(err)
+	problems, broken := Find(Scala, all)
+	if len(broken) > 0 {
+		t.Fatal(broken)
 	}
 	if at := problems[0].Places[0]; at.FirstLine != 7 || at.NearFirst != 1 {
 		t.Errorf("from line %d, near %d", at.FirstLine, at.NearFirst)

@@ -73,9 +73,7 @@ func TestGitHubErrors(t *testing.T) {
 	inRepo(t)
 	summary := filepath.Join(t.TempDir(), "summary")
 	for _, c := range []struct{ name, code, args, summary, want string }{
-		{"broken file", "package a\nfunc {\n", "--base main --github", summary, "a.go:2"},
 		{"with json", changed, "--base main --github --json", summary, "--json and --github"},
-		{"all, broken file", "package a\nfunc {\n", "--all --github", summary, "a.go:2"},
 		{"no summary file", changed, "--base main --github", filepath.Join(summary, "missing"), "job summary: "},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -96,6 +94,24 @@ func TestGitHubErrors(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The other files are still in the job summary, which must say that one is missing.
+func TestGitHubBrokenFile(t *testing.T) {
+	inRepo(t)
+	summary := filepath.Join(t.TempDir(), "summary")
+	t.Setenv(summaryEnv, summary)
+	write(t, "a.go", changed)
+	write(t, "b.go", "package a\nfunc {\n")
+	exit, _, stderr := pejla(t, "--base main --github")
+	if exit != exitError {
+		t.Errorf("exit %d", exit)
+	}
+	const start = "::error title=pejla::could not check everything: b.go:2"
+	if !strings.HasPrefix(stderr, start) || strings.Count(stderr, "\n") != 1 {
+		t.Errorf("not one error command: %q", stderr)
+	}
+	checkOutput(t, read(t, summary), "a.go:3 touched", "because of an error: b.go\n")
 }
 
 // A file name that looks like a command must not become one: not in the warnings, and not in the report above them.

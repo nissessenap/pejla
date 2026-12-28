@@ -49,19 +49,16 @@ func execute(t *testing.T, args ...string) (exit int, stdout, stderr string) {
 	return cmd.ProcessState.ExitCode(), out.String(), errs.String()
 }
 
-// reviewed runs pejla review --base main --fail, and checks the exit code and what is in the output.
+// reviewed runs pejla review --base main --fail, and checks the exit code and what is in the output. With an error there is only
+// a report if it says that a file was not checked.
 func reviewed(t *testing.T, exit int, want ...string) string {
 	t.Helper()
 	got, stdout, stderr := execute(t, "review", "--base", "main", "--fail")
 	if got != exit {
 		t.Errorf("exit %d, want %d", got, exit)
 	}
-	for _, w := range want {
-		if !strings.Contains(stdout+stderr, w) {
-			t.Errorf("no %q in\n%s%s", w, stdout, stderr)
-		}
-	}
-	if exit == exitError && stdout != "" {
+	checkOutput(t, stdout+stderr, want...)
+	if exit == exitError && (stdout != "") != strings.Contains(stdout, "NOT CHECKED") {
 		t.Errorf("an error, but also a report:\n%s", stdout)
 	}
 	return stdout

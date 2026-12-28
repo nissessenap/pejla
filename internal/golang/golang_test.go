@@ -240,7 +240,7 @@ func TestBrokenAndGenerated(t *testing.T) {
 		measured = append(measured, f.File)
 	}
 	got := fmt.Sprint(slices.Sorted(maps.Keys(broken)), measured, report.Skipped)
-	if got != "[a.go empty.go] [b.go] [{gen.go generated}]" {
+	if got != "[a.go empty.go] [b.go] [{gen.go generated <nil>}]" {
 		t.Error(got)
 	}
 }

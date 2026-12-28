@@ -110,6 +110,7 @@ flowchart LR
   - *Refactoring for the best possible code:* with them, as a 10 out of 10 has no exceptions.
 - The score is an overview for people.
 - **Decided:** a file that can't be parsed, or a linter that fails, is an error and never a pass. A file that a linter skipped is listed.
+- **Planned, and built:** the error for one file doesn't stop the review of the others. The report names the file as not checked, and the exit code is still the one for errors. If a linter fails, there is no report.
 
 **The format comes first,** as everything else builds on it. See [the format](format.md).
 

@@ -30,6 +30,7 @@ Both read the files on disk, also those not yet added to git. --base compares th
 Copied code is listed with --base if the change touched one of the copies.
 
 Exit code: 0, or 1 for problems with --fail, or 2 when something could not be checked.
+A file that can't be read doesn't stop the review of the others, but the exit code is then always 2.
 
 `
 
@@ -120,21 +121,40 @@ func errorLine(err error, github bool) string {
 	return "pejla: " + escape(err.Error())
 }
 
-// reviewTo writes the review, and gives the number of problems that count.
+// reviewTo writes the review, and gives the number of problems that count. If some files are broken, the others are in the
+// review, and there is an error too.
 func reviewTo(ctx context.Context, w io.Writer, o options) (int, error) {
 	report, err := measure(ctx, o)
 	if err != nil {
 		return 0, err
 	}
 	shown := show(report, o.accepted)
-	if o.json {
-		return len(shown), writeJSON(w, report)
+	switch {
+	case o.json:
+		err = writeJSON(w, report)
+	case o.github:
+		err = writeGitHub(w, text(report, shown, o.all), show(report, false))
+	default:
+		_, err = io.WriteString(w, text(report, shown, o.all))
 	}
-	if o.github {
-		return len(shown), writeGitHub(w, text(report, shown, o.all), show(report, false))
+	if err != nil {
+		return 0, err
 	}
-	_, err = io.WriteString(w, text(report, shown, o.all))
-	return len(shown), err
+	return len(shown), notChecked(report)
+}
+
+// notChecked gives an error if any file is broken, so that a review without all files never passes.
+func notChecked(report *format.Report) error {
+	var all []string
+	for _, s := range report.Skipped {
+		if s.Reason == format.Broken {
+			all = append(all, s.Err.Error())
+		}
+	}
+	if len(all) == 0 {
+		return nil
+	}
+	return fmt.Errorf("could not check everything: %s", strings.Join(all, "; "))
 }
 
 func writeJSON(w io.Writer, report *format.Report) error {

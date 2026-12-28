@@ -76,10 +76,50 @@ func TestReview(t *testing.T) {
 			if !strings.Contains(stdout+stderr, c.want) {
 				t.Errorf("got\n%s%s", stdout, stderr)
 			}
-			if exit == exitError && stdout != "" {
-				t.Errorf("an error, but also a report:\n%s", stdout)
+			if broken := strings.Contains(c.name, "broken file"); exit == exitError && (stdout != "") != broken {
+				t.Errorf("only an error about a file comes with a report:\n%s", stdout)
 			}
 		})
+	}
+}
+
+// What is wrong in one file doesn't hide the problems in another, and is an error in every kind of output.
+func TestBrokenFile(t *testing.T) {
+	inRepo(t)
+	t.Setenv(summaryEnv, "")
+	write(t, "a.go", changed)
+	write(t, "b.go", "package a\nfunc {\n")
+	const problem, listed = "a.go:3 touched\n  arguments 5", "NOT CHECKED, or only partly, because of an error: b.go\n"
+	for args, want := range map[string][]string{
+		"--base main":          {problem, listed},
+		"--base main --fail":   {problem, listed},
+		"--all":                {problem, listed},
+		"--base main --github": {problem, listed, "::warning file=a.go,line=3"},
+		"--base main --json":   {`"function": "touched"`, "\"file\": \"b.go\",\n      \"reason\": \"broken\"\n"},
+	} {
+		t.Run(args, func(t *testing.T) {
+			exit, stdout, stderr := pejla(t, args)
+			checkOutput(t, stdout, want...)
+			checkOutput(t, stderr, "could not check everything: b.go:2")
+			if exit != exitError {
+				t.Errorf("exit %d", exit)
+			}
+		})
+	}
+	write(t, "b.go", "package a\n")
+	exit, stdout, _ := pejla(t, "--base main")
+	if exit != exitOK || strings.Contains(stdout, "NOT CHECKED") {
+		t.Errorf("after the fix: exit %d\n%s", exit, stdout)
+	}
+}
+
+// checkOutput looks for each of the texts.
+func checkOutput(t *testing.T, output string, want ...string) {
+	t.Helper()
+	for _, w := range want {
+		if !strings.Contains(output, w) {
+			t.Errorf("no %q in\n%s", w, output)
+		}
 	}
 }
 
@@ -97,7 +137,7 @@ func TestJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &report); err != nil {
 		t.Fatal(err)
 	}
-	if got := []int{report.Format, len(report.Functions), len(report.Problems)}; !slices.Equal(got, []int{1, 2, 2}) {
+	if got := []int{report.Format, len(report.Functions), len(report.Problems)}; !slices.Equal(got, []int{format.Version, 2, 2}) {
 		t.Errorf("format, functions, problems: %v\n%s", got, stdout)
 	}
 	if !strings.Contains(stdout, `"skipped": []`) {

@@ -131,6 +131,27 @@ func TestScalaVersions(t *testing.T) {
 	reviewed(t, exitOK, "Problems: 0. Functions touched: 5.")
 }
 
+// One file that Scalafix can't read doesn't stop the review of the others, in either language.
+func TestScalaBrokenFile(t *testing.T) {
+	sampleApp(t)
+	write(t, "a.go", changed)
+	change(t, sampleFile, "= a + b + c + d + e", "= a + b + c + d - e")
+	for name, c := range map[string]struct{ code, args string }{
+		"a change": {"object B {\n  def f((a: Int) = 1\n}\n", "review --base main"},
+		"all":      {"object B {\n  /* never ends\n}\n", "review --all"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			write(t, "B.scala", c.code)
+			exit, stdout, stderr := execute(t, strings.Fields(c.args)...)
+			if exit != exitError {
+				t.Errorf("exit %d", exit)
+			}
+			checkOutput(t, stderr, "B.scala: can't be read as Scala 3: ")
+			checkOutput(t, stdout, "a.go:3 touched", sampleFile+":5 Sample.manyArguments\n  arguments 5", "because of an error: B.scala\n")
+		})
+	}
+}
+
 func TestScalaCannotCheck(t *testing.T) {
 	for name, c := range map[string]struct {
 		breakIt func(t *testing.T)
