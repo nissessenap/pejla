@@ -3,8 +3,8 @@
 # What it means for those who use pejla is in docs/languages.md.
 
 # Valid Scala that tree-sitter can't read, so pejla lists the file as not checked.
-typelevel/cats/core/src/main/scala/cats/Eval.scala: unreadable: a val with a lambda as value, before one with an annotated type
-typelevel/cats/core/src/main/scala/cats/instances/queue.scala: unreadable: the body of a large class that starts with "with X {" on a line of its own
+typelevel/cats/core/src/main/scala/cats/Eval.scala: unreadable: a long body of "new B {", see issue 48
+typelevel/cats/core/src/main/scala/cats/instances/queue.scala: unreadable: as in Eval.scala, with other code
 typelevel/cats/core/src/main/scala/cats/instances/seq.scala: unreadable: as in queue.scala
 typelevel/cats/core/src/main/scala-2.13+/cats/instances/arraySeq.scala: unreadable: as in queue.scala
 lichess-org/lila/modules/clas/src/main/ClasApi.scala: unreadable: .value on a line that is indented less than the for above it
