@@ -1,13 +1,14 @@
 {{template "top" "Where to start · pejla"}}
 <main>
 <h1>Where to start</h1>
-{{if .}}
+{{if .Repos}}
 <p class="intro">Repos where unhealthy code changes most often come first. The score goes from 1 to 10, and 10 means no problems.</p>
+{{with .Overview}}{{template "overview" .}}{{end}}
 <div class="wide">
 <table>
 <thead><tr><th scope="col">Repo</th><th scope="col" class="number">Score</th><th scope="col">Last 12 months</th><th scope="col">Worst category</th><th scope="col">Start with</th><th scope="col">Measured commit</th></tr></thead>
 <tbody>
-{{range .}}<tr>
+{{range .Repos}}<tr>
 <th scope="row"><a href="/repos/{{.ID}}">{{.Name}}</a></th>
 <td class="number score">{{.Score}}</td>
 <td>{{with .Trend}}<div class="small">{{template "line" .}}<span class="value">{{.Change}}</span></div>{{else}}<span class="value">No trend yet</span>{{end}}</td>

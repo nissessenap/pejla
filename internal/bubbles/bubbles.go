@@ -3,6 +3,7 @@ package bubbles
 
 import (
 	"cmp"
+	"iter"
 	"math"
 	"slices"
 	"strings"
@@ -45,6 +46,20 @@ func Draw(files []File, radius float64) *Bubble {
 	root.arrange(gap * math.Sqrt(area))
 	root.place(radius, radius, radius/root.R)
 	return root
+}
+
+// All gives everything inside, each folder before what is in it.
+func (b *Bubble) All() iter.Seq[*Bubble] {
+	return func(yield func(*Bubble) bool) { b.each(yield) }
+}
+
+func (b *Bubble) each(yield func(*Bubble) bool) bool {
+	for _, in := range b.Inside {
+		if !yield(in) || !in.each(yield) {
+			return false
+		}
+	}
+	return true
 }
 
 // folderOf gives the folder that the path is in, and adds those that are missing.

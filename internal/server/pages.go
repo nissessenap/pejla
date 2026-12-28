@@ -61,10 +61,13 @@ func (s *Server) repos(w http.ResponseWriter, r *http.Request) {
 		worst := r.Health.Worst()
 		all = append(all, listed{
 			ID: r.ID, Name: nameOf(r.ID, r.Name), Date: r.Time.UTC().Format(time.DateOnly), Old: now.Sub(r.Time) > oldAfter,
-			Score: text(r.Health.Total()), Worst: worst, WorstHas: text(r.Health.Category(worst)), Start: r.Start, Trend: trendOf(history[r.ID]),
+			Score: text(r.Health.Total()), Worst: worst, WorstHas: text(r.Health.Category(worst)), Start: r.Start, Trend: repoTrend(history[r.ID]),
 		})
 	}
-	s.show(w, "repos.html", all)
+	s.show(w, "repos.html", struct {
+		Repos    []listed
+		Overview *overview
+	}{all, overviewOf(repos)})
 }
 
 // details is what the page of one repo shows.
@@ -83,8 +86,7 @@ type details struct {
 type category struct{ Rule, Score, Change string }
 
 type file struct {
-	ID       string // to link to it on the page
-	Name     string
+	Name, To string
 	Commits  int
 	Problems int
 	Groups   []group
@@ -101,30 +103,51 @@ type place struct {
 	Accepted   *format.Accepted
 }
 
-func (s *Server) repo(w http.ResponseWriter, r *http.Request) {
+// latestReport is the latest from the repo in the address.
+type latestReport struct {
+	ID       int64
+	Name     string // empty if another repo has it now
+	Document *format.Document
+}
+
+func (l *latestReport) link() func(file string, line int) string {
+	return linkTo(l.Name, l.Document.Commit)
+}
+
+// latest gives nil if there is none, and has then answered.
+func (s *Server) latest(ctx context.Context, w http.ResponseWriter, r *http.Request) *latestReport {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		http.NotFound(w, r)
-		return
+		return nil
 	}
-	ctx, stop := context.WithTimeout(r.Context(), pageTimeout)
-	defer stop()
 	name, document, err := s.Store.Latest(ctx, id)
 	if errors.Is(err, store.ErrNoRepo) {
 		http.NotFound(w, r)
-		return
+		return nil
 	}
 	if err != nil {
 		s.failed(w, err)
+		return nil
+	}
+	return &latestReport{id, name, document}
+}
+
+func (s *Server) repo(w http.ResponseWriter, r *http.Request) {
+	ctx, stop := context.WithTimeout(r.Context(), pageTimeout)
+	defer stop()
+	latest := s.latest(ctx, w, r)
+	if latest == nil {
 		return
 	}
+	id, document := latest.ID, latest.Document
 	now := time.Now()
 	toFix := score.ToFix(document, now)
-	d := detailsOf(id, name, document, now)
-	d.addFiles(toFix, linkTo(name, document.Commit))
-	folder := r.FormValue("in")
-	d.Map = mapOf(score.Files(document, now), toFix, folder, r.FormValue("by"))
-	if d.Map == nil && folder != "" { // it was in an older commit
+	d := detailsOf(id, latest.Name, document, now)
+	d.addFiles(id, toFix, latest.link())
+	v := view{Repo: id, Folder: r.FormValue("in"), By: r.FormValue("by")}
+	d.Map = mapOf(score.Files(document, now), toFix, v)
+	if d.Map == nil && v.Folder != "" { // it was in an older commit
 		http.NotFound(w, r)
 		return
 	}
@@ -151,14 +174,11 @@ func detailsOf(id int64, name string, document *format.Document, now time.Time) 
 	return d
 }
 
-func (d *details) addFiles(toFix []score.File, link func(file string, line int) string) {
-	for i, f := range toFix {
-		d.Files = append(d.Files, file{ID: fixID(i), Name: f.Name, Commits: f.Commits, Problems: len(f.Problems), Groups: grouped(f.Problems, link)})
+func (d *details) addFiles(id int64, toFix []score.File, link func(file string, line int) string) {
+	for _, f := range toFix {
+		d.Files = append(d.Files, file{Name: f.Name, To: fileLink(id, f.Name), Commits: f.Commits, Problems: len(f.Problems), Groups: grouped(f.Problems, link)})
 	}
 }
-
-// fixID is the place on the page of a file to fix.
-func fixID(i int) string { return fmt.Sprintf("fix-%d", i+1) }
 
 // grouped puts the problems of a function together. They come after each other in the report.
 func grouped(problems []format.Problem, link func(file string, line int) string) []group {
