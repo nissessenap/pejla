@@ -1,0 +1,5 @@
+{{define "line"}}<svg class="line{{if .Few}} few{{end}}" viewBox="0 0 {{.Width}} {{.Height}}" preserveAspectRatio="none" role="img" aria-label="The score went from {{.First.Score}} to {{.Last.Score}}">
+{{range .Ticks}}<path class="tick" d="M0 {{.Y}}H{{$.Width}}"/>{{end}}
+<path class="score-line" d="{{.Line}}"/>
+{{range .Dots}}<path class="dot" d="M{{.X}} {{.Y}}h0"/><path class="target" d="M{{.X}} {{.Y}}h0"><title>{{.Date}}: {{.Score}}, commit {{.Commit}}</title></path>{{end}}
+</svg>{{end}}

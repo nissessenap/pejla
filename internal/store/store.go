@@ -29,7 +29,7 @@ func Open(ctx context.Context, address string) (*Store, error) {
 		return nil, fmt.Errorf("preparing the database: %w", err)
 	}
 	s := &Store{db}
-	if err := s.recompute(ctx); err != nil {
+	if err := errors.Join(s.recompute(ctx), s.recomputeReports(ctx)); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("working out the scores again: %w", err)
 	}
@@ -126,7 +126,11 @@ func (s *Store) Save(ctx context.Context, run *identity.Run, document *format.Do
 		if err != nil {
 			return err
 		}
-		stored = done.RowsAffected() > 0
+		if stored = done.RowsAffected() > 0; stored {
+			if err := summarize(ctx, tx, run.RepoID, document); err != nil {
+				return err
+			}
+		}
 		return showLatest(ctx, tx, run, document)
 	})
 	return stored && err == nil, err

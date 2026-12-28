@@ -121,7 +121,7 @@ func TestOpen(t *testing.T) {
 		})
 	}
 	all.Wait()
-	check(t, address, "SELECT number::text FROM migrations ORDER BY number", "1", "2")
+	check(t, address, "SELECT number::text FROM migrations ORDER BY number", "1", "2", "3")
 
 	pgtest.Exec(t, address, "INSERT INTO migrations VALUES (1000)")
 	if _, err := Open(t.Context(), address); err == nil || !strings.Contains(err.Error(), "Update the server") {

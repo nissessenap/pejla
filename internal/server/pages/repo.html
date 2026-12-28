@@ -5,13 +5,34 @@
 <p class="intro">{{.Functions}} functions in commit <code>{{.Commit}}</code> from {{.Date}}, without tests.{{if .Old}} <strong class="old">Old numbers.</strong> Has the repo stopped sending?{{end}}</p>
 
 <dl class="scores">
-<div class="total"><dt>Total</dt><dd>{{.Score}}</dd></div>
-{{range .Categories}}<div><dt>{{label .Rule}}</dt><dd>{{.Score}}</dd></div>
+<div class="total"><dt>Total</dt><dd>{{.Score}}</dd>{{with .Trend}}<dd class="change">{{.Change}}</dd>{{end}}</div>
+{{range .Categories}}<div><dt>{{label .Rule}}</dt><dd>{{.Score}}</dd>{{with .Change}}<dd class="change">{{.}}</dd>{{end}}</div>
 {{end}}</dl>
+
+<h2>The last 12 months</h2>
+{{with .Trend}}
+<p class="intro">The total score. The changes above are since {{.First.Date}}.{{if .Mixed}} The first and the last commit here were measured with different versions of pejla or its linters, so some of the change can come from that.{{end}}</p>
+<div class="chart">
+<div class="ticks">{{range .Ticks}}<span>{{.Label}}</span>{{end}}</div>
+{{template "line" .}}
+<div class="ends"><span>{{.First.Date}}</span><span>{{.Last.Date}}</span></div>
+</div>
+<details>
+<summary>The same as a table</summary>
+<div class="wide"><table>
+<thead><tr><th scope="col">Date of commit</th><th scope="col">Commit</th><th scope="col" class="number">Score</th><th scope="col" class="number">Functions</th></tr></thead>
+<tbody>
+{{range .Points}}<tr><td class="date">{{.Date}}</td><td><code>{{.Commit}}</code></td><td class="number">{{.Score}}</td><td class="number">{{.Functions}}</td></tr>
+{{end}}</tbody>
+</table></div>
+</details>
+{{else}}
+<p class="intro">A trend needs reports of at least two commits from the last 12 months.</p>
+{{end}}
 
 <h2>What to fix first</h2>
 {{if .Files}}
-<p class="intro">The worst code that changes most often comes first.{{if .Accepted}} {{.Accepted}} accepted {{if eq .Accepted 1}}problem is{{else}}problems are{{end}} not listed, but count in the score.{{end}}</p>
+<p class="intro">The worst code that changes most often comes first.{{if .Accepted}} {{.Accepted}} accepted {{if eq .Accepted 1}}problem is{{else}}problems are{{end}} not listed, but {{if eq .Accepted 1}}counts{{else}}count{{end}} in the score.{{end}}</p>
 <ul class="files">
 {{range .Files}}<li><details>
 <summary><code>{{.Name}}</code> <span class="counts">{{.Problems}} {{if eq .Problems 1}}problem{{else}}problems{{end}}, {{.Commits}} {{if eq .Commits 1}}commit{{else}}commits{{end}} in 12 months</span></summary>
