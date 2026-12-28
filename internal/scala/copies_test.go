@@ -1,6 +1,7 @@
 package scala
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 	"testing"
@@ -27,8 +28,9 @@ func TestAcceptsCopies(t *testing.T) {
 		"block comment":     {"object A {\n\n/* pejla:accept copy; twin */\n" + f, twin},
 		"without a space":   {"\n\n//pejla:accept copy;twin\n" + f, twin},
 		"without a reason":  {"\n\n// pejla:accept copy\n" + f, "&{ false}"},
-		"on an object":      {"// pejla:accept copy; twin\nobject A {\n\n" + f + "\n}", twin},
+		"on an object":      {"// pejla:accept copy; twin\nobject A {\n\n  def f = {\n    1\n  }\n}", twin},
 		"no comment":        {"\n\n\n" + f, "<nil>"},
+		"last in another":   {"def g =\n  1\n  // pejla:accept copy; twin\n" + f, "<nil>"},
 		"without semicolon": {"\n\n// pejla:accept copy twin\n" + f, "<nil>"},
 		"for another":       {"\n\n// pejla:accept nesting; deep\n" + f, "<nil>"},
 		"without a name":    {"\n\n// pejla:accept; twin\n" + f, "<nil>"},
@@ -48,7 +50,7 @@ func TestAcceptsCopies(t *testing.T) {
 	}
 }
 
-// Each has the comment first, and NEXT where something else starts.
+// Each has the comment first, and NEXT before what is after the definition. If that is nothing, it's another definition.
 func TestAcceptsTheDefinitionBelow(t *testing.T) {
 	for name, code := range map[string]string{
 		"braces":                "def f = {\n  1\n}\nNEXT",
@@ -57,7 +59,11 @@ func TestAcceptsTheDefinitionBelow(t *testing.T) {
 		"one line":              "def f = 1\nNEXT",
 		"arguments on lines":    "def f(\n  a: Int\n): Int = {\n  a\n}\nNEXT",
 		"indented":              "    def f = {\n      1\n    }\n\n    NEXT",
-		"odd layout in braces":  "  def f = {\n1\n}\n  NEXT",
+		"else further out":      "    f(\n      1\n    )\n  NEXTelse {",
+		"catch further out":     "    f()\nNEXTcatch {",
+		"bracket in XML":        "  def f = <p>sad :( text</p>\n\n  NEXT",
+		"equals on its own":     "def f(a: Int)\n= {\n  1\n}\nNEXT",
+		"yield":                 "def f = for (a <- b)\nyield {\n  1\n}\nNEXT",
 		"end of the object":     "  def f = {\n    1\n  }\nNEXT }",
 		"end on the same line":  "  def f =\n    1\nNEXT }",
 		"annotations":           "@tailrec\n@a.b(\n  Array(\"c\")\n)\ndef f = {\n  1\n}\nNEXT",
@@ -72,7 +78,9 @@ func TestAcceptsTheDefinitionBelow(t *testing.T) {
 		"windows":               "def f = {\r\n  1\r\n}\r\nNEXT",
 	} {
 		code = "// pejla:accept copy; twin\n" + code
-		next := 1 + strings.Count(code[:strings.Index(code, "NEXT")], "\n")
+		before, after, _ := strings.Cut(code, "NEXT")
+		code = before + cmp.Or(after, "def next = 1")
+		next := 1 + strings.Count(before, "\n")
 		accepted := acceptsCopies(t, code)
 		for line := 1; line <= next; line++ {
 			blank := strings.TrimSpace(strings.Split(code, "\n")[line-1]) == ""

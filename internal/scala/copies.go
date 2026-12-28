@@ -74,8 +74,8 @@ func copyAccepted(all []acceptedLines, first, last int) *format.Accepted {
 }
 
 // lastLineBelow gives the last line of the definition below a comment, which is the first piece, or 0 if there is none.
-// We have no parser for Scala here. So a definition goes on until all its brackets are closed and a line isn't
-// indented more than its first one. If that is wrong, for code with an odd layout, a copy is most often shown and not hidden.
+// We have no parser for Scala here. So a definition goes on until a line isn't indented more than its first one. For code with an
+// odd layout that can be too early, so that a copy is shown and not hidden.
 func lastLineBelow(pieces []copies.Piece) int {
 	tokens := slices.DeleteFunc(slices.Clone(pieces), func(p copies.Piece) bool { return !p.IsToken })
 	tokens = tokens[annotations(tokens):]
@@ -84,9 +84,12 @@ func lastLineBelow(pieces []copies.Piece) int {
 	}
 	// An annotation, or the comment itself, can be before it on its line.
 	indent := pieces[slices.IndexFunc(pieces, func(p copies.Piece) bool { return p.LastLine() >= tokens[0].Line })].Column
+	if indent < pieces[0].Column { // the comment is last in something, and this comes after that
+		return 0
+	}
 	last, depth := 0, 0
 	for _, t := range tokens {
-		if depth == 0 && startsNext(t, last, indent) {
+		if startsNext(t, last, indent) {
 			break
 		}
 		if depth += bracket(t); depth < 0 { // the end of what the definition is in
@@ -97,8 +100,7 @@ func lastLineBelow(pieces []copies.Piece) int {
 	return last
 }
 
-// startsNext says if a token after all brackets are closed is the start of something else. The definition went on until the
-// line before, and has the indentation.
+// startsNext says if a token is the start of something else. The definition went on until the line before, and has the indentation.
 func startsNext(t copies.Piece, lineBefore, indent int) bool {
 	if lineBefore == 0 { // it's the start of the definition itself
 		return false
@@ -106,13 +108,13 @@ func startsNext(t copies.Piece, lineBefore, indent int) bool {
 	if t.Line == lineBefore || t.Column > indent {
 		return false
 	}
-	return !continues(t, lineBefore)
+	return t.Column < indent || !continues(t, lineBefore)
 }
 
-// continues says if a line that starts with the token belongs to the one before it, whatever its indentation is.
+// continues says if a line that starts with the token, and has the same indentation as the definition, can be a part of it.
 func continues(t copies.Piece, lineBefore int) bool {
 	switch t.Text {
-	case "else", "catch", "finally":
+	case ")", "]", "}", "=", "else", "catch", "finally", "yield":
 		return true
 	case "{":
 		return t.Line == lineBefore+1 // after a blank line it's a block of its own, as in Scala

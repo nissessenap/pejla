@@ -182,8 +182,8 @@ latest on that day, so newer than in [test repos](README.md#test-repos), except 
 - **Copies directly after each other** are the hard part. The first version missed two pairs in prometheus, though its tests passed. Now a test compares with a slow and simple search on random code.
 - **In Scala:** comments start on the same line and have the same length as in Scalafix's parser, in all 4,500 files that it could read in cromwell, gitbucket, lila, otoroshi, bootzooka and cats.
   gitbucket has 30 problems and cats 47. We looked at the start and end of ten by hand, and all were real copies. We didn't compare with jscpd.
-- **Where a Scala definition ends, 2026-12-28:** pejla works it out from brackets and indentation, for [its own comment](../format.md#accepted-problems-in-scala). It gave the same last line as Scalafix's parser for 10,380 of 10,381
-  functions in cromwell, gitbucket and bootzooka, and one line too few for the last one. It was adjusted on the same code: the first try was wrong for 17.
+- **Where a Scala definition ends, 2026-12-28:** pejla works it out from brackets and indentation, for [its own comment](../format.md#accepted-problems-in-scala). It gave the same last line as Scalafix's parser for all 10,381
+  functions in cromwell, gitbucket and bootzooka. It was adjusted on the same code: the first try was wrong for 17.
 - **Known gaps, only seen in made-up code:** in code that repeats itself, a copy can be left out when it's next to a longer one in the same problem. After tables with more than 100 equal lines in
   several files, the same copy can be listed in more than one problem. When a short copy is a part of two different long ones, no problem names all its places.
 - **Many files that are nearly the same are slow:** 800 made-up files with 5,000 tokens each, and one different word in each, took 25 s.

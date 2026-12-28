@@ -205,7 +205,8 @@ revive is general as it has many rules, and most have nothing to do with size. N
 For `copy` it's a comment of pejla's own, as Scalafix doesn't know about copies: `// pejla:accept copy; reason`. What `scalafix:` comments and `@SuppressWarnings` say does nothing for copies.
 
 - **It covers the definition below it,** such as a function or an object, and not what comes after that. Other comments and annotations can be between them. After code on the same line it does nothing.
-- **pejla has no Scala parser for this.** A definition ends where its brackets are closed and the next line isn't indented more than its first one.
+- **pejla has no Scala parser for this.** A definition ends before the first line that isn't indented more than its first one, unless that line starts with a closing bracket, `else` or something like that at the same indentation. If the comment
+  is indented more than what comes after it, it does nothing. With tabs and spaces mixed, it can go wrong.
 - **A place is accepted when most of it is covered,** and what is left is shorter than 10 lines, as a copy can start or end a bit outside the function. So in one that goes through several functions, each long one needs the comment.
 - **Without the semicolon** before the reason, the comment does nothing, as in Scalafix. `copy` is the only name that works.
 
