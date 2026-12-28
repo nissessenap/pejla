@@ -113,6 +113,35 @@ func TestBraceOnItsOwnLine(t *testing.T) {
 	}
 }
 
+// Lines that start with { and where joining them with the line before would change the code.
+func TestBraceThatStartsSomething(t *testing.T) {
+	block := func(before string) string {
+		return "object A:\n  def f(x: Int) =\n    " + before + "\n      { if x > 1 then a }\n      if x > 2 then b\n    c\n  def g = 1\n"
+	}
+	for code, nesting := range map[string]int{
+		"object A:\n  def f(x: Int) =\n    { if x > 1 then a }\n    if x > 2 then b\n  def g = 1\n": 1,
+		block("if a then"):        2,
+		block("if a then b else"): 2,
+		block("while a do"):       2,
+		block("try"):              2,
+		block("val y ="):          1,
+		block("b.map: y =>"):      1,
+		"object A {\n  def f = {\n    import a._\n    {\n      if (x > 1) c\n    }\n  }\n  def g = 1\n}":                                         1,
+		"object A {\n  def f = {\n    if (a) return\n    {\n      if (x > 1) c\n    }\n  }\n  def g = 1\n}":                                      1,
+		"object A {\n  def f = {\n    <div>\n      <a href=\"http://a.b\">http://a.b</a>\n      {if (x > 1) x}\n    </div>\n  }\n  def g = 1\n}": 1,
+		"object A {\n  import a.b\n  { a }\n  def f = { if (a) b }\n  def g = 1\n}":                                                              1,
+	} {
+		f := measureCode(t, code).Functions
+		if len(f) != 2 || f[0].Values[format.Nesting] != nesting || f[1].Name != "A.g" {
+			t.Errorf("%s: got %v", code, f)
+		}
+	}
+	f := measureCode(t, "object A {\n  def f(a: B /* why */)\n  { b }\n  def g(a: B /* why */\n    { type C = Int }) = 1\n}").Functions
+	if len(f) != 2 || f[1].Parameters[0] != "B { type C = Int }" {
+		t.Errorf("got %v", f)
+	}
+}
+
 // Words that Scala 3 has a use for, and that can still be names.
 func TestSoftKeywords(t *testing.T) {
 	for _, body := range []string{"inline(a)", "b(inline(a))", "inline\"a\"", "{ val extension = b; extension.c(extension) }", "a match {\ncase extension: B =>\n  extension\ncase c => c\n}"} {
@@ -120,6 +149,11 @@ func TestSoftKeywords(t *testing.T) {
 	}
 	if got := measureCode(t, "object A { inline def f(inline a: Int) = inline (a) match { case b => 1 }\nextension (a: Int) def g(b: C) = 1 }").Functions; len(got) != 2 || len(got[1].Parameters) != 2 {
 		t.Errorf("got %v", got)
+	}
+
+	f := measureCode(t, "extension (x: Int)\n  def f(y: Int) = 1\nend extension\nextension (x: Long)\n  def g(y: Int) = 1\n").Functions
+	if len(f) != 2 || len(f[1].Parameters) != 2 {
+		t.Errorf("got %v", f)
 	}
 
 	report := measureCode(t, "@JsonSerialize(using = classOf[A])\nclass B { def f(a: C)(using D) = g(using = 1) }")

@@ -35,7 +35,7 @@ Every pull request to pejla compares it with Scalafix on six public repos: bootz
     .value
   ```
 - **Some large classes** that start with `with X {` on a line of its own, and a `val` with a lambda as its value before one with an annotated type. In 4 files in cats. Smaller code of the same kind works.
-- **Rare code that no file in these repos has:** an infix operator last on a line with `null` first on the next, `a &&[Int] b`, a parameter called `using`, and `a match { ... } && b`.
+- **Rare code that no file in these repos has:** `a &&[Int] b`, a parameter or value called `using`, `inline` as a name in `inline { a }`, `inline (3)` and `s"${ inline(3) }"`, and `a match { ... } && b`.
 - **The experimental syntax for capture checking,** such as `uses`. Scalafix can't read that either.
 
 **Code that pejla reads in another way than Scala does,** so that a value can be wrong. In 7 files, all in the scala3 repo. pejla can't tell when it happens:

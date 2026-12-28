@@ -77,3 +77,31 @@ object Two extends App with C {
 }
 
 package object p { def inPackage = 1 }
+
+object Braces {
+  def imports(x: Int) = {
+    import a._
+    {
+      if (x > 1) c
+    }
+  }
+
+  def link(x: Int) = {
+    <div>
+      <a href="http://a.b">http://a.b</a>
+      {if (x > 1) x}
+    </div>
+  }
+
+  def returns(x: Int) = {
+    if (a) return
+    {
+      if (x > 1) c
+    }
+  }
+
+  def body(x: Int): C = new D
+  {
+    if (x > 1) c
+  }
+}

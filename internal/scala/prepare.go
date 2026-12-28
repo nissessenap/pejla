@@ -1,6 +1,7 @@
 package scala
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/NissesSenap/pejla/internal/copies"
@@ -13,42 +14,65 @@ func prepare(code []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	prepared := []byte(string(code))
-	previous := copies.Piece{Line: 1} // the last token
+	prepared := slices.Clone(code)
+	var beforePrevious, previous copies.Piece // the last two tokens
+	var comments []copies.Piece               // after them
+	inImport := false
 	for _, p := range all {
 		if !p.IsToken {
+			comments = append(comments, p)
 			continue
 		}
-		if p.Text == "{" && p.Line > previous.LastLine() && canContinue(previous) {
-			joinLines(prepared[previous.Offset+len(previous.Text) : p.Offset])
+		if p.Line > previous.LastLine() {
+			if p.Text == "{" && !inImport && canContinue(previous) {
+				joinLines(prepared, previous.Offset+len(previous.Text), p.Offset, comments)
+			}
+			inImport = p.Text == "import" || p.Text == "export"
 		}
-		if isName(previous, p) {
+		if isName(previous, p) && beforePrevious.Text != "end" {
 			prepared[previous.Offset] = 'X'
 		}
 		if strings.HasPrefix(p.Text, `inline"`) {
 			prepared[p.Offset] = 'X'
 		}
-		previous = p
+		beforePrevious, previous, comments = previous, p, nil
 	}
 	return prepared, nil
 }
 
-// canContinue says if a { on the next line belongs to what ends with the token.
+// canContinue says if a { on the next line belongs to what ends with the token. After a word such as "then" it does too, but
+// tree-sitter knows that. In Scala 3 it can also be the first of several statements there, which the line break shows.
 func canContinue(last copies.Piece) bool {
-	return last.Text != "" && last.Text != "}" && last.Text != ";"
+	switch last.Text {
+	case "", "}", ";", ":", "=", "=>", "?=>", "<-", "then", "else", "do", "try", "finally", "yield", "return", "throw":
+		return false
+	}
+	return true
 }
 
-// joinLines takes away the line breaks and comments in what is between two tokens. After a blank line the { is a block of its
-// own, so then it does nothing.
-func joinLines(between []byte) {
-	lines := strings.Split(string(between), "\n")
+// joinLines takes away the line breaks in what is between two tokens, and the comments that end with one. After a blank line the {
+// is a block of its own, so then it does nothing. Nor does it in XML, where a // can be a part of the text.
+func joinLines(code []byte, start, end int, comments []copies.Piece) {
+	lines := strings.Split(string(code[start:end]), "\n")
 	for _, line := range lines[1 : len(lines)-1] {
 		if strings.TrimSpace(line) == "" {
 			return
 		}
 	}
-	for i := range between {
-		between[i] = ' '
+	for _, c := range comments {
+		if strings.HasPrefix(c.Text, "//") && strings.Contains(c.Text, "</") {
+			return
+		}
+	}
+	for _, c := range comments {
+		if strings.HasPrefix(c.Text, "//") {
+			copy(code[c.Offset:], strings.Repeat(" ", len(c.Text)))
+		}
+	}
+	for i := start; i < end; i++ {
+		if code[i] == '\n' || code[i] == '\r' {
+			code[i] = ' '
+		}
 	}
 }
 

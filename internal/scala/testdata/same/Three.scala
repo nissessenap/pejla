@@ -50,3 +50,36 @@ object A:
   given (using a: Int): Ord[Int](3) with X with
     def q = 1
   given a: Int = { def r = 2; 1 }
+
+// Lines that start with {, in indented code.
+object Braces:
+  def first(x: Int) =
+    { if x > 1 then a }
+    if x > 2 then b
+    def inner = 1
+    inner
+
+  def afterThen(x: Int) =
+    if a then
+      { if x > 1 then a }
+      if x > 2 then b
+    c
+
+  def afterTry(x: Int) =
+    try
+      { if x > 1 then a }
+      if x > 2 then b
+    finally
+      { c }
+      d
+
+  def afterArrow(x: Int) =
+    b.map: y =>
+      { if x > 1 then a }
+      if x > 2 then b
+
+extension (x: Int)
+  def one(y: Int) = 1
+end extension
+extension (x: Long)
+  def two(y: Int) = 1

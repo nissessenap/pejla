@@ -54,7 +54,7 @@ func TestSameAsScalafix(t *testing.T) {
 }
 
 // TestSameAsScalafixInRepos is for real code: every folder in PEJLA_REPOS. known.txt has the files where they differ, with
-// the number of functions, or "unreadable".
+// the functions, or "unreadable".
 func TestSameAsScalafixInRepos(t *testing.T) {
 	repos := os.Getenv("PEJLA_REPOS")
 	if repos == "" && os.Getenv("PEJLA_NEEDS_SCALAFIX") != "" {
@@ -79,7 +79,10 @@ func TestSameAsScalafixInRepos(t *testing.T) {
 		}
 		known[name], _, _ = strings.Cut(reason, ": ")
 	}
-	compare(t, readAll(t, repos), known)
+	// If it's more, something is wrong with Scalafix.
+	if onlyUs := compare(t, readAll(t, repos), known); onlyUs > 160 {
+		t.Errorf("Scalafix can't read %d files that pejla can", onlyUs)
+	}
 }
 
 func readAll(t *testing.T, dir string) []files.File {
@@ -195,7 +198,7 @@ func alike(ours, theirs *listed, code map[int]bool) {
 	}
 }
 
-// differences gives the number of functions that aren't the same, or nothing if all are, and what is not the same.
+// differences gives the names of the functions that aren't the same, or nothing if all are, and what is not the same.
 func differences(ours, theirs []listed, code map[int]bool) (found, details string) {
 	order := func(a, b listed) int {
 		return cmp.Or(cmp.Compare(a.FirstLine, b.FirstLine), cmp.Compare(a.Column, b.Column))
@@ -205,18 +208,15 @@ func differences(ours, theirs []listed, code map[int]bool) (found, details strin
 	if len(ours) != len(theirs) {
 		return "another number", fmt.Sprintf("\n  pejla    %+v\n  Scalafix %+v", ours, theirs)
 	}
-	n := 0
+	var names []string
 	for i := range ours {
 		alike(&ours[i], &theirs[i], code)
 		if us, them := fmt.Sprintf("%+v", ours[i]), fmt.Sprintf("%+v", theirs[i]); us != them {
-			n++
+			names = append(names, ours[i].Name)
 			details += "\n  pejla    " + us + "\n  Scalafix " + them
 		}
 	}
-	if n == 0 {
-		return "", ""
-	}
-	return strconv.Itoa(n), details
+	return strings.Join(names, ", "), details
 }
 
 // scalafix gives the functions in the files that it can read, as Scala 3 or else 2.13. Most Scala 2 code is also valid Scala 3.

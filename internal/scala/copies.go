@@ -36,15 +36,20 @@ func acceptedLinesIn(code []byte) ([]acceptedLines, error) {
 		return nil, err
 	}
 	var all []acceptedLines
+	tokens := slices.DeleteFunc(slices.Clone(pieces), func(p copies.Piece) bool { return !p.IsToken })
 	lineBefore := 0
 	for i, p := range pieces {
 		isFirst := p.Line > lineBefore // after other code it's not above anything
 		lineBefore = p.LastLine()
+		if p.IsToken {
+			tokens = tokens[1:] // so they are those after p
+			continue
+		}
 		comment, ok := accept.Parse(p.Text)
 		if !isFirst || !ok {
 			continue
 		}
-		if last := lastLineBelow(pieces[i:]); last > 0 {
+		if last := lastLineBelow(pieces[i:], tokens); last > 0 {
 			all = append(all, acceptedLines{comment, p.Line, last})
 		}
 	}
@@ -70,11 +75,10 @@ func copyAccepted(all []acceptedLines, first, last int) *format.Accepted {
 	return accepted
 }
 
-// lastLineBelow gives the last line of the definition below a comment, which is the first piece, or 0 if there is none.
+// lastLineBelow gives the last line of the definition below a comment, which is the first piece, or 0 if there is none. The tokens are those after it.
 // It works from words and signs, as copies are also found in code that we can't parse. So a definition goes on until a line isn't indented more than its first one. For code with an
 // odd layout that can be too early, so that a copy is shown and not hidden.
-func lastLineBelow(pieces []copies.Piece) int {
-	tokens := slices.DeleteFunc(slices.Clone(pieces), func(p copies.Piece) bool { return !p.IsToken })
+func lastLineBelow(pieces, tokens []copies.Piece) int {
 	tokens = tokens[annotations(tokens):]
 	if len(tokens) == 0 {
 		return 0
