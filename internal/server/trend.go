@@ -44,10 +44,11 @@ type tick struct {
 	Y     float64
 }
 
-// trendOf gives nil if there is nothing to compare: fewer than two reports of code with a score.
+// trendOf gives nil if there is nothing to compare: fewer than two scores, or none for the last report.
 func trendOf(history []store.Point) *trend {
-	history = scored(history)
-	if len(history) < 2 {
+	all := history
+	history = scored(all)
+	if len(history) < 2 || history[len(history)-1].Commit != all[len(all)-1].Commit {
 		return nil
 	}
 	first, last := history[0], history[len(history)-1]

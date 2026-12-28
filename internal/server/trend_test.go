@@ -23,8 +23,8 @@ func at(after time.Duration, cost float64) store.Point {
 
 func TestTrendNeedsTwoScores(t *testing.T) {
 	empty := at(time.Hour, 0)
-	empty.Health.Functions = 0
-	for _, history := range [][]store.Point{nil, {at(0, 0)}, {at(0, 0), empty}} {
+	empty.Health.Functions, empty.Commit = 0, "last"
+	for _, history := range [][]store.Point{nil, {at(0, 0)}, {at(0, 0), empty}, {at(0, 0), at(time.Minute, 5), empty}} {
 		if got := trendOf(history); got != nil {
 			t.Errorf("%d reports: %+v", len(history), got)
 		}
@@ -44,6 +44,14 @@ func TestTrend(t *testing.T) {
 	sameDay[1].Linters = []format.Linter{{Name: "pejla", Version: "1"}, {Name: "revive", Version: "2"}}
 	if got := trendOf(sameDay); got.First.Date != "2026-12-21 08:00 UTC" || got.Last.Date != "2026-12-21 09:00 UTC" || got.Change != "No change" || !got.Mixed {
 		t.Errorf("got %+v", got)
+	}
+}
+
+func TestCategoryChanges(t *testing.T) {
+	d := details{Categories: []category{{Rule: format.Complexity}, {Rule: format.Nesting}}}
+	d.addTrend([]store.Point{at(0, 10), at(time.Hour, 0)})
+	if d.Categories[0].Change != "+4.5" || d.Categories[1].Change != "" || len(d.Trend.Dots) != 2 {
+		t.Errorf("got %+v", d)
 	}
 }
 
@@ -85,11 +93,11 @@ func TestTrendOnPages(t *testing.T) {
 	const id = 1 << 40 // GitHub's can be large
 	now := time.Now()
 	f.saveCommit(t, identity.Run{RepoID: id, Repo: "acme/shop", ID: 1, Attempt: 1}, strings.Repeat("a", 40), now.Add(-time.Hour))
-	f.look(t, "/", []string{"Too few reports"}, []string{"<svg"})
-	f.look(t, "/repos/1099511627776", []string{"A trend needs reports of at least two commits"}, []string{"<svg", `class="change"`})
+	f.look(t, "/", []string{"No trend yet"}, []string{"<svg"})
+	f.look(t, "/repos/1099511627776", []string{"A trend needs scores for at least two commits"}, []string{"<svg", `class="change"`})
 
 	f.saveCommit(t, identity.Run{RepoID: id, Repo: "acme/shop", ID: 2, Attempt: 1}, strings.Repeat("b", 40), now)
-	f.look(t, "/", []string{"<svg", "No change"}, []string{"Too few reports", "<title>2", `style="`})
+	f.look(t, "/", []string{"<svg", "No change"}, []string{"No trend yet", "<title>2", `style="`})
 	f.look(t, "/repos/1099511627776", []string{
 		"<svg", "The changes above are since", "commit aaaaaaaaaaaa</title>", "<td><code>bbbbbbbbbbbb</code></td>", `<dd class="change">No change</dd>`,
 	}, []string{"A trend needs", "different versions", `style="`}) // the policy stops styles in the page

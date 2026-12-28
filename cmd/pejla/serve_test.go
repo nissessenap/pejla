@@ -180,7 +180,7 @@ func TestServeLocalRefusesOtherNames(t *testing.T) {
 
 func TestServeRefusesUncheckedReports(t *testing.T) {
 	address := pgtest.Database(t)
-	db, err := store.Open(t.Context(), address)
+	db, err := store.Open(t.Context(), address, false)
 	if err != nil {
 		t.Fatal(err)
 	}

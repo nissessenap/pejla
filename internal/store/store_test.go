@@ -15,7 +15,7 @@ import (
 func open(t *testing.T) (*Store, string) {
 	t.Helper()
 	address := pgtest.Database(t)
-	s, err := Open(t.Context(), address)
+	s, err := Open(t.Context(), address, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestOpen(t *testing.T) {
 	var all sync.WaitGroup
 	for range 5 { // servers that start at the same time
 		all.Go(func() {
-			s, err := Open(t.Context(), address)
+			s, err := Open(t.Context(), address, false)
 			if err != nil {
 				t.Error(err)
 				return
@@ -124,33 +124,35 @@ func TestOpen(t *testing.T) {
 	check(t, address, "SELECT number::text FROM migrations ORDER BY number", "1", "2", "3")
 
 	pgtest.Exec(t, address, "INSERT INTO migrations VALUES (1000)")
-	if _, err := Open(t.Context(), address); err == nil || !strings.Contains(err.Error(), "Update the server") {
+	if _, err := Open(t.Context(), address, false); err == nil || !strings.Contains(err.Error(), "Update the server") {
 		t.Errorf("a database from a newer version: %v", err)
 	}
 	for _, address := range []string{"what", "postgres://pejla:hidden@127.0.0.1:1/x"} {
-		if _, err := Open(t.Context(), address); err == nil || strings.Contains(err.Error(), "hidden") {
+		if _, err := Open(t.Context(), address, false); err == nil || strings.Contains(err.Error(), "hidden") {
 			t.Errorf("%s: %v", address, err)
 		}
 	}
 }
 
-func TestCheckLocal(t *testing.T) {
-	s, _ := open(t)
-	check := func(local, want bool) {
-		t.Helper()
-		if err := s.CheckLocal(t.Context(), local); (err == nil) != want {
-			t.Errorf("local %v: %v", local, err)
-		}
-	}
-	check(true, true) // it's empty
-	check(false, true)
-	save(t, s, identity.Run{RepoID: 1, Repo: "acme/shop", ID: 1, Attempt: 1}, sent("a", "real"))
-	check(true, false)
-	check(false, true)
-	run, err := identity.Local{}.Check(t.Context(), identity.LocalToken("a", "acme/other"))
+func TestOpenRefusesTheOtherKind(t *testing.T) {
+	local, err := identity.Local{}.Check(t.Context(), identity.LocalToken("a", "acme/other"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	save(t, s, *run, sent("a", "local"))
-	check(false, false)
+	for isLocal, run := range map[bool]identity.Run{false: {RepoID: 1, Repo: "acme/shop", ID: 1, Attempt: 1}, true: *local} {
+		s, address := open(t) // it's empty, so both kinds can have it
+		save(t, s, run, sent("a", "x"))
+		// As from an older version, which must still start after the wrong kind was refused.
+		pgtest.Exec(t, address, "DELETE FROM migrations WHERE number = 3")
+		pgtest.Exec(t, address, "ALTER TABLE reports DROP computed, DROP functions, DROP costs, DROP linters")
+		if _, err := Open(t.Context(), address, !isLocal); err == nil || !strings.Contains(err.Error(), "one of its own") {
+			t.Errorf("local %v: %v", !isLocal, err)
+		}
+		check(t, address, "SELECT max(number)::text FROM migrations", "2")
+		again, err := Open(t.Context(), address, isLocal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		again.Close()
+	}
 }

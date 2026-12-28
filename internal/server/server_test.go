@@ -33,7 +33,7 @@ func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	f := &fixture{github: githubtest.New(t), database: pgtest.Database(t)}
 	var err error
-	if f.store, err = store.Open(t.Context(), f.database); err != nil {
+	if f.store, err = store.Open(t.Context(), f.database, false); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(f.store.Close)

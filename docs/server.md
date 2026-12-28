@@ -248,11 +248,11 @@ One page for each level, made on the server without JavaScript. This is the firs
 
 Both pages show how the total score has changed in the last 12 months: a small line for each repo on the first page, and a larger one on the repo's own page. That one also says how much each category has changed, and has all the numbers in a table.
 
-- **It needs reports of two commits.** Until then the pages say so.
+- **It needs scores for two commits,** and one of them must be the latest. Until then the pages say so.
 - **It starts with the first report,** or with the oldest one from this month and the 11 before it. The changes are since that commit.
-- **It goes by the commits' dates,** and not by when the reports came. A commit with a later date than that of the latest report is left out, as main has been rewritten since.
+- **It goes by the commits' dates,** and not by when the reports came. A commit with a later date than that of the latest report is left out, as main has been rewritten since. A date in the future counts as now.
 - **The scale fits the scores,** but always covers at least two steps. So a line that falls a lot on one page can be a smaller change than one on another. Read the numbers next to it.
-- **With many reports, only some are shown:** at most 200 for a repo, and 60 on the first page. They are the last ones from equal parts of the time.
+- **With many reports, only some are shown:** at most 200 for a repo, and 60 on the first page. They are the first one, and then the last ones from equal parts of the time.
 - **Another version of pejla or a linter can give other numbers** for the same code. The repo's page says so if the first and the last report have different versions. Formulas don't matter, as all scores come from the newest.
 
 With 50 repos that have 5,000 reports each, getting the numbers for the first page took 0.6 seconds, and for one repo 0.02.

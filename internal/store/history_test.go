@@ -1,6 +1,7 @@
 package store
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -25,9 +26,9 @@ func saveAt(t *testing.T, s *Store, repo, run int64, commit string, days int, fi
 }
 
 // commits gives the commits of a repo's history.
-func commits(t *testing.T, s *Store, asked, repo int64, parts int) string {
+func commits(t *testing.T, s *Store, asked, repo int64, most int) string {
 	t.Helper()
-	history, err := s.History(t.Context(), asked, now, parts)
+	history, err := s.History(t.Context(), asked, now, most)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,18 +50,19 @@ func TestHistory(t *testing.T) {
 	saveAt(t, s, 3, 1, "alone", 5, "a.go")
 	for _, c := range []struct {
 		asked, repo int64
-		parts       int
+		most        int
 		want        string
 	}{
 		{1, 1, 100, "first second third"},
-		{1, 1, 2, "second third"}, // the last has a part of its own
+		{1, 1, 3, "first second third"},
+		{1, 1, 2, "first third"}, // always those two
 		{AllRepos, 1, 100, "first second third"},
 		{1, 2, 100, ""},
 		{AllRepos, 2, 100, "kept"},
 		{3, 3, 100, "alone"},
 		{4, 4, 100, ""},
 	} {
-		if got := commits(t, s, c.asked, c.repo, c.parts); got != c.want {
+		if got := commits(t, s, c.asked, c.repo, c.most); got != c.want {
 			t.Errorf("%+v: got %s", c, got)
 		}
 	}
@@ -84,10 +86,43 @@ func TestHistoryIsRecomputed(t *testing.T) {
 	if got := commits(t, s, 1, 1, 100); got != "second" {
 		t.Errorf("without numbers: %s", got)
 	}
-	again, err := Open(t.Context(), address)
+	again, err := Open(t.Context(), address, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer again.Close()
 	check(t, address, numbers, "first 1 0.25 x", "second 2 0.5 x")
+}
+
+// However many are asked for, the first and the last are there, so the pages agree on the change.
+func TestHistoryHasFirstAndLast(t *testing.T) {
+	s, _ := open(t)
+	for run := range int64(50) {
+		saveAt(t, s, 1, run+1, fmt.Sprintf("c%02d", run), 200-int(run), "a.go")
+	}
+	for _, most := range []int{2, 5, 40, 200} {
+		got := strings.Fields(commits(t, s, 1, 1, most))
+		if len(got) > most || len(got) < min(most, 50)/2 || got[0] != "c00" || got[len(got)-1] != "c49" {
+			t.Errorf("at most %d: %v", most, got)
+		}
+	}
+}
+
+func TestHistoryWithOddDates(t *testing.T) {
+	s, _ := open(t)
+	saveAt(t, s, 1, 1, "normal", 30, "a.go")
+	saveAt(t, s, 1, 3, "future", -9999, "a.go")
+	saveAt(t, s, 2, 2, "later-run", 5, "a.go")
+	saveAt(t, s, 2, 1, "same-time", 5, "a.go", "b.go")
+	saveAt(t, s, 2, 1, "later-run", 5, "a.go", "b.go") // refused, as it's an older run
+	history, err := s.History(t.Context(), AllRepos, now, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := history[1]; len(got) != 2 || got[1].Commit != "future" || !got[1].Time.Equal(now) {
+		t.Errorf("a date in the future: %+v", got)
+	}
+	if got := history[2]; len(got) != 1 || got[0].Commit != "later-run" || got[0].Health.Functions != 1 {
+		t.Errorf("two at the same time: %+v", got)
+	}
 }

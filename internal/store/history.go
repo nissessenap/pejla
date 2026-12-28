@@ -64,25 +64,27 @@ type Point struct {
 const AllRepos int64 = 0
 
 // History gives the reports of a repo, or of all, with the oldest first. They are from the same 12 months as the commits that
-// are counted. Reports of commits that are later than the latest report's are left out, as main no longer has those. The time is
-// split into as many parts as asked for, and each has only its last report.
-func (s *Store) History(ctx context.Context, repo int64, now time.Time, parts int) (map[int64][]Point, error) {
+// are counted. Reports of commits that are later than the latest report's are left out, as main no longer has those. A date in the
+// future counts as now. At most so many as most are given, and at least 2: always the first and the last. The time between them is
+// split into equal parts, and each has only its last report.
+func (s *Store) History(ctx context.Context, repo int64, now time.Time, most int) (map[int64][]Point, error) {
 	since, err := time.Parse(format.Month, score.Since(now))
 	if err != nil {
 		return nil, err
 	}
 	rows, err := s.db.Query(ctx, `
 		WITH shown AS (
-			SELECT repo_id, commit, run_id, run_attempt, r.time, r.functions, r.costs, linters,
-				extract(epoch FROM r.time - min(r.time) OVER w) AS after, extract(epoch FROM max(r.time) OVER w - min(r.time) OVER w) AS whole
+			SELECT repo_id, commit, run_id, run_attempt, least(r.time, $4) AS time, r.functions, r.costs, linters
 			FROM reports r JOIN repos ON id = repo_id
 			WHERE r.computed IS NOT NULL AND r.time >= $1 AND r.time <= repos.time AND ($2::bigint = 0 OR repo_id = $2)
-			WINDOW w AS (PARTITION BY repo_id)
+		), placed AS (
+			SELECT *, extract(epoch FROM time - min(time) OVER w) AS after, extract(epoch FROM max(time) OVER w - min(time) OVER w) AS whole
+			FROM shown WINDOW w AS (PARTITION BY repo_id)
 		), split AS (
-			SELECT *, CASE WHEN whole = 0 THEN 0 ELSE floor(after * ($3::int - 1) / whole) END AS part FROM shown
+			SELECT *, CASE WHEN after = 0 THEN 0 ELSE 1 + floor(after * ($3::int - 2) / whole) END AS part FROM placed
 		)
 		SELECT DISTINCT ON (repo_id, part) repo_id, commit, time, functions, costs, linters
-		FROM split ORDER BY repo_id, part, time DESC, run_id DESC, run_attempt DESC`, since, repo, parts)
+		FROM split ORDER BY repo_id, part, time DESC, run_id DESC, run_attempt DESC`, since, repo, most, now)
 	if err != nil {
 		return nil, err
 	}

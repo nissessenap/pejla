@@ -18,13 +18,14 @@ import (
 
 type Store struct{ db *pgxpool.Pool }
 
-// Open also makes the tables, or changes those from an older version.
-func Open(ctx context.Context, address string) (*Store, error) {
+// Open also makes the tables, or changes those from an older version. local is for a server that believes what is sent. It and
+// one that takes only what GitHub has signed can't have the same database.
+func Open(ctx context.Context, address string, local bool) (*Store, error) {
 	db, err := pgxpool.New(ctx, address)
 	if err != nil {
 		return nil, fmt.Errorf("the address of the database: %w", err)
 	}
-	if err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error { return migrate(ctx, tx) }); err != nil {
+	if err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error { return migrate(ctx, tx, local) }); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("preparing the database: %w", err)
 	}
@@ -36,22 +37,6 @@ func Open(ctx context.Context, address string) (*Store, error) {
 	return s, nil
 }
 
-// CheckLocal gives an error if the database has repos from the other kind of server: one that believes what is sent (local), or
-// one that takes only what GitHub has signed. The first gives repos IDs below zero.
-func (s *Store) CheckLocal(ctx context.Context, local bool) error {
-	var other bool
-	if err := s.db.QueryRow(ctx, "SELECT EXISTS (SELECT FROM repos WHERE (id < 0) <> $1)", local).Scan(&other); err != nil {
-		return err
-	}
-	if other && local {
-		return errors.New("the database has reports from a real server. Give pejla serve --local one of its own")
-	}
-	if other {
-		return errors.New("the database has reports that pejla serve --local took without checking them. Give this server one of its own")
-	}
-	return nil
-}
-
 func (s *Store) Close() { s.db.Close() }
 
 func (s *Store) Ping(ctx context.Context) error { return s.db.Ping(ctx) }
@@ -61,7 +46,7 @@ func (s *Store) Ping(ctx context.Context) error { return s.db.Ping(ctx) }
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-func migrate(ctx context.Context, tx pgx.Tx) error {
+func migrate(ctx context.Context, tx pgx.Tx, local bool) error {
 	// Another server that starts at the same time waits here.
 	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(7065746)"); err != nil {
 		return err
@@ -80,10 +65,30 @@ func migrate(ctx context.Context, tx pgx.Tx) error {
 	if done > len(files) {
 		return errors.New("a newer pejla has changed it. Update the server")
 	}
+	if done > 0 { // before anything is changed
+		if err := checkLocal(ctx, tx, local); err != nil {
+			return err
+		}
+	}
 	for i, file := range files[done:] {
 		if err := apply(ctx, tx, done+i+1, file.Name()); err != nil {
 			return fmt.Errorf("%s: %w", file.Name(), err)
 		}
+	}
+	return nil
+}
+
+// checkLocal gives an error if the database has repos from the other kind of server. A local one gives them IDs below zero.
+func checkLocal(ctx context.Context, tx pgx.Tx, local bool) error {
+	var other bool
+	if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM repos WHERE (id < 0) <> $1)", local).Scan(&other); err != nil {
+		return err
+	}
+	if other && local {
+		return errors.New("it has reports from a real server. Give pejla serve --local one of its own")
+	}
+	if other {
+		return errors.New("it has reports that pejla serve --local took without checking them. Give this server one of its own")
 	}
 	return nil
 }
