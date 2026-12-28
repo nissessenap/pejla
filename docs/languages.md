@@ -17,7 +17,7 @@ Built today: Go and Scala. Files in other languages are not looked at, and nothi
 
 How each thing is counted is in [counting rules](reference/counting-rules.md).
 
-**When pejla can't read a file,** it says `NOT CHECKED` with the name, and the exit code is 2. The other files are still checked. So what is missing never looks healthy, but valid code that pejla can't read fails the job in CI too.
+**When pejla can't read a file,** it says `NOT CHECKED` with the name, and the exit code is 2. The other files are still checked. So what is missing never looks healthy, but valid code that pejla can't read fails the job in CI too, unless you [leave out the file](guide.md#leave-out-files).
 
 ## Scala
 

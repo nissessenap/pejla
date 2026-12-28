@@ -1,0 +1,4 @@
+# Code that is bad on purpose, for tests. pejla always skips testdata in Go.
+exclude:
+  - '**/testdata'
+  - scalafix/sample

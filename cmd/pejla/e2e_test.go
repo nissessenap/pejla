@@ -64,6 +64,20 @@ func reviewed(t *testing.T, exit int, want ...string) string {
 	return stdout
 }
 
+// ran runs any command, and checks the exit code and what is in the output. An error must come without a report.
+func ran(t *testing.T, args string, exit int, want ...string) string {
+	t.Helper()
+	got, stdout, stderr := execute(t, strings.Fields(args)...)
+	if got != exit {
+		t.Errorf("pejla %s: exit %d, want %d", args, got, exit)
+	}
+	checkOutput(t, stdout+stderr, want...)
+	if exit == exitError && stdout != "" {
+		t.Errorf("pejla %s: an error, but also a report:\n%s", args, stdout)
+	}
+	return stdout
+}
+
 func sample(t *testing.T, name string) string {
 	t.Helper()
 	code, err := os.ReadFile(filepath.Join("testdata", name))
@@ -332,4 +346,47 @@ func TestCommandLine(t *testing.T) {
 			t.Errorf("pejla %s: got\n%s", c.args, stderr)
 		}
 	}
+}
+
+// Bad, unreadable and copied code that .pejla.yml excludes makes no difference, in every command.
+func TestExclude(t *testing.T) {
+	good, bad, copied, twin := sample(t, "good/arguments.go"), sample(t, "bad/arguments.go"), sample(t, "bad/copy.go"), sample(t, "bad/copy_twin.go")
+	inRepo(t)
+	if err := os.MkdirAll("old/deep", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, "a.go", good)
+	write(t, "old/bad.go", bad)
+	write(t, "old/deep/broken.go", "package a\nfunc {\n")
+	write(t, "Broken.scala", "object A { val = 1 }\n")
+	write(t, "shipping.go", copied)
+	write(t, "old/returns.go", twin)
+	reviewed(t, exitError, "old/bad.go:", "copy 17", "NOT CHECKED, or only partly, because of an error: old/deep/broken.go", "NOT CHECKED, or only partly, because of an error: Broken.scala")
+
+	write(t, ".pejla.yml", "exclude:\n  - old/\n  - '*.scala'\n")
+	const none, skipped = "Problems: 0.", "Files skipped: 0 generated, 4 excluded."
+	reviewed(t, exitOK, none, skipped)
+	ran(t, "review --all --fail", exitOK, none, skipped)
+
+	// The report has the settings in the commit, and not those on disk.
+	git(t, "add", ".")
+	git(t, "commit", "-qm", "exclude")
+	write(t, ".pejla.yml", "")
+	report := ran(t, "report --dry-run", exitOK, `"problems": []`)
+	if n := strings.Count(report, `"reason": "excluded"`); n != 4 {
+		t.Errorf("the report has %d excluded files:\n%s", n, report)
+	}
+}
+
+// Settings that pejla can't read are an error, and nothing is checked with only some of them.
+func TestBadSettings(t *testing.T) {
+	inRepo(t)
+	write(t, ".pejla.yml", "exlude: [a.go]\n")
+	git(t, "add", ".")
+	git(t, "commit", "-qm", "misspelled")
+	for _, args := range []string{"review --base main", "review --all", "report --dry-run"} {
+		ran(t, args, exitError, ".pejla.yml: ", "exlude")
+	}
+	write(t, ".pejla.yml", "exclude: ['**']\n")
+	ran(t, "review --all", exitError, "nothing was checked")
 }

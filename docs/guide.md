@@ -71,7 +71,7 @@ func Shipping(orders []Order, home string, free, member bool, limit int) int {
 - **0 functions touched** means that no function was checked, not that the code is healthy. Are you on the right branch, with the right `--base`?
 - **It's always the repo that the folder is in,** also in a git hook. If `GIT_DIR` is set to another repo, that is an error.
 - **Copied code** is listed when you touched one of the copies, see [below](#copied-code).
-- **In Go, generated files, `vendor` and `testdata` are skipped.** The output says how many files. In Scala only links are skipped.
+- **In Go, generated files, `vendor` and `testdata` are skipped.** The output says how many files. In Scala only links are skipped. You can [leave out more](#leave-out-files).
 
 `--json` gives [JSON](format.md) for scripts. It always has the [accepted problems](#accept-a-problem) too, so don't just count the problems in it.
 
@@ -174,6 +174,28 @@ def price(a: Int, b: Int, c: Int, d: Int, e: Int): Int = a + b + c + d + e
 - **Did you use `scalafix:ok Pejla.nesting` before?** pejla no longer reads Scalafix's comments, nor `@SuppressWarnings`, so write `pejla:accept nesting; reason` instead.
 
 There is more in [accepted problems in Scala](format.md#accepted-problems-in-scala).
+
+## Leave out files
+
+For code that nobody will clean up, such as old examples or generated Scala, put a file called `.pejla.yml` in the root of the repo:
+
+```yaml
+exclude:
+  - legacy               # a folder in the root, with everything in it
+  - api/client.go        # one file
+  - '**/generated'       # folders with this name, anywhere
+  - '**/*Messages.scala' # files with this ending, anywhere
+```
+
+- **Paths start at the root of the repo,** with `/` between folders on Windows too. Unlike in `.gitignore`, a name without `**/` first only matches in the root.
+- **`*`** is anything within one name, and **`**`** is any number of folders. A pattern that starts with `*` needs quotes, as YAML otherwise reads it as something else.
+- **pejla doesn't read the files at all.** So they are not compared to find copied code either, and one that doesn't parse is no longer an error.
+- **It works the same in `review` and `report`,** but `report` reads the file from the last commit, so commit it first. After you add a pattern, the score on [the server](server.md) can go up without any code getting better.
+- **The output says how many files were skipped,** and `--json` lists them.
+- **When you take a pattern away,** `--base` doesn't list the old problems in files that you haven't changed. Use `--all` for that.
+- **A setting that pejla doesn't know is an error,** with exit code 2, so that a misspelled one is noticed.
+
+For a single function, [accept the problem](#accept-a-problem) instead, so that new ones in the same file are still found.
 
 ## In CI
 

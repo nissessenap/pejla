@@ -9,6 +9,7 @@ import (
 	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/git"
+	"github.com/NissesSenap/pejla/internal/settings"
 )
 
 // Commit measures the last commit in the repo that dir is in, and counts how often its files changed in the 12 months until
@@ -38,13 +39,18 @@ func Commit(ctx context.Context, dir string, now time.Time) (*format.Document, e
 	return document, document.Check() // what the server would say, but before anything is sent
 }
 
-// readCommit gives the files in the commit, and those that are skipped for the same reasons as on disk.
+// readCommit gives the files in the commit, and those that are skipped for the same reasons as on disk. The settings are
+// those in the commit.
 func readCommit(ctx context.Context, commit *git.Commit) ([]files.File, []format.Skipped, error) {
+	chosen, err := commitSettings(ctx, commit)
+	if err != nil {
+		return nil, nil, err
+	}
 	var read []files.File
 	var skipped []format.Skipped
 	var objects []string
 	for _, f := range commit.Files {
-		if f.Link || languageOf(f.Name).excluded(f.Name) {
+		if f.Link || isExcluded(f.Name, chosen) {
 			skipped = append(skipped, format.Skipped{File: f.Name, Reason: format.Excluded})
 			continue
 		}
@@ -62,6 +68,14 @@ func readCommit(ctx context.Context, commit *git.Commit) ([]files.File, []format
 		read[i].Code = codes[i]
 	}
 	return read, skipped, nil
+}
+
+func commitSettings(ctx context.Context, commit *git.Commit) (settings.Settings, error) {
+	code, err := commit.Read(ctx, settings.File)
+	if err != nil {
+		return settings.Settings{}, err
+	}
+	return settings.Parse(code)
 }
 
 // churnOf is for the files with functions or problems.

@@ -70,6 +70,7 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | Linter versions | pejla must be able to support several versions of the same linter, for those that people install themselves, such as eslint. revive and the Scala parser are built in, so there pejla chooses |
 | Accepting a problem | With the linter's own way, such as `//nolint`. For what pejla finds itself, see the next row. Agents and people may both do it, always with a reason. Agents only when every fix left would make the code worse |
 | Accepting what pejla finds itself | With pejla's own comment, in every language: `pejla:accept copy; reason`. That is copies, long conditions in Go, and every rule in Scala. **Planned, and built:** a linter's comment, such as `//nolint` or `scalafix:ok`, does nothing for them |
+| Leaving out files | In a general YAML file for the repo, `.pejla.yml` in its root, where other settings can come later. **Planned, and built:** [`exclude`](guide.md#leave-out-files), a list of patterns for `review` and `report`. pejla always says how many files were skipped. A setting that it doesn't know is an error |
 | Showing accepted problems | Two modes: with them, or without. The UI gets a filter for it |
 | What a change touched | Whole functions. Go's parser says where they start and end |
 | New, worse or existing | Not in the first version. Later, by comparing with the numbers that main has stored |
@@ -186,7 +187,6 @@ Step 3 can start while step 2 is in use, as trends need time to build up.
 
 - **How does pejla support several versions of a linter?** Which versions, and for how long? What happens with one that isn't supported: an error, or a warning and an answer that can be wrong?
   How do we test them all? A new version can change its texts, and [pejla reads the values from those](reference/linter-output.md#what-this-means-for-the-format). Go and Scala have everything built in, so this waits for the next language. Suggestion: test a short list of versions in CI. For any other, show the version and say that it isn't tested, and give an error for output that pejla can't read.
-- **Can people leave out files?** There is no setting for it, so a valid Scala file that pejla can't read gives exit code 2 until the code or pejla changes. Suggestion: a list in a config file, and pejla says how many files it left out.
 - **Should revive get a setting for `else if`?** A long flat chain looks deep. Suggestion: propose it to them if it's in the way.
 - **Limits we have not tested with agents:** all but complexity, nesting, arguments, function length and copies. Cognitive complexity has no limit
   from CodeScene.
