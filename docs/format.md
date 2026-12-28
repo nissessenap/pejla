@@ -3,7 +3,7 @@
 **Built for Go and Scala.** The rest is planned. Every linter's output is turned into this. The CLI, the server and the UI know only this format, and not the linters.
 
 It has the linters that ran, the functions with their values, the problems, and the files that were skipped. This is what `pejla report` sends,
-together with repo and commit.
+together with the commit and [how often each file changed](server.md#what-the-cli-sends-and-when).
 
 ```json
 {
@@ -114,7 +114,7 @@ Low Cohesion, functions in the same file that have nothing to do with each other
   A file that can't be opened, or is missing on disk, gives no report at all.
 - **No code and no linter messages,** as a message can contain code. The reason for accepting is the only free text. **Decided:** it is sent to the server too,
   so that the UI can show why.
-- **`format` goes up with every change,** also for a new field or rule name. 2 added `broken`. A server reads all older ones, and answers a newer one with "update the server".
+- **`format` goes up with every change,** also for a new field or rule name, and for what [`pejla report` sends with it](server.md#what-the-cli-sends-and-when). 2 added `broken`. A server reads all older ones, and answers a newer one with "update the server".
 
 ## What a review shows
 

@@ -53,6 +53,12 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | Long conditions in Go and Scala | pejla counts them: with Go's parser, and in our Scala rule |
 | CLI, storage, UI | Our own |
 | What leaves the repo | Metrics, never code |
+| How a repo proves who it is to the server | [GitHub OIDC](server.md#how-a-repo-proves-who-it-is), so no secrets in the repos |
+| Which repos may send to the server | Every repo in the GitHub organisations that the server lists |
+| How people log in to the server | With GitHub, through [oauth2-proxy](server.md#how-people-log-in) in front of it. It is a ready-made program, and we don't build one. No shared password. In the first version, everyone who gets in sees all repos |
+| Network calls to GitHub | [Two, for OIDC](server.md#how-a-repo-proves-who-it-is): `pejla report` asks for the token, and the server gets the public keys |
+| What the server shows first | A simple page, with bad code that changes often at the top |
+| Accepted problems and the score | They lower it, so 10 means no exceptions |
 | Skill for agents | Ships with pejla. Asks what a refactoring should achieve, and if public functions may change. Not for a small fix or one small function, unless the user asks for better code too |
 | Fail or warn | Warn, with a setting in the CLI to fail. Turning pejla on must not break everyone's CI. An error always fails |
 | Limits | Stay close to [CodeScene's](reference/counting-rules.md#limits), for each language. A different limit needs a reason, written down there |
@@ -118,31 +124,24 @@ flowchart LR
 
 ## From repos to the server
 
-**Planned, not tested.** Each repo's CI sends its own metrics. The server never reads GitHub.
+**Planned.** Each repo's CI sends its own metrics, and the server never reads the repo. The design, and what is decided, is in [the server](server.md).
 
-```mermaid
-sequenceDiagram
-  participant CI as CI on main
-  participant API as Server API
-  participant DB as Postgres
-  CI->>API: Which commit did you store last?
-  API-->>CI: abc123
-  CI->>CI: Run linters, read git log since abc123
-  CI->>API: Metrics for this commit, and which files changed
-  API->>API: Check token and format
-  API->>DB: Store under repo and commit
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/server-dark.svg">
+  <img src="images/server-light.svg" width="480" alt="A report goes from the repo's CI, past the login proxy, to pejla serve, which saves it in Postgres. Your browser reaches pejla serve through the login proxy.">
+</picture>
 
-- **What is sent:** repo, commit and time; the entries above, for every function; for each new commit, which files changed and
-  how many lines. No code and no author names.
-- **First run:** the server knows no commit, so CI sends the whole git history. GitHub's checkout only gets the last commit unless
-  told otherwise, so `pejla report` gives an error when history is missing. Hotspots work from day one. Trends for
-  linter problems start that day.
-- **Sent twice:** the same commit gives the same rows. A repo that rewrites main is imported again.
-- **Access:** each repo can only write its own data. Unknown fields are rejected, so code can't slip in. The one free text is the
+The arrows are explained in [the design](server.md#the-picture).
+
+- **What is sent:** commit and time; the entries above, for every function; for each file with functions or problems, how many commits
+  touched it in each of the last 12 months. No code and no author names.
+- **First run:** the counts come from git's history, so hotspots work from day one. GitHub's checkout only gets the last commit unless
+  told otherwise, so `pejla report` gives an error when history is missing. Trends for linter problems start that day.
+- **Access:** each repo can only write its own data. Unknown fields are rejected, so that code isn't sent by mistake. The one free text is the
   reason for accepting a problem, so people shouldn't write anything secret there. A newer format than the
   server knows gets a clear error.
-- **How repos start:** a GitHub Action for the organisation, which each repo adds to its workflow. Rules for a whole
+- **Reading:** people log in with GitHub, through [oauth2-proxy](server.md#how-people-log-in). Later, login in pejla can show people only the repos that they can see on GitHub.
+- **How repos start:** they add a workflow. Later, a GitHub Action makes it shorter. Rules for a whole
   organisation can't do it, as GitHub's required workflows don't run on push to main.
 
 From this, the database can answer how a repo changes over time, and which files are both complex and often changed.
@@ -151,9 +150,10 @@ From this, the database can answer how a repo changes over time, and which files
 
 **Planned, and part of the work to find out.** The idea so far:
 
-- One score from 1 to 10 for each category, such as complexity, nesting and length. The total comes from those.
+- One score from 1 to 10 for each category, such as complexity, nesting and length. The total uses the same formula with all of them together.
 - It depends on how many functions there are. In our test, just adding up the problems gave every large repo about 1.
 - The aim: fixing any problem raises the score, and 10 means no problems. That works for one file, but is not solved for a repo.
+- There is a [formula to try for a repo](server.md#the-score).
 - It is for people. We tested if it finds files that later get bug fixes, and file size did that better.
 
 The formula for one file, examples, and numbers for five repos are in [hotspots and score](reference/hotspots-and-score.md).
@@ -166,21 +166,22 @@ The formula for one file, examples, and numbers for five repos are in [hotspots 
 2. **Repo:** a map of hotspots, and the trend.
 3. **File and function:** the problems, as an agent would see them.
 
+The [first version](server.md#how-the-answer-is-shown) is simpler. It has no trends and no map.
+
 ## The way forward
 
 | Step | Done when |
 |---|---|
 | 1. [The format](format.md), with a JSON example for each kind of problem | [Saved output](reference/linter-output.md) from all four languages fits, and every problem can be tied to a function or a file |
 | 2. CLI for Go and Scala, with the skill and install instructions | Used for daily feature work and one large refactoring |
-| 3. Server and `pejla report` | A few repos send data on every merge |
-| 4. UI | Someone uses it to choose what to fix |
+| 3. Server, `pejla report` and [a simple page](server.md#how-the-answer-is-shown) | A few repos send data on every merge, and the page shows them |
+| 4. The rest of the UI | Someone uses it to choose what to fix |
 | 5. Python and TypeScript | Same as step 2 |
 
 Step 3 can start while step 2 is in use, as trends need time to build up.
 
 ## Open
 
-- **Does the score count accepted problems?** Suggestion: yes, so that 10 means no exceptions. The UI can also show it without them.
 - **How does pejla support several versions of a linter?** Which versions, and for how long? What happens with one that isn't supported: an error, or a warning and an answer that can be wrong?
   How do we test them all? A new version can change its texts, and [pejla reads the values from those](reference/linter-output.md#what-this-means-for-the-format). In Scala our own rule writes them, but each version of
   Scalafix must be able to compile it. [0.14 can, and 0.13 can't](reference/wrapping-linters.md#scalafix-from-pejla-2026-12-27). Today pejla shows the version, and any that can't run the rule is an error. Suggestion: test a short list of versions in CI. For any other, show the version and say that it isn't tested, and give an error for output that pejla can't read.
