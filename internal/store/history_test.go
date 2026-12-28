@@ -148,3 +148,41 @@ func TestFileHistory(t *testing.T) {
 		t.Errorf("%v %v", points, err)
 	}
 }
+
+// A file that is new has all of its reports, also when the repo has many older ones.
+func TestFileHistoryOfNewFile(t *testing.T) {
+	s, _ := open(t)
+	for run := range 80 {
+		files := []string{"a.go"}
+		if run >= 70 {
+			files = append(files, "new.go")
+		}
+		saveAt(t, s, 1, int64(run+1), fmt.Sprint("commit", run), 300-3*run, files...)
+	}
+	saveAt(t, s, 2, 1, "x", 1, "a.go")
+	for file, want := range map[string]string{"new.go": "10 from commit70", "a.go": "60 from commit0"} {
+		points, err := s.FileHistory(t.Context(), 1, file, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := fmt.Sprintf("%d from %s", len(points), points[0].Commit); got != want {
+			t.Errorf("%s: %s, want %s", file, got, want)
+		}
+	}
+}
+
+// A long file can have a problem and no functions.
+func TestFileHistoryWithoutFunctions(t *testing.T) {
+	s, _ := open(t)
+	d := withFiles("first", map[string]int{"a.go": 1})
+	d.Time = now
+	d.Report.Problems = append(d.Report.Problems, format.Problem{Rule: format.FileLength, Value: 1200, Limit: 1000, Places: []format.Place{{File: "table.go", LastLine: 1200}}})
+	save(t, s, identity.Run{RepoID: 1, Repo: "a", ID: 1, Attempt: 1}, d)
+	points, err := s.FileHistory(t.Context(), 1, "table.go", now)
+	if got := fmt.Sprintf("%d %v", len(points), err); got != "1 <nil>" {
+		t.Fatal(got)
+	}
+	if got := points[0].Lines; got != 1200 {
+		t.Errorf("%d lines", got)
+	}
+}

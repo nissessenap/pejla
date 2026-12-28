@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/NissesSenap/pejla/internal/bubbles"
 	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/identity"
 	"github.com/NissesSenap/pejla/internal/score"
@@ -41,6 +42,23 @@ acme/tools to /repos/2: score 10, level 0, 400 functions
 acme/shop to /repos/1: score 5.5, level 3, 100 functions
 Repo 4, whose name another repo has now to /repos/4: score 10, level 0, 100 functions`; got != want {
 		t.Errorf("got %s", got)
+	}
+}
+
+func TestOverviewOfTooManyRepos(t *testing.T) {
+	var repos []store.Repo
+	for i := range mostOnMap + 2 {
+		repos = append(repos, repoWith(int64(i+1), fmt.Sprintf("acme/%d", i), 1, 0))
+	}
+	if o := overviewOf(repos); len(o.Repos) != mostOnMap || o.Hidden != 2 {
+		t.Errorf("%d repos, %d hidden", len(o.Repos), o.Hidden)
+	}
+}
+
+func TestFrameOf(t *testing.T) {
+	root := &bubbles.Bubble{Inside: []*bubbles.Bubble{{Circle: bubbles.Circle{X: 200, Y: 500, R: 200}}, {Circle: bubbles.Circle{X: 700, Y: 450, R: 300}}}}
+	if got := frameOf(root); got != (frame{1000, 130, 640}) {
+		t.Errorf("got %+v", got)
 	}
 }
 

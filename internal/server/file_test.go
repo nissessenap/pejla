@@ -17,12 +17,15 @@ func TestFilePage(t *testing.T) {
 	f.saveCommit(t, identity.Run{RepoID: 7, Repo: "acme/shop", ID: 1, Attempt: 1}, strings.Repeat("a", 40), now.Add(-time.Hour))
 	f.look(t, page, []string{
 		"<h1><code>shop/a#b?.go</code></h1>", `<a href="/repos/7">acme/shop</a>`, "A trend needs at least two commits",
-		"Complexity 18</strong>, should be below 9", "line 10 &lt;script&gt;", "<dd>7</dd>", "<dd>90</dd>", "/shop/a%23b%3F.go#L1\"",
-	}, []string{"<svg", "should be below 9</li><li><strong>Complexity 9"})
+		"Complexity 18</strong>, should be below 9", "line 10 &lt;script&gt;", "<dd>7</dd>", "<dd>6.8</dd>", "<dd>90</dd>", "/shop/a%23b%3F.go#L1\"",
+	}, []string{"<svg", "Old numbers"})
 
 	f.saveCommit(t, identity.Run{RepoID: 7, Repo: "acme/shop", ID: 2, Attempt: 1}, strings.Repeat("b", 40), now)
 	f.look(t, page, []string{"<svg", "No change", ">Lines</th>", "commit aaaaaaaaaaaa</title>"}, []string{"A trend needs", `style="`})
 	f.look(t, "/repos/7/file?path=b.go", []string{"b.go:1-12", "accepted: hidden"}, nil) // accepted problems lower the score, so they are here
+
+	f.save(t, identity.Run{RepoID: 8, Repo: "acme/old", ID: 1, Attempt: 1}, now.AddDate(0, 0, -31))
+	f.look(t, "/repos/8/file?path=b.go", []string{"Has the repo stopped sending?"}, nil)
 
 	for _, path := range []string{"/repos/7/file", "/repos/7/file?path=nope.go", "/repos/9/file?path=b.go", "/repos/x/file?path=b.go"} {
 		if status, _ := f.ask("GET", path, "", nil); status != http.StatusNotFound {

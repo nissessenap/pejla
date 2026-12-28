@@ -265,7 +265,7 @@ Each file is a circle, inside the circles of its folders, as on CodeScene's map 
 Each file has a page, with its problems, lines, commits and the trend of its score. The accepted problems are there too, as they count in the score.
 
 - **The score** is [the one for a file](reference/hotspots-and-score.md#the-score-for-one-file): `1 + 9 / (1 + costs / 4)`. The size of the file doesn't matter, so it can't be compared with a repo's score.
-- **The trend** follows the same rules as [that of a repo](#the-trend), but has at most 60 commits, as the server reads the whole report for each. With 37 reports of 10,000 functions the page took about half a second.
+- **The trend** follows the same rules as [that of a repo](#the-trend), but starts with the first report that has the file, and has at most 60 commits, as the server reads the whole report for each. With 37 reports of 10,000 functions the page took about half a second.
 - **A renamed file starts over,** as reports don't say what it was called before.
 
 ### The trend
