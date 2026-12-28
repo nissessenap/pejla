@@ -9,11 +9,11 @@ import (
 	"github.com/NissesSenap/pejla/internal/format"
 )
 
-// function has 15 lines, all of them different from each other, with a //nolint above it if there is a reason.
+// function has 15 lines, all of them different from each other, with a comment that accepts it above if there is a reason.
 func function(name, reason string) string {
 	comment := ""
 	if reason != "" {
-		comment = "//nolint:dupl // " + reason + "\n"
+		comment = "//pejla:accept copy; " + reason + "\n"
 	}
 	var body strings.Builder
 	for i := range 13 {
@@ -35,7 +35,7 @@ func calls(name string, lines int) string {
 func block(name, reason string) string {
 	comment := ""
 	if reason != "" {
-		comment = "\t//nolint:dupl // " + reason + "\n"
+		comment = "\t//pejla:accept copy; " + reason + "\n"
 	}
 	_, body, _ := strings.Cut(function("", ""), "{\n")
 	return "\nfunc " + name + "() {\n\t" + name + "()\n" + comment + "\tif " + name + "z {\n" + strings.ReplaceAll(body, "a", "z") + "\t" + name + "()\n}\n"
@@ -45,7 +45,7 @@ func TestCopies(t *testing.T) {
 	const start = "package a\n"
 	a, b := start+function("a", ""), start+function("b", "")
 	acceptedA, acceptedB := start+function("a", "twin a"), start+function("b", "twin b")
-	const other = "\n//nolint:dupl // old\nfunc c() {}\n"
+	const other = "\n//pejla:accept copy; old\nfunc c() {}\n"
 	end, next := calls("e", 6), calls("n", 5)
 	long := calls("l", 25) + end
 	more := func(name string) string { return "\nvar " + name + " int\n" }
@@ -81,7 +81,7 @@ func TestCopies(t *testing.T) {
 		"next to a longer old copy": {
 			repo{"a.go": start + long + more("a"), "b.go": start + long + more("b"), "c.go": start + end + next + more("c")},
 			repo{"a.go": start + long + next + more("a")}, "a.go:2-32 b.go:2-32 c.go:2-12"},
-		"another comment is new": {repo{"a.go": a, "b.go": b}, repo{"b.go": b + "\n//nolint:dupl // x\nvar x int\n"}, ""},
+		"another comment is new": {repo{"a.go": a, "b.go": b}, repo{"b.go": b + "\n//pejla:accept copy; x\nvar x int\n"}, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			emptyRepo(t)

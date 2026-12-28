@@ -2,26 +2,19 @@ package scala
 
 import (
 	"bytes"
-	"regexp"
 	"slices"
-	"strings"
 
+	"github.com/NissesSenap/pejla/internal/accept"
 	"github.com/NissesSenap/pejla/internal/copies"
 	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
 )
 
-// ownComment is what our comment starts with. Scalafix doesn't know about copies.
-const ownComment = "pejla:accept"
-
-// acceptsCopy has the reason. Without the semicolon before it the comment does nothing, as in Scalafix.
-var acceptsCopy = regexp.MustCompile(`(?s)^(?://|/\*)\s*` + ownComment + `\s+copy\s*(?:;(.*?))?(?:\*/)?$`)
-
 // AcceptsCopies gives a function that says why lines, which are a copy of others, are accepted. It gives nil if they aren't.
 // A comment is for the definition below it.
 func AcceptsCopies(file files.File) (func(first, last int) *format.Accepted, error) {
 	var all []acceptedLines
-	if bytes.Contains(file.Code, []byte(ownComment)) {
+	if bytes.Contains(file.Code, []byte(accept.Word)) {
 		pieces, err := copies.Scala.Pieces(string(file.Code))
 		if err != nil {
 			return nil, err
@@ -37,12 +30,12 @@ func acceptedIn(pieces []copies.Piece) []acceptedLines {
 	for i, p := range pieces {
 		isFirst := p.Line > lineBefore // after other code it's not above anything
 		lineBefore = p.LastLine()
-		m := acceptsCopy.FindStringSubmatch(p.Text)
-		if m == nil || !isFirst {
+		comment, _ := accept.Parse(p.Text)
+		if !isFirst || !slices.Contains(comment.Rules, format.Copy) {
 			continue
 		}
 		if last := lastLineBelow(pieces[i:]); last > 0 {
-			all = append(all, acceptedLines{p.Line, last, strings.TrimSpace(m[1])})
+			all = append(all, acceptedLines{p.Line, last, comment.Reason})
 		}
 	}
 	return all

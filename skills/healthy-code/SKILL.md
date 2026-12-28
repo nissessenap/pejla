@@ -26,7 +26,7 @@ What the user wants to achieve decides how far to go.
 
 If nobody can answer, take the second and say what it left.
 
-In both, look at the accepted problems too, such as those with `//nolint`. With pejla, `--accepted` shows them. Fix those that have a good fix, and take the problem out of the comment, or the whole comment if nothing else is in it. If every fix would make the code worse, keep it accepted: then the target is missed by that one, and you say so when you finish.
+In both, look at the accepted problems too, such as those with `//nolint` or `pejla:accept`. With pejla, `--accepted` shows them. Fix those that have a good fix, and take the problem out of the comment, or the whole comment if nothing else is in it. If every fix would make the code worse, keep it accepted: then the target is missed by that one, and you say so when you finish.
 
 ## How to work
 
@@ -63,7 +63,7 @@ The check is a signal, not the goal. These satisfy it and make the code worse:
 - joining lines, or hiding branches in clever expressions
 - turning a check off, changing its limits, or accepting a problem that has a good fix
 
-When every fix left would make the code worse, leave the code and accept the problem in the linter's own way, such as `//nolint:gocyclo // flat list of cases, easy to read`. For copied code in Scala, it's `// pejla:accept copy; reason` above each copy. Accept only that problem, and always give the reason. It is still a problem that is left, so list it when you finish.
+When every fix left would make the code worse, leave the code and accept the problem in the linter's own way, such as `//nolint:gocyclo // flat list of cases, easy to read`. With pejla, copied code is accepted with `//pejla:accept copy; reason` above each copy, and a long condition in Go with `//pejla:accept conditional; reason`. Accept only that problem, and always give the reason. It is still a problem that is left, so list it when you finish.
 
 Don't accept it, and only leave it in the list, when:
 
