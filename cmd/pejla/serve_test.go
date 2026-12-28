@@ -14,6 +14,7 @@ import (
 
 	"github.com/NissesSenap/pejla/internal/identity"
 	"github.com/NissesSenap/pejla/internal/pgtest"
+	"github.com/NissesSenap/pejla/internal/store"
 )
 
 func env(changes ...string) func(string) string {
@@ -25,13 +26,13 @@ func env(changes ...string) func(string) string {
 }
 
 func TestSettings(t *testing.T) {
-	got, err := readSettings(env())
-	want := settings{"postgres://x", "127.0.0.1:8080", identity.Rules{Address: "https://pejla.example.com", Owners: []int64{42}, Branch: "main", Branches: map[int64]string{}}}
+	got, err := readSettings(env(), false)
+	want := settings{"postgres://x", "127.0.0.1:8080", false, identity.Rules{Address: "https://pejla.example.com", Owners: []int64{42}, Branch: "main", Branches: map[int64]string{}}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v %v", got, err)
 	}
-	got, err = readSettings(env("PEJLA_OWNERS", "42, 43", "PEJLA_BRANCH", "master", "PEJLA_BRANCHES", "1=main, 2=a/b=c", "PEJLA_LISTEN", ":80"))
-	want = settings{"postgres://x", ":80", identity.Rules{
+	got, err = readSettings(env("PEJLA_OWNERS", "42, 43", "PEJLA_BRANCH", "master", "PEJLA_BRANCHES", "1=main, 2=a/b=c", "PEJLA_LISTEN", ":80"), false)
+	want = settings{"postgres://x", ":80", false, identity.Rules{
 		Address: "https://pejla.example.com", Owners: []int64{42, 43}, Branch: "master", Branches: map[int64]string{1: "main", 2: "a/b=c"},
 	}}
 	if err != nil || !reflect.DeepEqual(got, want) {
@@ -42,16 +43,34 @@ func TestSettings(t *testing.T) {
 		{"PEJLA_OWNERS", ""}, {"PEJLA_OWNERS", "acme"}, {"PEJLA_OWNERS", "42,"}, {"PEJLA_OWNERS", "0"},
 		{"PEJLA_BRANCHES", "acme/shop=main"}, {"PEJLA_BRANCHES", "1"}, {"PEJLA_BRANCHES", "1="},
 	} {
-		if got, err := readSettings(env(c...)); err == nil || !strings.Contains(err.Error(), c[0]) {
+		if got, err := readSettings(env(c...), false); err == nil || !strings.Contains(err.Error(), c[0]) {
 			t.Errorf("%q: %+v %v", c, got, err)
 		}
 	}
 }
 
-// The real binary starts, answers, and stops when it is asked to.
-func TestServe(t *testing.T) {
-	cmd := exec.Command(binary, "serve")
-	cmd.Env = append(os.Environ(), "PEJLA_DATABASE_URL="+pgtest.Database(t), "PEJLA_ADDRESS=https://pejla.example.com", "PEJLA_OWNERS=42", "PEJLA_LISTEN=127.0.0.1:0")
+func TestLocalSettings(t *testing.T) {
+	only := func(changes ...string) func(string) string {
+		return env(append([]string{"PEJLA_ADDRESS", "", "PEJLA_OWNERS", ""}, changes...)...)
+	}
+	if got, err := readSettings(only(), true); err != nil || !got.local || got.listen != "127.0.0.1:8080" {
+		t.Errorf("got %+v %v", got, err)
+	}
+	for _, c := range [][]string{
+		{"PEJLA_DATABASE_URL", ""}, {"PEJLA_LISTEN", ":8080"}, {"PEJLA_LISTEN", "0.0.0.0:8080"}, {"PEJLA_LISTEN", "192.168.0.1:8080"},
+		{"PEJLA_ADDRESS", "https://pejla.example.com"}, {"PEJLA_OWNERS", "42"}, {"PEJLA_BRANCH", "main"}, {"PEJLA_BRANCHES", "1=main"},
+	} {
+		if got, err := readSettings(only(c...), true); err == nil || !strings.Contains(err.Error(), c[0]) {
+			t.Errorf("%q: %+v %v", c, got, err)
+		}
+	}
+}
+
+// start runs pejla serve, and gives its address. stop asks it to stop.
+func start(t *testing.T, args []string, env ...string) (address string, stop func()) {
+	t.Helper()
+	cmd := exec.Command(binary, append([]string{"serve"}, args...)...)
+	cmd.Env = append(os.Environ(), append(env, "PEJLA_DATABASE_URL="+pgtest.Database(t), "PEJLA_LISTEN=127.0.0.1:0")...)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -59,26 +78,71 @@ func TestServe(t *testing.T) {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	defer cmd.Process.Kill() //nolint:errcheck // only if the test stopped early
+	t.Cleanup(func() { cmd.Process.Kill() }) //nolint:errcheck // only if the test stopped early
 	line, _ := bufio.NewReader(stdout).ReadString('\n')
-	address := regexp.MustCompile(`address=(\S+)`).FindStringSubmatch(line)
-	if address == nil {
+	found := regexp.MustCompile(`address=(\S+)`).FindStringSubmatch(line)
+	if found == nil {
 		t.Fatalf("no address in %q", line)
 	}
-	response, err := http.Get("http://" + address[1] + "/healthz")
+	return "http://" + found[1], func() {
+		t.Helper()
+		if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+			t.Fatal(err)
+		}
+		if err := cmd.Wait(); err != nil {
+			t.Errorf("after SIGTERM: %v", err)
+		}
+	}
+}
+
+func get(t *testing.T, address string) string {
+	t.Helper()
+	response, err := http.Get(address)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer response.Body.Close() //nolint:errcheck // it has been read
-	if body, _ := io.ReadAll(response.Body); string(body) != "ok\n" {
-		t.Errorf("healthz: %s", body)
-	}
-	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+	body, err := io.ReadAll(response.Body)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := cmd.Wait(); err != nil {
-		t.Errorf("after SIGTERM: %v", err)
+	return string(body)
+}
+
+// The real binary starts, answers, and stops when it is asked to. It takes nothing without a token from GitHub.
+func TestServe(t *testing.T) {
+	address, stop := start(t, nil, "PEJLA_ADDRESS=https://pejla.example.com", "PEJLA_OWNERS=42")
+	if body := get(t, address+"/healthz"); body != "ok\n" {
+		t.Errorf("healthz: %s", body)
 	}
+	inRepo(t)
+	t.Setenv("PEJLA_SERVER", address)
+	if exit, stdout, stderr := execute(t, "report"); exit != exitError || !strings.Contains(stderr, "the server refused the report: the token is not valid") {
+		t.Errorf("exit %d\n%s%s", exit, stdout, stderr)
+	}
+	stop()
+}
+
+// From pejla report to the page, on one computer.
+func TestServeLocal(t *testing.T) {
+	address, stop := start(t, []string{"--local"})
+	inRepo(t)
+	git(t, "remote", "add", "origin", "git@github.com:acme/shop.git")
+	t.Setenv("PEJLA_SERVER", address)
+	for range 2 { // the second replaces the first
+		if exit, stdout, stderr := execute(t, "report"); exit != exitOK || !strings.HasPrefix(stdout, "Sent the numbers for 3 functions") {
+			t.Fatalf("exit %d\n%s%s", exit, stdout, stderr)
+		}
+	}
+	page := get(t, address)
+	if strings.Count(page, "acme/shop") != 1 || !strings.Contains(page, "a.go") {
+		t.Errorf("the page:\n%s", page)
+	}
+	link := regexp.MustCompile(`/repos/-\d+`).FindString(page)
+	if page := get(t, address+link); link == "" || !strings.Contains(page, "<h1>acme/shop") {
+		t.Errorf("%q:\n%s", link, page)
+	}
+	stop()
 }
 
 func TestServeErrors(t *testing.T) {
@@ -92,5 +156,41 @@ func TestServeErrors(t *testing.T) {
 		if exit != exitError || stdout != "" || !strings.Contains(stderr, want) || strings.Contains(stderr, "hidden") {
 			t.Errorf("exit %d\n%s%s", exit, stdout, stderr)
 		}
+	}
+}
+
+// A web page can have a name that points to this computer.
+func TestServeLocalRefusesOtherNames(t *testing.T) {
+	address, stop := start(t, []string{"--local"})
+	request, err := http.NewRequest(http.MethodGet, address, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Host = "evil.example.com"
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close() //nolint:errcheck // nothing was read
+	if response.StatusCode != http.StatusForbidden {
+		t.Errorf("got %s", response.Status)
+	}
+	stop()
+}
+
+func TestServeRefusesUncheckedReports(t *testing.T) {
+	address := pgtest.Database(t)
+	db, err := store.Open(t.Context(), address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	pgtest.Exec(t, address, "INSERT INTO repos (id, name) VALUES (-1, 'acme/shop')") // as --local does
+	t.Setenv("PEJLA_DATABASE_URL", address)
+	t.Setenv("PEJLA_ADDRESS", "https://pejla.example.com")
+	t.Setenv("PEJLA_OWNERS", "42")
+	t.Setenv("PEJLA_LISTEN", "nowhere") // so that it never waits for reports
+	if exit, stdout, stderr := execute(t, "serve"); exit != exitError || !strings.Contains(stderr, "without checking them") {
+		t.Errorf("exit %d\n%s%s", exit, stdout, stderr)
 	}
 }

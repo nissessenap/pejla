@@ -23,9 +23,12 @@ import (
 const maxReport = 64 << 20
 
 type Server struct {
-	Identity *identity.Checker
-	Store    *store.Store
-	Log      *slog.Logger
+	Identity interface {
+		// Check gives the job that a token is for, if that may send.
+		Check(ctx context.Context, token string) (*identity.Run, error)
+	}
+	Store *store.Store
+	Log   *slog.Logger
 
 	parsing sync.Mutex // one at a time, as it takes a lot of memory
 }

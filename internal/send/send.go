@@ -9,12 +9,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
 
 	"github.com/NissesSenap/pejla/internal/format"
+	"github.com/NissesSenap/pejla/internal/identity"
 )
 
 // ReportPath is where the server takes reports.
@@ -22,7 +24,10 @@ const ReportPath = "/api/v1/report"
 
 // Sender knows the server, and where to ask GitHub for a token that says which repo this is.
 type Sender struct {
+	Repo string // the name for a server on this computer. Others get it from GitHub
+
 	server       string
+	local        bool
 	tokenURL     *url.URL
 	tokenRequest string // the secret that GitHub gives the job, to ask for a token with
 	client       *http.Client
@@ -35,13 +40,26 @@ func FromEnv(getenv func(string) string) (*Sender, error) {
 	if server == "" {
 		return nil, errors.New("PEJLA_SERVER is not set. It is the address of the server, such as https://pejla.example.com. --dry-run works without it")
 	}
+	client := &http.Client{
+		Timeout: time.Minute,
+		// The answer to a redirect could be a login page, which looks like all went well.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	if u, err := url.Parse(server); err == nil && u.Scheme == "http" && IsLocal(u.Host) {
+		return &Sender{server: "http://" + u.Host, local: true, client: client}, nil
+	}
+	return fromActions(server, getenv, client)
+}
+
+// fromActions is for a real server.
+func fromActions(server string, getenv func(string) string, client *http.Client) (*Sender, error) {
 	server, err := Address("PEJLA_SERVER", server)
 	if err != nil {
 		return nil, err
 	}
 	tokenURL, tokenRequest := getenv("ACTIONS_ID_TOKEN_REQUEST_URL"), getenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
 	if tokenURL == "" || tokenRequest == "" {
-		return nil, errors.New("GitHub gives no token here. pejla report only sends from GitHub Actions, in a job with the permission id-token: write. --dry-run works everywhere")
+		return nil, errors.New("GitHub gives no token here. pejla report only sends from GitHub Actions, in a job with the permission id-token: write, or to pejla serve --local on the same computer. --dry-run works everywhere")
 	}
 	github, err := https("ACTIONS_ID_TOKEN_REQUEST_URL", tokenURL)
 	if err != nil {
@@ -49,13 +67,18 @@ func FromEnv(getenv func(string) string) (*Sender, error) {
 	}
 	return &Sender{
 		server: server, tokenURL: github, tokenRequest: tokenRequest,
-		client: &http.Client{
-			Timeout: time.Minute,
-			// The answer to a redirect could be a login page, which looks like all went well.
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		},
-		waits: []time.Duration{2 * time.Second, 10 * time.Second, 30 * time.Second},
+		client: client,
+		waits:  []time.Duration{2 * time.Second, 10 * time.Second, 30 * time.Second},
 	}, nil
+}
+
+// IsLocal says if a host, with or without a port, is always this computer.
+func IsLocal(host string) bool {
+	if name, _, err := net.SplitHostPort(host); err == nil {
+		host = name
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	return host == "localhost" || ip != nil && ip.IsLoopback()
 }
 
 // Address checks a setting with the address of the server. It must be written the same way by who sends and who receives, as the
@@ -98,7 +121,7 @@ func (s *Sender) Send(ctx context.Context, document *format.Document) error {
 		return err
 	}
 	for _, wait := range s.waits {
-		err := s.try(ctx, body)
+		err := s.try(ctx, document.Commit, body)
 		if !errors.Is(err, errRetry) {
 			return err
 		}
@@ -108,7 +131,7 @@ func (s *Sender) Send(ctx context.Context, document *format.Document) error {
 		case <-time.After(wait):
 		}
 	}
-	return s.try(ctx, body)
+	return s.try(ctx, document.Commit, body)
 }
 
 func compress(document *format.Document) ([]byte, error) {
@@ -122,8 +145,8 @@ func compress(document *format.Document) ([]byte, error) {
 }
 
 // try asks for a new token each time, as one is only valid for some minutes.
-func (s *Sender) try(ctx context.Context, body []byte) error {
-	token, err := s.token(ctx)
+func (s *Sender) try(ctx context.Context, commit string, body []byte) error {
+	token, err := s.token(ctx, commit)
 	if err != nil {
 		return fmt.Errorf("asking GitHub for a token: %w", err)
 	}
@@ -148,7 +171,10 @@ func (s *Sender) try(ctx context.Context, body []byte) error {
 	return fmt.Errorf("the server refused the report: %s", refused.Error)
 }
 
-func (s *Sender) token(ctx context.Context) (string, error) {
+func (s *Sender) token(ctx context.Context, commit string) (string, error) {
+	if s.local {
+		return identity.LocalToken(commit, s.Repo), nil
+	}
 	address := *s.tokenURL
 	query := address.Query()
 	query.Set("audience", s.server) // so that the token works nowhere else

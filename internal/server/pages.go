@@ -171,7 +171,7 @@ func accepted(r *format.Report) int {
 // linkTo gives what links to the code on GitHub, as it was in the commit. The server itself never goes there.
 func linkTo(repo, commit string) func(file string, line int) string {
 	return func(file string, line int) string {
-		if repo == "" {
+		if !strings.Contains(repo, "/") { // it has no name, or isn't on GitHub
 			return ""
 		}
 		parts := strings.Split(file, "/")

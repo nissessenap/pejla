@@ -36,6 +36,22 @@ func Open(ctx context.Context, address string) (*Store, error) {
 	return s, nil
 }
 
+// CheckLocal gives an error if the database has repos from the other kind of server: one that believes what is sent (local), or
+// one that takes only what GitHub has signed. The first gives repos IDs below zero.
+func (s *Store) CheckLocal(ctx context.Context, local bool) error {
+	var other bool
+	if err := s.db.QueryRow(ctx, "SELECT EXISTS (SELECT FROM repos WHERE (id < 0) <> $1)", local).Scan(&other); err != nil {
+		return err
+	}
+	if other && local {
+		return errors.New("the database has reports from a real server. Give pejla serve --local one of its own")
+	}
+	if other {
+		return errors.New("the database has reports that pejla serve --local took without checking them. Give this server one of its own")
+	}
+	return nil
+}
+
 func (s *Store) Close() { s.db.Close() }
 
 func (s *Store) Ping(ctx context.Context) error { return s.db.Ping(ctx) }
