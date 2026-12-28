@@ -153,7 +153,7 @@ oauth2-proxy --provider=github --github-org=acme --email-domain='*' \
   --skip-auth-route='PUT=^/api/v1/report$' --skip-auth-route='GET=^/healthz$'
 ```
 
-This listens without HTTPS, so it also needs a certificate, or a load balancer in front that has one. `--github-org` must be written exactly as on GitHub. `--email-domain='*'` is there because the organisation decides who gets in, and not the email address.
+This listens on `127.0.0.1:4180` without HTTPS. So it also needs `--http-address` for others to reach it, and a certificate, or a load balancer in front that has one. With a load balancer, the network must let only that one in. `--github-org` must be written exactly as on GitHub. `--email-domain='*'` is there because the organisation decides who gets in, and not the email address.
 
 It also needs a client ID and a client secret from an OAuth app on GitHub, and a random secret for its cookies. Let the organisation own the app, as GitHub can
 [block apps that others own](https://docs.github.com/en/organizations/managing-oauth-access-to-your-organizations-data/about-oauth-app-access-restrictions) until an owner approves them.
@@ -170,7 +170,7 @@ A guess: a GitHub App that may only read metadata is enough. pejla would then ca
 |---|---|---|
 | `repos` | Each repo | GitHub's ID, and the name. If two have the same name, the one that sent last has it |
 | `reports` | Each repo and commit | `run_id` and `run_attempt`, time, and the whole document as `jsonb` |
-| `files` | Each file in a repo's latest report | If it is a test, number of functions, problems, [cost](#the-score) for each category with and without accepted problems, and commits for each month |
+| `files` | Each file in a repo's latest report | If it is a test, number of functions, problems, [cost](#the-score) for each category with and without accepted problems, and commits for each month. Copies are kept apart, as [the order](#how-the-answer-is-shown) and the score count them on different files |
 
 - **The whole document is kept.** The rest can be worked out from it again, so the score can change without asking every repo to send again. A later `pejla review` that says new, worse or existing needs the functions too.
 - **`files` only has the latest,** so the page is fast however long the history gets.
@@ -234,7 +234,7 @@ One page for each level, made on the server without JavaScript. This is the firs
 > | spf13/cobra | 5.5 | Complexity 6.0 | completions.go |
 
 - **The order** is the same everywhere: the cost of a file's problems times its commits in the last year. For a repo, all its files are added up. Accepted problems are left out, and files that nobody changed get 0.
-  A copy counts here for the file among its places that changed most, so that it isn't hidden by one that nobody touches.
+  A copy counts here for the file among its places that changed most and isn't a test, so that it isn't hidden by one that nobody touches.
   A guess: our hotspot test used the complexity of the whole file, and not only of its problems.
 - **Organisation:** the repos, each with the three files to start with. One list of files for all repos doesn't work: prometheus takes 15 of the first 20 places.
 - **Repo:** its files with something to fix, with commits and number of problems that nobody accepted, so that people see why. Each opens to show its functions and problems, as an agent would see them from `pejla review --all`.
@@ -246,7 +246,7 @@ One page for each level, made on the server without JavaScript. This is the firs
 - **Settings** come from the environment: the database, the server's own address, the owners' IDs, the branch if it isn't `main`, and where to listen if it isn't `127.0.0.1`.
   The server doesn't start if one of the first three is missing. The proxy has its own settings, and pejla never sees its secrets.
 - **GitHub's runners must reach it.** Unless you have your own runners inside the network, `/api/v1/report` has to be open to the internet. The rest doesn't, so a firewall or load balancer can keep it inside.
-- **Limit how often one address can call `/api/v1/report`,** in the load balancer. Anyone can send it a made-up token, and go-oidc then asks GitHub for the keys again.
+- **Limit how often one address can call `/api/v1/report`,** if you have a load balancer. Anyone can send it a made-up token, and go-oidc then asks GitHub for the keys again. For those without a load balancer, pejla itself asks at most once a minute.
 - **HTTPS** is done by the login proxy, or a load balancer in front of it. The CLI refuses to send to an address without it.
 - **Logs** go to stdout, with one line for each report: repo, commit, size and time. Never the document, a token or a reason.
   The login proxy has its own logs, with names and email addresses of those who log in.
@@ -262,7 +262,7 @@ One page for each level, made on the server without JavaScript. This is the firs
 - **Everyone who gets in sees all repos** in the first version. If a repo is secret inside the company, don't connect it.
 - **Who reads is not stored** by pejla. The login proxy knows it, and puts names and email addresses in its logs.
 - **Removing a repo** deletes everything about it. In the first version that is an SQL command in the docs. Remove its workflow first, or the next push adds it again.
-- The server sends nothing anywhere. The login proxy asks GitHub who you are and which organisations and teams you belong to.
+- The server sends nothing anywhere, and only fetches GitHub's public keys. The login proxy asks GitHub who you are and which organisations and teams you belong to.
 
 ## Not in the first version
 

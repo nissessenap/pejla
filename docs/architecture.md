@@ -55,7 +55,8 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | What leaves the repo | Metrics, never code |
 | How a repo proves who it is to the server | [GitHub OIDC](server.md#how-a-repo-proves-who-it-is), so no secrets in the repos |
 | Which repos may send to the server | Every repo in the GitHub organisations that the server lists |
-| How people log in to the server | With GitHub, through [oauth2-proxy](server.md#how-people-log-in) in front of it. It is a ready-made program, and we don't build one. No shared password. Everyone who gets in sees all repos |
+| How people log in to the server | With GitHub, through [oauth2-proxy](server.md#how-people-log-in) in front of it. It is a ready-made program, and we don't build one. No shared password. In the first version, everyone who gets in sees all repos |
+| Network calls to GitHub | [Two, for OIDC](server.md#how-a-repo-proves-who-it-is): `pejla report` asks for the token, and the server gets the public keys |
 | What the server shows first | A simple page, with bad code that changes often at the top |
 | Accepted problems and the score | They lower it, so 10 means no exceptions |
 | Skill for agents | Ships with pejla. Asks what a refactoring should achieve, and if public functions may change. Not for a small fix or one small function, unless the user asks for better code too |
@@ -173,8 +174,8 @@ The [first version](server.md#how-the-answer-is-shown) is simpler. It has no tre
 |---|---|
 | 1. [The format](format.md), with a JSON example for each kind of problem | [Saved output](reference/linter-output.md) from all four languages fits, and every problem can be tied to a function or a file |
 | 2. CLI for Go and Scala, with the skill and install instructions | Used for daily feature work and one large refactoring |
-| 3. Server and `pejla report` | A few repos send data on every merge |
-| 4. UI | Someone uses it to choose what to fix |
+| 3. Server, `pejla report` and [a simple page](server.md#how-the-answer-is-shown) | A few repos send data on every merge, and the page shows them |
+| 4. The rest of the UI | Someone uses it to choose what to fix |
 | 5. Python and TypeScript | Same as step 2 |
 
 Step 3 can start while step 2 is in use, as trends need time to build up.
