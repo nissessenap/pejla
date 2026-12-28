@@ -82,11 +82,8 @@ func hasSuffix(name string, suffixes []string) bool {
 	return false
 }
 
-// Month is how a month is written in Churn.
-const Month = "2006-01"
-
-// Months is how many months Churn counts, with the one that now is in.
-const Months = 12
+// months is how many Churn counts, with the one that now is in.
+const months = 12
 
 // Churn gives how many commits touched each of the files, for each month. A merged branch counts as one commit, and a renamed
 // file keeps its count, unless one commit moved and edited more than 10,000 files. Months are in UTC, and those without commits
@@ -94,7 +91,7 @@ const Months = 12
 func (c *Commit) Churn(ctx context.Context, files []string, now time.Time) (map[string]map[string]int, error) {
 	now = now.UTC()
 	// git reads "<date> - 1 year" as something else, so the date is worked out here.
-	start := time.Date(now.Year(), now.Month()-(Months-1), 1, 0, 0, 0, 0, time.UTC)
+	start := time.Date(now.Year(), now.Month()-(months-1), 1, 0, 0, 0, 0, time.UTC)
 	// --since stops at the first older commit, also when newer ones come after it, as dates can be in any order.
 	out, err := run(ctx, c.Root, "-c", "log.showRoot=true", "log", "-z", "--first-parent", "--diff-merges=first-parent",
 		"--since-as-filter="+start.Format(time.RFC3339), "--name-status", "--find-renames", "-l10000", "--format=format:%x00%ct",
@@ -179,7 +176,7 @@ func countCommits(commits []logged, files []string, now time.Time) map[string]ma
 			if !ours {
 				continue
 			}
-			counts[file][month.Format(Month)]++
+			counts[file][month.Format("2006-01")]++
 			if old != name {
 				delete(current, name)
 				before[old] = file
@@ -187,6 +184,6 @@ func countCommits(commits []logged, files []string, now time.Time) map[string]ma
 		}
 		maps.Copy(current, before)
 	}
-	maps.DeleteFunc(counts, func(_ string, months map[string]int) bool { return len(months) == 0 })
+	maps.DeleteFunc(counts, func(_ string, byMonth map[string]int) bool { return len(byMonth) == 0 })
 	return counts
 }

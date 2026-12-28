@@ -6,7 +6,7 @@ What each rule measures, and its limit, is in [the table of rules](format.md#rul
 **What doesn't work yet:**
 
 - **Only Go and Scala.** For Scala, the length of a file is not checked. The output says so each time. Only files that end with `.scala` are checked, so not `build.sbt`.
-- **There is no server or UI.** `pejla report` can send numbers, but there is nothing to send them to yet.
+- **There is no UI.** [The server](server.md) can take and store the numbers from `pejla report`, but not show them yet.
 - **There are no releases.** You build pejla from source, and it doesn't update itself.
 
 ## Install
@@ -236,7 +236,7 @@ For Scala, add this before the last step, with the commit of an action if you wa
 
 ## See what the server would get
 
-`pejla report` measures the last commit on main and sends the numbers to a server of your own. The server isn't built yet, but you can see what would be sent:
+`pejla report` measures the last commit on main and sends the numbers to [a server](server.md#running-it) of your own. To see what would be sent:
 
 ```sh
 pejla report --dry-run

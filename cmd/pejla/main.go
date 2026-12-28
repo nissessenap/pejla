@@ -26,6 +26,7 @@ const (
 const usage = `pejla review --base <ref> lists the problems in the Go and Scala functions that a change touched.
 pejla review --all lists the problems in the whole repo.
 pejla report sends the numbers for the last commit, and never code, to your own server. See pejla report --help.
+pejla serve is that server. See pejla serve --help.
 
 Both kinds of review read the files on disk, also those not yet added to git. --base compares them with the commit where HEAD left <ref>.
 Copied code is listed with --base if the change touched one of the copies.
@@ -38,8 +39,6 @@ If a file that it looks at can't be parsed, the others are still reviewed, but t
 func main() {
 	// So that an interrupted run stops Scalafix, and removes its copies of the code.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	// Not everything looks at ctx, so don't wait for long.
-	context.AfterFunc(ctx, func() { time.Sleep(3 * time.Second); os.Exit(exitError) })
 	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
 	stop()
 	os.Exit(code)
@@ -95,13 +94,20 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		command, args = args[0], args[1:]
 	}
+	if command != "serve" { // which finishes what it is doing first
+		// Not everything looks at ctx, so don't wait for long.
+		stop := context.AfterFunc(ctx, func() { time.Sleep(3 * time.Second); os.Exit(exitError) })
+		defer stop()
+	}
 	switch command {
 	case "review":
 		return runReview(ctx, args, stdout, stderr)
 	case "report":
 		return runReport(ctx, args, stdout, stderr)
+	case "serve":
+		return runServe(ctx, args, stdout, stderr)
 	}
-	fmt.Fprintf(stderr, "pejla: unknown command %q, only review and report exist\n", command)
+	fmt.Fprintf(stderr, "pejla: unknown command %q, only review, report and serve exist\n", command)
 	return exitError
 }
 

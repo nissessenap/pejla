@@ -143,6 +143,17 @@ func TestEqualLines(t *testing.T) {
 	}
 }
 
+// Equal code with uneven lines can be in places with few lines and in others with enough. A problem has one with enough.
+func TestUnevenLines(t *testing.T) {
+	var table strings.Builder
+	for _, values := range []int{8, 2, 6, 3, 1, 6, 8, 6, 6, 4, 1, 5, 6, 8, 8, 7, 1, 1} {
+		table.WriteString(strings.Repeat("0x00, ", values) + "\n")
+	}
+	if got := find(t, table.String()); got != nil {
+		t.Errorf("got %q, which has too few lines", got)
+	}
+}
+
 // TestRandom compares with a slow and simple search, in files that are put together from a few blocks.
 func TestRandom(t *testing.T) {
 	for seed := range uint64(200) {
