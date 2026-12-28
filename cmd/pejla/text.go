@@ -54,18 +54,10 @@ func measured(p format.Problem) string {
 
 func where(p format.Place) string {
 	s := fmt.Sprintf("%s:%d", escape(p.File), p.FirstLine)
-	if p.Function != nil {
-		s += " " + escape(functionIn(p))
+	if name := p.FunctionName(); name != "" {
+		s += " " + escape(name)
 	}
 	return s
-}
-
-// functionIn gives what to call the function that the place is in, or "" if there is none.
-func functionIn(p format.Place) string {
-	if p.Function != nil && *p.Function == "" {
-		return "(no name)"
-	}
-	return p.FunctionName()
 }
 
 // places gives a line for each place of a copy, as some of them can be accepted and others not.
@@ -113,7 +105,7 @@ func leftOut(r *format.Report, shown int) string {
 	if len(linters) > 0 {
 		fmt.Fprintf(&b, "Measured with %s.\n", strings.Join(linters, " and "))
 	}
-	if slices.ContainsFunc(r.Linters, func(l format.Linter) bool { return l.Name == scala.Grammar }) {
+	if slices.ContainsFunc(r.Linters, func(l format.Linter) bool { return l.Name == scala.Language.Parser }) {
 		b.WriteString("Not checked yet: the length of Scala files.\n")
 	}
 	return b.String()

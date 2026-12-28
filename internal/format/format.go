@@ -94,10 +94,14 @@ type Place struct {
 	NearLast  int `json:"-"`
 }
 
-// FunctionName is "" both without a function and in one without a name.
+// FunctionName is what to call the function that the place is in, or "" if there is none. One without a name has its column, as
+// several can start on the same line.
 func (p Place) FunctionName() string {
-	if p.Function == nil {
+	switch {
+	case p.Function == nil:
 		return ""
+	case *p.Function == "":
+		return fmt.Sprintf("(no name, column %d)", p.Column)
 	}
 	return *p.Function
 }

@@ -27,7 +27,7 @@ type corpus struct {
 
 // add adds nothing if there is an error.
 func (c *corpus) add(language Language, file files.File) error {
-	pieces, err := language.read(file)
+	pieces, err := language.PiecesOf(file)
 	if err != nil {
 		return fmt.Errorf("%s:%w", file.Name, err)
 	}
@@ -49,7 +49,8 @@ func (c *corpus) add(language Language, file files.File) error {
 	return nil
 }
 
-func (l Language) read(file files.File) ([]Piece, error) {
+// PiecesOf gives all there is in the file but spaces.
+func (l Language) PiecesOf(file files.File) ([]Piece, error) {
 	if l.Read != nil {
 		return l.Read(file)
 	}

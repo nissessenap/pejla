@@ -15,6 +15,7 @@ type Language struct {
 	// the only grammar here, and can be left out. Without it, a copied function can have the first word of the next one.
 	Declares func(code string, column int) int
 	// Read gives all there is in a file, instead of Comment and String. It is for a language where those need a real parser.
+	// Its error starts with the number of the line.
 	Read func(file files.File) ([]Piece, error)
 }
 

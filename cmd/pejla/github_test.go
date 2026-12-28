@@ -157,7 +157,7 @@ func TestWarning(t *testing.T) {
 		want   string
 	}{
 		{"line in the function", []format.Place{{File: "å b.go", Function: new("(*T).f"), FirstLine: 3, Line: 9}}, "file=å b.go,line=9,title=pejla::length 80, should be below 80: (*T).f"},
-		{"function without a name", []format.Place{{File: "a.ts", Function: new(""), FirstLine: 1}}, "file=a.ts,line=1,title=pejla::length 80, should be below 80: (no name)"},
+		{"function without a name", []format.Place{{File: "a.ts", Function: new(""), FirstLine: 1, Column: 16}}, "file=a.ts,line=1,title=pejla::length 80, should be below 80: (no name, column 16)"},
 		{"no function", []format.Place{{File: "a.go", FirstLine: 1}}, "file=a.go,line=1,title=pejla::length 80, should be below 80: a.go"},
 		{"no function, special characters", []format.Place{{File: "50%\n:,.go", FirstLine: 1}}, `file=50%25%0A%3A%2C.go,line=1,title=pejla::length 80, should be below 80: 50%25\n:,.go`},
 		{"function with special characters", []format.Place{{File: "a.scala", Function: new("a\r\n::error::%"), FirstLine: 1}}, `file=a.scala,line=1,title=pejla::length 80, should be below 80: a\r\n::error::%25`},
