@@ -8,6 +8,7 @@ import (
 	grammar "github.com/tree-sitter/tree-sitter-scala/bindings/go"
 
 	"github.com/NissesSenap/pejla/internal/copies"
+	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/limits"
 	"github.com/NissesSenap/pejla/internal/measure"
 	"github.com/NissesSenap/pejla/internal/syntax"
@@ -18,8 +19,8 @@ var Language = measure.Language{Parser: "tree-sitter-scala", Limits: limits.Scal
 
 var parser = sitter.NewLanguage(grammar.Language())
 
-func read(code []byte) (*measure.File, error) {
-	root, err := parse(code)
+func read(file files.File) (*measure.File, error) {
+	root, err := parse(file.Code)
 	if err != nil {
 		return nil, err
 	}

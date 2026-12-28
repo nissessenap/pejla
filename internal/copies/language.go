@@ -3,6 +3,8 @@ package copies
 import (
 	"slices"
 	"strings"
+
+	"github.com/NissesSenap/pejla/internal/files"
 )
 
 // Language has the rules that differ between languages. Each gets the code from some point on, and gives how
@@ -12,6 +14,9 @@ type Language struct {
 	// Declares gives how long the first words of a declaration are, such as private def, or 0 if none starts there. It is
 	// the only grammar here, and can be left out. Without it, a copied function can have the first word of the next one.
 	Declares func(code string, column int) int
+	// Read gives all there is in a file, instead of Comment and String. It is for a language where those need a real parser.
+	// Its error starts with the number of the line.
+	Read func(file files.File) ([]Piece, error)
 }
 
 const unclosed = -1

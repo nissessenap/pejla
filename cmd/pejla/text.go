@@ -54,8 +54,8 @@ func measured(p format.Problem) string {
 
 func where(p format.Place) string {
 	s := fmt.Sprintf("%s:%d", escape(p.File), p.FirstLine)
-	if p.Function != "" {
-		s += " " + escape(p.Function)
+	if name := p.FunctionName(); name != "" {
+		s += " " + escape(name)
 	}
 	return s
 }

@@ -121,7 +121,7 @@ func summary(report *format.Report) string {
 	var lines []string
 	for _, p := range report.Problems {
 		place := p.Places[0]
-		s := fmt.Sprintf("%s %s %d", place.Function, p.Rule, p.Value)
+		s := fmt.Sprintf("%s %s %d", place.FunctionName(), p.Rule, p.Value)
 		if place.Line > 0 {
 			s += fmt.Sprintf(" line %d", place.Line)
 		}

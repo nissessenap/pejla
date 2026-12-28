@@ -107,7 +107,7 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 - **`parameters`** has the types. In languages where a type can be left out, it's `""` for a parameter without one.
 - **Nesting counts from the start of the function,** not from an `if` around it.
 - **Matching a function with an older version,** when its lines can have changed, uses file, name and `parameters`. If those are equal, as for two `init` in one Go file, their order decides.
-- **A function without a name has `""`,** and adds nothing to the names of those inside it. No `function` at all means that the place is not in one that is listed.
+- **A function without a name has `""`,** which the CLI shows with its column, as `(no name, column 16)`, and adds nothing to the names of those inside it. No `function` at all means that the place is not in one that is listed.
 - **Skipped files are listed,** with the reason `generated`, `excluded` or `broken`. `excluded` is for links, for what pejla never reads in that language, and for what [the repo leaves out](guide.md#leave-out-files).
 - **`broken`** is a file that can't be parsed or measured, or that couldn't be compared with others to find copied code. So it can have problems that aren't listed, though some of its functions can be.
   It is always an error too, which says why. The format doesn't, as that text can contain code. A report with such a file is not complete, so it must not be sent to the server.

@@ -12,7 +12,7 @@ import (
 
 // AcceptsCopies gives a function that says why lines, which are a copy of others, are accepted. It gives nil if they aren't.
 func (l Language) AcceptsCopies(file files.File) (func(first, last int) *format.Accepted, error) {
-	all, err := l.acceptedIn(file.Code)
+	all, err := l.acceptedIn(file)
 	if err != nil {
 		return nil, err
 	}
@@ -26,12 +26,12 @@ type acceptedLines struct {
 	first, last int
 }
 
-// acceptedIn reads all comments in the code.
-func (l Language) acceptedIn(code []byte) ([]acceptedLines, error) {
-	if !bytes.Contains(code, []byte(accept.Word)) {
+// acceptedIn reads all comments in the file.
+func (l Language) acceptedIn(file files.File) ([]acceptedLines, error) {
+	if !bytes.Contains(file.Code, []byte(accept.Word)) {
 		return nil, nil
 	}
-	pieces, err := l.Copies.Pieces(string(code))
+	pieces, err := l.Copies.PiecesOf(file)
 	if err != nil {
 		return nil, err
 	}
