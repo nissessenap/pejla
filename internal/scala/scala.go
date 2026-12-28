@@ -135,5 +135,5 @@ func (r *result) place(f function, rule string) (format.Place, error) {
 
 // CanHide is a fast check for comments and annotations that can accept a problem.
 func CanHide(code []byte) bool {
-	return bytes.Contains(code, []byte("scalafix:")) || bytes.Contains(code, []byte("SuppressWarnings"))
+	return slices.ContainsFunc([]string{"scalafix:", "SuppressWarnings", ownComment}, func(s string) bool { return bytes.Contains(code, []byte(s)) })
 }

@@ -222,7 +222,7 @@ func TestScalaCopies(t *testing.T) {
 	reviewed(t, exitProblems, "B.scala:3-16\nA.scala:3-16\n  copy 14, should be below 10\n\nProblems: 1.")
 
 	accepted := func(name string) string {
-		return strings.Replace(code(name), "{\n\n", "{\n// scalafix:off Pejla.copy; twins\n", 1)
+		return strings.Replace(code(name), "{\n\n", "{\n// pejla:accept copy; twins\n", 1)
 	}
 	write(t, "A.scala", accepted("A"))
 	write(t, "B.scala", accepted("B"))

@@ -47,16 +47,20 @@ func TestScalaTokens(t *testing.T) {
 		if !slices.Equal(got, c.want) {
 			t.Errorf("%q: got %q", c.code, got)
 		}
-		if _, err := Scala.Comments(c.code); (err != nil) != (c.want == nil) {
-			t.Errorf("%q: comments: error %v", c.code, err)
+		if _, err := Scala.Pieces(c.code); (err != nil) != (c.want == nil) {
+			t.Errorf("%q: pieces: error %v", c.code, err)
 		}
 	}
 }
 
-func TestScalaComments(t *testing.T) {
-	got, err := Scala.Comments("a // b\n\"\"\"\n// no\n\"\"\" /* c\n */ d //e")
-	if want := []Comment{{1, "// b"}, {4, "/* c\n */"}, {5, "//e"}}; err != nil || !slices.Equal(got, want) {
+func TestScalaPieces(t *testing.T) {
+	got, err := Scala.Pieces("a // b\n  \"\"\"\n// no\n\"\"\" /* c\n */ d")
+	want := []Piece{{1, 1, "a", true}, {1, 3, "// b", false}, {2, 3, "\"\"\"\n// no\n\"\"\"", true}, {4, 5, "/* c\n */", false}, {5, 5, "d", true}}
+	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("got %v, %v", got, err)
+	}
+	if last := got[2].LastLine(); last != 4 {
+		t.Errorf("the string ends on line %d, not 4", last)
 	}
 }
 

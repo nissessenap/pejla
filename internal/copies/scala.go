@@ -1,7 +1,6 @@
 package copies
 
 import (
-	"fmt"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -163,29 +162,4 @@ func inBraces(code string, depth int) int {
 		}
 	}
 	return unclosed
-}
-
-// Comment is one in the code, with the signs that start and end it.
-type Comment struct {
-	Line int // where it starts
-	Text string
-}
-
-// Comments gives all of them.
-func (l Language) Comments(code string) ([]Comment, error) {
-	var all []Comment
-	line := 1
-	for at := 0; at < len(code); {
-		n, _ := l.next(code[at:])
-		if n == unclosed {
-			return nil, fmt.Errorf("%d: a string or comment that never ends", line)
-		}
-		text := code[at : at+n]
-		if l.Comment(code[at:]) > 0 {
-			all = append(all, Comment{line, text})
-		}
-		line += strings.Count(text, "\n")
-		at += n
-	}
-	return all, nil
 }
