@@ -55,7 +55,7 @@ func TestScalaTokens(t *testing.T) {
 
 func TestScalaPieces(t *testing.T) {
 	got, err := Scala.Pieces("a // b\n  \"\"\"\n// no\n\"\"\" /* c\n */ d")
-	want := []Piece{{1, 1, 0, "a", true}, {1, 3, 2, "// b", false}, {2, 3, 9, "\"\"\"\n// no\n\"\"\"", true}, {4, 5, 23, "/* c\n */", false}, {5, 5, 32, "d", true}}
+	want := []Piece{{1, 1, 0, "a", true, false}, {1, 3, 2, "// b", false, false}, {2, 3, 9, "\"\"\"\n// no\n\"\"\"", true, false}, {4, 5, 23, "/* c\n */", false, false}, {5, 5, 32, "d", true, false}}
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("got %v, %v", got, err)
 	}

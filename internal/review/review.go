@@ -31,7 +31,7 @@ func All(ctx context.Context, dir string) (*format.Report, error) {
 func whole(ctx context.Context, read []files.File, skipped []format.Skipped) (*format.Report, error) {
 	all := len(read) + len(skipped)
 	if all == 0 {
-		return nil, errors.New("found no Go, Python or Scala files, and pejla checks nothing else yet")
+		return nil, errors.New("found no Go, Python, Scala or TypeScript files, and pejla checks nothing else yet")
 	}
 	report, err := measure(ctx, read, skipped)
 	if err != nil {

@@ -20,6 +20,16 @@ var Go = []Limit{
 	{format.FileLength, 1000},
 }
 
+// TypeScript has those that CodeScene has for JavaScript, as it has none for TypeScript.
+var TypeScript = []Limit{
+	{format.Complexity, 9},
+	{format.Nesting, 4},
+	{format.Arguments, 5},
+	{format.Length, 70},
+	{format.Conditional, 2},
+	{format.FileLength, 1000},
+}
+
 // Python has none for the length of a file yet, as that is not measured.
 var Python = []Limit{
 	{format.Complexity, 9},

@@ -21,7 +21,7 @@ health. Their results are for their own metric; pejla has to prove its own.
 - [The Cost of Faster Coding](https://adamtornhill.substack.com/p/compressed-cognition-the-hidden-cost): automate checks, because people can't review every detail
 - [CodeHealth MCP](https://codescene.com/product/code-health-mcp): the closest existing product
 
-The plan is one Go binary that runs where the code already is. So far, `pejla review` for Go, Python and Scala [works](#status), and there is a first version of [the server](docs/server.md). TypeScript is next:
+The plan is one Go binary that runs where the code already is. So far, `pejla review` for Go, Python, Scala and TypeScript [works](#status), and there is a first version of [the server](docs/server.md):
 
 - **CLI**: `pejla review` for a change or a whole repo, `pejla report` for the server
 - **MCP server** over stdio for coding agents, after the CLI
@@ -35,7 +35,7 @@ own server. Auto-update is planned: it will check for new releases, and can be t
 
 ## Status
 
-Pre-alpha. `pejla review` works for Go, with [revive](https://github.com/mgechev/revive) built in, and for Python and Scala, with our own rules. [What works in each language](docs/languages.md):
+Pre-alpha. `pejla review` works for Go, with [revive](https://github.com/mgechev/revive) built in, and for Python, Scala and TypeScript, with our own rules. [What works in each language](docs/languages.md):
 
 ```sh
 # Linux and Mac, from the first release after 0.1.0

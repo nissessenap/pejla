@@ -72,19 +72,34 @@ In Scala, copies of 50-75 tokens were mostly argument lists. From 75 they were b
 - **Conditional:** every `and` and `or` in one expression, also in parentheses and in the arguments of a call. A `lambda`, a comprehension and `a if b else c` inside it are counted on their own.
 - **What is a function:** every `def`. A `def` inside another counts on its own, except that its lines are also lines of the outer one. A class in a function is a part of it. A decorator isn't, but a change to one touches the function.
 
+## TypeScript
+
+As ESLint's own rules, unless it says otherwise:
+
+- **Complexity:** 1, plus one for each `if`, `for`, `while`, `do`, `case`, `catch`, `a ? b : c`, `&&`, `||`, `??`, `&&=`, `||=`, `??=`, `?.` and default value. `default` adds nothing. The rule is `complexity`.
+- **Nesting:** `if`, `for`, `while`, `do`, `switch`, `try` and `with` add 1, and `else if` adds nothing. A function inside starts again from 0. The rule is `max-depth`.
+- **Arguments:** also those with a default value, and `...rest`. `this` is only a type, and not counted. Methods marked `override` are left out, as in Scala. The rule is `max-params`.
+- **Length:** as in Scala, lines with code in the body, without its braces. ESLint's `max-lines-per-function` counts from the first line of the function, and our test takes that away.
+- **Conditional:** every `&&` and `||` in one expression, as in Scala, and not `??`. A function, a class, `a ? b : c` and JSX inside it are counted on their own. ESLint has no such rule, so our test has one.
+- **Length of a file:** every line, as in Go.
+- **What is a function:** everything with a body that can be called: also methods, getters, constructors and each `=>`. A function inside another counts on its own.
+
+**`?.`, `??` and default values are in ESLint's count, and are debatable.** In vue, excalidraw, trpc and nest they make it 1,375 problems with complexity, and 1,092 without.
+
 ## Copied code
 
 The same for every language, apart from what a comment and a string look like, and where a function starts:
 
 - **A copy** is the same tokens in the same order: at least 75, and 10 lines in at least one of the places. Comments, line breaks and spaces make no difference, except that signs without a space between them are
   one token: `*-` and `* -` differ.
-- **A token** is a word, a sign such as `:=` or `{`, or a whole string, however many lines it has. So a long text copied by itself is not copied code. In Scala that goes for all of `s"..."`, with the code in it, and in Python for `f"..."`. Indentation makes no difference, also not in Python. jscpd looks inside strings.
+- **A token** is a word, a sign such as `:=` or `{`, or a whole string, however many lines it has. So a long text copied by itself is not copied code. In Scala that goes for all of `s"..."`, with the code in it, in Python for `f"..."` and in TypeScript for templates. The text between two tags in JSX is one token too, and line breaks and spaces in it make no difference. Indentation makes no difference, also not in Python. jscpd looks inside strings.
 - **Lines** are counted from the first to the last, also blank ones and comments. The first and last one can be only partly the same, so a copy often starts in the
   middle of a line. `column` says where.
 - **The next function is left out** when only its start is the same, as with the word `func`, unless that part is big enough to be a copy itself, or the rest is too small without it. The same goes for the end of the one before. This also
   counts for `type`, `var`, `const` and `import` in Go, and is the only grammar that the check knows. It needs code formatted with gofmt.
   In Python it is `def` and `class`, with decorators before them.
   In Scala it is `def`, `class`, `object` and `trait`, with words such as `private` before them.
+  In TypeScript it is `function`, `class`, `interface`, `enum` and `namespace`, and also `import`, `export`, `const`, `let` and `type` first on a line without indentation.
   The check can't tell a local `def` from the next function, so a copy can be listed from there, without what is above it. A change above it still lists the copy, unless that is only a few words.
 - **One problem for all places with the same code.** If a third place has only a part of a long copy, it's listed with the long copy, with its own lines. If two long copies share a part, they are still
   two problems, and other places with that part go with one of them.

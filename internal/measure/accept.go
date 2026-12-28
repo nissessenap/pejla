@@ -24,6 +24,7 @@ func (l Language) AcceptsCopies(file files.File) (func(first, last int) *format.
 type acceptedLines struct {
 	accept.Comment
 	first, last int
+	aboveAll    bool // there is no code above the comment
 }
 
 // acceptedIn reads all comments in the file.
@@ -37,6 +38,7 @@ func (l Language) acceptedIn(file files.File) ([]acceptedLines, error) {
 	}
 	var all []acceptedLines
 	tokens := slices.DeleteFunc(slices.Clone(pieces), func(p copies.Piece) bool { return !p.IsToken })
+	firstToken := slices.IndexFunc(pieces, func(p copies.Piece) bool { return p.IsToken })
 	lineBefore := 0
 	for i, p := range pieces {
 		isFirst := p.Line > lineBefore // after other code it's not above anything
@@ -50,7 +52,7 @@ func (l Language) acceptedIn(file files.File) ([]acceptedLines, error) {
 			continue
 		}
 		if last := l.lastLineBelow(pieces[i:], tokens); last > 0 {
-			all = append(all, acceptedLines{comment, p.Line, last})
+			all = append(all, acceptedLines{comment, p.Line, last, i < firstToken})
 		}
 	}
 	return all, nil
@@ -141,6 +143,9 @@ func annotations(tokens []copies.Piece) int {
 			case ".": // with the name after it
 				n += 2
 				continue
+			case "<": // its types, in TypeScript
+				n += types(tokens[n:])
+				continue
 			case "(", "[":
 				n += group(tokens[n:])
 				continue
@@ -149,6 +154,23 @@ func annotations(tokens []copies.Piece) int {
 		}
 	}
 	return min(n, len(tokens))
+}
+
+// types gives how many tokens there are until the < that is first is closed.
+func types(tokens []copies.Piece) int {
+	depth := 0
+	for i, t := range tokens {
+		switch t.Text {
+		case "<":
+			depth++
+		case ">":
+			depth--
+		}
+		if depth == 0 {
+			return i + 1
+		}
+	}
+	return len(tokens)
 }
 
 // group gives how many tokens there are until the bracket that is first is closed.

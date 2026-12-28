@@ -84,6 +84,10 @@ func TestNoScore(t *testing.T) {
 	} else if got, _ := h.Total(); got != 10 {
 		t.Errorf("no problems, but %v", got)
 	}
+	h = Of(&format.Report{Functions: []format.Function{function("a.ts", format.Complexity)}})
+	if got, ok := h.Category(format.FileLength); !ok || got != 10 {
+		t.Errorf("no file in TypeScript is too long, but %v", got)
+	}
 }
 
 func TestIsTest(t *testing.T) {

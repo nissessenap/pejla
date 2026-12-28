@@ -2,12 +2,14 @@
 package measure
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"path"
 	"regexp"
 	"runtime/debug"
+	"slices"
 	"strings"
 
 	"github.com/NissesSenap/pejla/internal/copies"
@@ -20,13 +22,17 @@ import (
 type Language struct {
 	// Parser is the name of the module that reads the code. Its version decides what we can read.
 	Parser string
-	Limits []limits.Limit
-	Copies copies.Language
+	// Version is only for a parser where that of the module says nothing to people.
+	Version string
+	Limits  []limits.Limit
+	Copies  copies.Language
 	// Read gives an error if any part of the code can't be read, as what is counted would then be wrong.
 	Read func(file files.File) (*File, error)
 	// Continues says if a line that starts with the token, and has the same indentation as the start of a definition, can be a part of
 	// it. The last line with code before it is lineBefore.
 	Continues func(token copies.Piece, lineBefore int) bool
+	// Generated is left out if the language has no text that says so.
+	Generated func(code []byte) bool
 }
 
 // File is what is in one.
@@ -59,6 +65,10 @@ func (l Language) Measure(ctx context.Context, all []files.File) (report *format
 		if err := ctx.Err(); err != nil {
 			return nil, nil, err
 		}
+		if l.Generated != nil && l.Generated(f.Code) {
+			report.Skipped = append(report.Skipped, format.Skipped{File: f.Name, Reason: format.Generated})
+			continue
+		}
 		functions, problems, err := l.measureFile(f)
 		if err != nil {
 			broken[f.Name] = fmt.Errorf("%s: %w", f.Name, err)
@@ -71,6 +81,9 @@ func (l Language) Measure(ctx context.Context, all []files.File) (report *format
 }
 
 func (l Language) version() ([]format.Linter, error) {
+	if l.Version != "" {
+		return []format.Linter{{Name: l.Parser, Version: l.Version}}, nil
+	}
 	if info, ok := debug.ReadBuildInfo(); ok {
 		for _, dep := range info.Deps {
 			if path.Base(dep.Path) == l.Parser {
@@ -95,12 +108,12 @@ func (l Language) measureFile(file files.File) ([]format.Function, []format.Prob
 	}
 
 	var functions []format.Function
-	var problems []format.Problem
+	problems := l.tooLong(file, accepted)
 	for _, f := range read.Functions {
 		f.File, f.DocLine = file.Name, read.docLine(f.DocLine)
 		functions = append(functions, f.Function)
 		for _, limit := range l.Limits {
-			if f.Values[limit.Rule] < limit.Value {
+			if f.Values[limit.Rule] < limit.Value { // none for the length of the file
 				continue
 			}
 			problems = append(problems, format.Problem{
@@ -114,6 +127,25 @@ func (l Language) measureFile(file files.File) ([]format.Function, []format.Prob
 		}
 	}
 	return functions, problems, nil
+}
+
+// tooLong gives the problem with the length of the file, if it has one. All lines count, as in Go.
+func (l Language) tooLong(file files.File, accepted []acceptedLines) []format.Problem {
+	i := slices.IndexFunc(l.Limits, func(limit limits.Limit) bool { return limit.Rule == format.FileLength })
+	lines := bytes.Count(file.Code, []byte("\n"))
+	if !bytes.HasSuffix(file.Code, []byte("\n")) {
+		lines++
+	}
+	if i < 0 || lines < l.Limits[i].Value {
+		return nil
+	}
+	place := format.Place{File: file.Name, FirstLine: 1, Column: 1, LastLine: lines}
+	for _, a := range accepted {
+		if a.aboveAll && slices.Contains(a.Rules, format.FileLength) {
+			place.Accepted = &format.Accepted{Reason: a.Reason}
+		}
+	}
+	return []format.Problem{{Rule: format.FileLength, Value: lines, Limit: l.Limits[i].Value, Linter: "pejla", Places: []format.Place{place}}}
 }
 
 // hasOldNewline finds what is a new line to the language but not to git, so that a change would be in another function.

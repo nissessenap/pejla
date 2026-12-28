@@ -63,7 +63,7 @@ The check is a signal, not the goal. These satisfy it and make the code worse:
 - joining lines, or hiding branches in clever expressions
 - turning a check off, leaving files out of it, changing its limits, or accepting a problem that has a good fix
 
-When every fix left would make the code worse, leave the code and accept the problem in the linter's own way, such as `//nolint:gocyclo // flat list of cases, easy to read`. With pejla, copied code is accepted with `//pejla:accept copy; reason` above each copy, a long condition in Go with `//pejla:accept conditional; reason`, and every problem in Python and Scala in the same way, such as `# pejla:accept nesting; reason` in Python. Accept only that problem, and always give the reason. It is still a problem that is left, so list it when you finish.
+When every fix left would make the code worse, leave the code and accept the problem in the linter's own way, such as `//nolint:gocyclo // flat list of cases, easy to read`. With pejla, copied code is accepted with `//pejla:accept copy; reason` above each copy, a long condition in Go with `//pejla:accept conditional; reason`, and every problem in Python, Scala and TypeScript in the same way, such as `# pejla:accept nesting; reason` in Python. Accept only that problem, and always give the reason. It is still a problem that is left, so list it when you finish.
 
 Don't accept it, and only leave it in the list, when:
 

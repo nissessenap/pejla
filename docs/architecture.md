@@ -8,9 +8,9 @@ something to decided.
 
 ## Start here
 
-- **State:** `pejla review` works for Go, Python and Scala. The first version of the [server](server.md) is built and released as 0.1.0, but nobody uses it yet. The
+- **State:** `pejla review` works for Go, Python, Scala and TypeScript. The first version of the [server](server.md) is built and released as 0.1.0, but nobody uses it yet. The
   [skill for agents](../skills/healthy-code/SKILL.md) exists and works with any linter.
-- **Next:** TypeScript and more of the UI, see [the way forward](#the-way-forward). For a new language, read [the format](format.md),
+- **Next:** more of the UI, see [the way forward](#the-way-forward). For a new language, read [the format](format.md),
   [counting rules](reference/counting-rules.md) and [languages](languages.md) first.
 - **What we know from tests:** the [reference pages](reference/README.md). They are results, not decisions.
 - **Rules for the code,** such as how to call git: [CLAUDE.md](../CLAUDE.md).
@@ -35,9 +35,10 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | Go linter | [revive](https://github.com/mgechev/revive), built into pejla as a library and not run through golangci-lint |
 | Nesting in Go | As revive counts it, also that each `else if` is one level deeper. pejla uses the same rule on [functions that revive skips](format.md#where-it-comes-from) |
 | Parser for Scala | [tree-sitter](https://github.com/tree-sitter/tree-sitter-scala), so developers need neither Java nor Scalafix |
+| Parser for TypeScript | Microsoft's own, which is written in Go since TypeScript 7. It is a dependency, through a [small module in this repo](../internal/typescript/bridge/README.md) that Go lets import it. So `go install` of pejla doesn't work, and people [download it or build it from a clone](guide.md#install) |
 | Our own rules | Each language is compared with an established linter in end-to-end tests, such as Scalafix for Scala. [Languages](languages.md) says what each one supports and what is missing, with links to upstream issues |
 | Copied code | A small check of our own in pejla, the same for all languages. It finds exact copies |
-| Long conditions | pejla counts them: with Go's parser, and tree-sitter's for Python and Scala |
+| Long conditions | pejla counts them, with the parser of each language |
 | CLI, storage, UI | Our own |
 | What leaves the repo | Metrics, and the names of [those who changed each file](server.md#what-the-cli-sends-and-when). Never code |
 | How a repo proves who it is to the server | [GitHub OIDC](server.md#how-a-repo-proves-who-it-is), so no secrets in the repos |
@@ -51,11 +52,11 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | Fail or warn | Warn, with a setting in the CLI to fail. Turning pejla on must not break everyone's CI. An error always fails |
 | Limits | Stay close to [CodeScene's](reference/counting-rules.md#limits), for each language. A different limit needs a reason, written down there |
 | A value at the limit | Is a problem, so complexity 9 is |
-| What people install | As little as possible. Go, Python and Scala need only pejla and git, as revive and the parsers are built in. **Planned:** the same for every other language |
+| What people install | As little as possible. Go, Python, Scala and TypeScript need only pejla and git, as revive and the parsers are built in. **Planned:** the same for every other language |
 | Language versions | Those that the language's own project still maintains, plus Scala 2.13. Not Scala 2.12, and only the latest TypeScript. [More about it](#which-versions-of-a-language) |
 | Linter and parser versions | pejla chooses, as they are built in. So people can't pick another one, and we only test one |
 | Accepting a problem | With the linter's own comment for what revive finds in Go, such as `//nolint`. For what pejla finds itself, see the next row. Agents and people may both do it, always with a reason. Agents only when every fix left would make the code worse |
-| Accepting what pejla finds itself | With pejla's own comment, in every language: `pejla:accept copy; reason`. That is copies and long conditions in Go, and every rule in Scala. **Planned, and built:** a linter's comment, such as `//nolint` or `scalafix:ok`, does nothing for them |
+| Accepting what pejla finds itself | With pejla's own comment, in every language: `pejla:accept copy; reason`. That is copies and long conditions in Go, and every rule in Scala and TypeScript. **Planned, and built:** a linter's comment, such as `//nolint`, `scalafix:ok` or `eslint-disable`, does nothing for them |
 | Leaving out files | In a general YAML file in the repo, where other settings can come later. **Planned, and built:** it is `.pejla.yml` in the root, and has [`exclude`](guide.md#leave-out-files), a list of patterns for `review` and `report`. pejla always says how many files were skipped. A setting that it doesn't know is an error |
 | Showing accepted problems | Two modes: with them, or without. The UI gets a filter for it |
 | What a change touched | Whole functions. The language's parser says where they start and end |
@@ -79,7 +80,7 @@ What follows from this:
 **Decided on 2026-12-28:** pejla supports the versions that the language's own project still maintains, plus Scala 2.13. Two exceptions, decided the same day:
 
 - **Not Scala 2.12.** Its project still maintains it, but only with security fixes and support for new versions of Java.
-- **Only the latest TypeScript.** Microsoft only fixes that one. Many repos are on an older one, so we will also test how much older code pejla can read, but promise nothing.
+- **Only the latest TypeScript.** Microsoft only fixes that one. Many repos are on an older one, so we also [test how much older code](languages.md#typescript) pejla can read, but promise nothing.
 
 When a new version comes or an old one is dropped, the list changes with it.
 
@@ -90,7 +91,7 @@ What that means that day, from [Go](https://go.dev/doc/devel/release#policy), [S
 | Go | 1.26 and 1.27 | Yes |
 | Scala | 2.13, 3.3 LTS, 3.9 LTS and 3.10 | Yes |
 | Python | 3.11 to 3.15 | Yes |
-| TypeScript | 7.1 | Not yet |
+| TypeScript | 7.1 | Yes |
 
 - **"Supported" is about the syntax.** pejla only reads the code, so it makes no difference which compiler builds it, or which libraries it uses.
 - **It doesn't mean that every file can be read.** [Languages](languages.md) lists the gaps that we know of.
@@ -103,7 +104,7 @@ A weekly job opens an issue when a language has a new version, or drops one. [Ho
 
 ## In one repo: from code to one list
 
-**Planned,** and built for Go, Python and Scala. The CLI measures the languages it finds, and turns the result into one format.
+**Planned,** and built for Go, Python, Scala and TypeScript. The CLI measures the languages it finds, and turns the result into one format.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/one-repo-dark.svg">

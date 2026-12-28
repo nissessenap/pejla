@@ -37,12 +37,14 @@ func (c *corpus) add(language Language, file files.File) error {
 		if !p.IsToken {
 			continue
 		}
-		declares := false
-		if p.Offset >= declared && language.Declares != nil {
+		text, declares := p.Text, false
+		if p.IsProse {
+			text = strings.Join(strings.Fields(text), " ")
+		} else if p.Offset >= declared && language.Declares != nil {
 			declared = p.Offset + language.Declares(code[p.Offset:], p.Column)
 			declares = declared > p.Offset
 		}
-		c.tokens = append(c.tokens, token{c.id(p.Text), p.Line, p.Column, p.LastLine(), declares})
+		c.tokens = append(c.tokens, token{c.id(text), p.Line, p.Column, p.LastLine(), declares})
 	}
 	c.files = append(c.files, span{start, len(c.tokens)})
 	c.tokens = append(c.tokens, token{id: -len(c.files), declares: true})
