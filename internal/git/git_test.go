@@ -2,9 +2,11 @@ package git
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -110,6 +112,80 @@ func TestChanges(t *testing.T) {
 	} {
 		if got := changes[c.file].Touches(c.first, c.last); got != c.want {
 			t.Errorf("%s %d-%d: %v, want %v (%+v)", c.file, c.first, c.last, got, c.want, changes[c.file])
+		}
+	}
+}
+
+// In a git hook, GIT_DIR and others are set. In a linked worktree, git would then take the folder it runs in for the root.
+func TestGitHook(t *testing.T) {
+	dir, git, write := repo(t)
+	if err := os.Mkdir(filepath.Join(dir, "d"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write("a.go", "1\n")
+	write("d/b.go", "1\n")
+	git("add", ".")
+	git("commit", "-qm", "base")
+	linked := filepath.Join(t.TempDir(), "linked")
+	git("worktree", "add", "-q", "-b", "work", linked)
+	if err := os.WriteFile(filepath.Join(linked, "a.go"), []byte("2\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for name, args := range map[string][]string{
+		"commit":             {"-C", linked, "commit", "--allow-empty", "-qam", "x"},
+		"commit --work-tree": {"-C", linked, "--work-tree=.", "commit", "--allow-empty", "-qam", "x"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			setHookEnv(t, dir, func() { git(args...) })
+			root, changes, err := Changes(t.Context(), filepath.Join(linked, "d"), "main", ".go")
+			if err != nil {
+				t.Fatal(err)
+			}
+			want, err := filepath.EvalSymlinks(linked)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, want := fmt.Sprintf("%s %v", root, slices.Collect(maps.Keys(changes))), want+" [a.go]"; got != want {
+				t.Errorf("got %s, want %s", got, want)
+			}
+		})
+	}
+}
+
+// setHookEnv sets what git sets for a pre-commit hook when commit runs.
+func setHookEnv(t *testing.T, dir string, commit func()) {
+	t.Helper()
+	out, hook := filepath.Join(t.TempDir(), "env"), filepath.Join(dir, ".git", "hooks", "pre-commit")
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\nenv | grep '^GIT_[A-Z_]*=' > '"+out+"'\n"), 0o700); err != nil { //nolint:gosec // git runs it
+		t.Fatal(err)
+	}
+	commit()
+	env, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(env), "GIT_DIR=") {
+		t.Fatalf("no GIT_DIR in the hook: %s", env)
+	}
+	for setting := range strings.Lines(string(env)) {
+		key, value, _ := strings.Cut(strings.TrimSpace(setting), "=")
+		t.Setenv(key, value)
+	}
+}
+
+func TestLineBefore(t *testing.T) {
+	dir, git, write := repo(t)
+	write("a", "1\n2\n3\n4\n5\n6\n7\n8\n")
+	git("add", ".")
+	git("commit", "-qm", "base")
+	write("a", "new\nnew\n1\nTWO\n3\n6\n7\nnew\n8\n") // added at the start, changed 2, removed 4 and 5, added before 8
+	_, changes, err := Changes(t.Context(), dir, "main", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for now, before := range map[int]int{3: 1, 5: 3, 6: 6, 7: 7, 9: 8} {
+		if got := changes["a"].LineBefore(now); got != before {
+			t.Errorf("line %d was %d, want %d", now, got, before)
 		}
 	}
 }

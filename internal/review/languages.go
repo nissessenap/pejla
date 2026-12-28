@@ -19,7 +19,6 @@ import (
 type language struct {
 	suffix   string
 	excluded func(name string) bool
-	canHide  func(code []byte) bool
 	// measure gives the report, and why each broken file is not in it.
 	measure func(ctx context.Context, all []files.File) (*format.Report, map[string]error, error)
 
@@ -31,14 +30,14 @@ type language struct {
 
 var languages = []language{
 	{
-		suffix: ".go", excluded: golang.Excluded, canHide: golang.CanHide,
+		suffix: ".go", excluded: golang.Excluded,
 		measure: func(_ context.Context, all []files.File) (*format.Report, map[string]error, error) {
 			return golang.Measure(all)
 		},
 		copies: copies.Go, generated: golang.Generated, acceptsCopies: golang.AcceptsCopies,
 	},
 	{
-		suffix: ".scala", excluded: func(string) bool { return false }, canHide: scala.CanHide,
+		suffix: ".scala", excluded: func(string) bool { return false },
 		measure: scala.Measure,
 		copies:  copies.Scala, generated: func([]byte) bool { return false }, acceptsCopies: scala.AcceptsCopies,
 	},

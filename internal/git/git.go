@@ -18,11 +18,17 @@ import (
 
 // Change is a set of lines in a file, as it is on disk now.
 type Change struct {
-	all bool
-	// ranges are first and last, with line n as 2n. 2n+1 is between line n and the next, where lines were removed.
-	ranges [][2]int
+	all    bool
+	blocks []block // from the top of the file
 	// Old is the git object with the file as it was, or empty for a new file.
 	Old string
+}
+
+// block is some changed lines. from and to are the first and last, with line n as 2n. 2n+1 is between line n and the next,
+// where lines were removed.
+type block struct {
+	from, to int
+	longer   int // how many more lines there are now, or fewer if it's negative
 }
 
 // Touches says if the change has a line from first to last.
@@ -30,12 +36,23 @@ func (c Change) Touches(first, last int) bool {
 	if c.all {
 		return true
 	}
-	for _, r := range c.ranges {
-		if r[0] <= 2*last && r[1] >= 2*first {
+	for _, b := range c.blocks {
+		if b.from <= 2*last && b.to >= 2*first {
 			return true
 		}
 	}
 	return false
+}
+
+// LineBefore gives the number that a line had in the old file. It must be one that the change didn't touch.
+func (c Change) LineBefore(line int) int {
+	before := line
+	for _, b := range c.blocks {
+		if b.to < 2*line {
+			before -= b.longer
+		}
+	}
+	return before
 }
 
 // Changes compares the files on disk with the commit where HEAD left base. It returns the root of the repo,
@@ -274,7 +291,7 @@ var hunkHeader = regexp.MustCompile(`^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@`)
 
 // hunk is one block of changed lines. removed and added count down as its lines are read.
 type hunk struct {
-	from, to       int // as in Change
+	block
 	removed, added int
 }
 
@@ -285,7 +302,7 @@ func newHunk(line string) (hunk, error) {
 	}
 	start, _ := strconv.Atoi(m[2])
 	h := hunk{removed: lineCount(m[1]), added: lineCount(m[3])}
-	h.from, h.to = 2*start, 2*(start+h.added-1)
+	h.block = block{from: 2 * start, to: 2 * (start + h.added - 1), longer: h.added - h.removed}
 	if h.added == 0 { // the removed lines were between start and the next one
 		h.from, h.to = 2*start+1, 2*start+1
 	}
@@ -304,7 +321,7 @@ func lineCount(s string) int {
 func (h *hunk) open() bool { return h.removed > 0 || h.added > 0 }
 
 func (c Change) with(h hunk) Change {
-	c.ranges = append(c.ranges, [2]int{h.from, h.to})
+	c.blocks = append(c.blocks, h.block)
 	return c
 }
 
@@ -379,6 +396,18 @@ func patchName(s string, changes map[string]Change) (string, error) {
 	return name, nil
 }
 
+// otherRepo has the settings that say which repo git uses, whatever folder it runs in. Git sets them for its hooks. In a
+// linked worktree git would then take that folder for the root, and a file in another folder would look deleted.
+var otherRepo = []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"}
+
+// environment is ours without otherRepo, so that git looks for the repo that the folder is in.
+func environment() []string {
+	return slices.DeleteFunc(os.Environ(), func(setting string) bool {
+		name, _, _ := strings.Cut(setting, "=")
+		return slices.Contains(otherRepo, name)
+	})
+}
+
 func run(ctx context.Context, dir string, args ...string) ([]byte, error) {
 	return runWith(ctx, dir, nil, args...)
 }
@@ -390,7 +419,7 @@ func runWith(ctx context.Context, dir string, stdin io.Reader, args ...string) (
 	// GIT_DIFF_OPTS wins over --unified. Without optional locks, git doesn't write to the index. A partial clone
 	// would download what is missing, and pejla makes no network calls. An older git only knows the second of those
 	// settings, which allows no protocol at all. The rest keep * working for files in any folder.
-	cmd.Env = append(os.Environ(), "LC_ALL=C", "GIT_DIFF_OPTS=", "GIT_OPTIONAL_LOCKS=0",
+	cmd.Env = append(environment(), "LC_ALL=C", "GIT_DIFF_OPTS=", "GIT_OPTIONAL_LOCKS=0",
 		"GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=none", "GIT_LITERAL_PATHSPECS=0", "GIT_NOGLOB_PATHSPECS=0",
 		"GIT_GLOB_PATHSPECS=0", "GIT_ICASE_PATHSPECS=0")
 	var stderr bytes.Buffer

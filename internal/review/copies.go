@@ -77,38 +77,50 @@ func addCopies(report *format.Report, root string, names []string) error {
 	return nil
 }
 
-// addTouchedCopies adds the copies with a place that the change touched, and those places first. Any file
-// in the repo can have the other places, so all are read.
-func addTouchedCopies(ctx context.Context, report *format.Report, dir string, changes map[string]git.Change) error {
+// changedCopies looks for copies in the languages that the change touched. Any file in the repo can have the other places,
+// so all are read.
+func changedCopies(ctx context.Context, report *format.Report, dir string, changes map[string]git.Change) (*copied, error) {
 	suffixes := checkedLanguages(changes, report.Skipped)
 	if len(suffixes) == 0 { // nothing that can be a copy was touched
-		return nil
+		return &copied{}, nil
 	}
 	root, names, err := git.Files(ctx, dir, suffixes...)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	found, err := findCopies(root, withoutBroken(names, report))
-	if err != nil {
-		return err
-	}
-	old, err := found.oldVersions(ctx, root, changes)
-	if err != nil {
-		return err
-	}
-	report.Problems = append(report.Problems, found.touched(changes, old)...)
-	addBroken(report, found.broken)
-	return nil
+	return findCopies(root, withoutBroken(names, report))
 }
 
-// touched gives the copies with a place that the change touched. old has the files as they were.
-func (c *copied) touched(changes map[string]git.Change, old map[string]*copyFile) []format.Problem {
+func touches(changes map[string]git.Change, at format.Place) bool {
+	return changes[at.File].Touches(at.NearFirst, at.NearLast)
+}
+
+// untouchedFiles gives the changed files that have a copy which the change didn't touch.
+func (c *copied) untouchedFiles(changes map[string]git.Change) []string {
+	var names []string
+	for _, p := range c.problems {
+		for _, at := range p.Places {
+			if changes[at.File].Old != "" && !touches(changes, at) {
+				names = append(names, at.File)
+			}
+		}
+	}
+	return names
+}
+
+// touched gives the copies with a place that the change touched, or that wasn't listed before it. Those places are first.
+func (c *copied) touched(changes map[string]git.Change, was earlier) []format.Problem {
+	old := map[string]*copyFile{}
+	for _, file := range was.files {
+		old[file.Name] = newCopyFile(file)
+		old[file.Name].unknown = old[file.Name].unknown || was.unknown[file.Name]
+	}
 	touched := func(at format.Place) bool {
-		if changes[at.File].Touches(at.NearFirst, at.NearLast) {
+		if touches(changes, at) {
 			return true
 		}
-		was, ok := old[at.File]
-		return ok && was.hid(at, c.files[at.File])
+		before, ok := old[at.File]
+		return ok && before.hid(at, c.files[at.File])
 	}
 	var problems []format.Problem
 	for _, p := range c.problems {
@@ -137,25 +149,6 @@ func split(places []format.Place, by func(format.Place) bool) (yes, no []format.
 		}
 	}
 	return yes, no
-}
-
-// oldVersions gives the changed files with copies as they were, if something in them could have hidden a copy.
-func (c *copied) oldVersions(ctx context.Context, root string, changes map[string]git.Change) (map[string]*copyFile, error) {
-	var names []string
-	for _, name := range slices.Sorted(maps.Keys(c.files)) {
-		if changes[name].Old != "" {
-			names = append(names, name)
-		}
-	}
-	old, err := oldVersions(ctx, root, changes, names)
-	if err != nil {
-		return nil, err
-	}
-	byName := map[string]*copyFile{}
-	for _, f := range old {
-		byName[f.Name] = newCopyFile(f)
-	}
-	return byName, nil
 }
 
 func readFiles(rootDir string, names []string) ([]files.File, []format.Skipped, error) {

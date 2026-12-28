@@ -2,14 +2,12 @@
 package scala
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"maps"
 	"regexp"
 	"slices"
 
-	"github.com/NissesSenap/pejla/internal/accept"
 	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/limits"
@@ -132,9 +130,4 @@ func (r *result) place(f function, rule string) (format.Place, error) {
 		return place, fmt.Errorf("line %d: Scalafix didn't report %s %d, and no comment accepts it", f.FirstLine, rule, f.Values[rule])
 	}
 	return place, nil
-}
-
-// CanHide is a fast check for comments and annotations that can accept a problem.
-func CanHide(code []byte) bool {
-	return slices.ContainsFunc([]string{"scalafix:", "SuppressWarnings", accept.Word}, func(s string) bool { return bytes.Contains(code, []byte(s)) })
 }
