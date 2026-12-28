@@ -62,13 +62,8 @@ func migrate(ctx context.Context, tx pgx.Tx, local bool) error {
 	if err != nil {
 		return err
 	}
-	if done > len(files) {
-		return errors.New("a newer pejla has changed it. Update the server")
-	}
-	if done > 0 { // before anything is changed
-		if err := checkLocal(ctx, tx, local); err != nil {
-			return err
-		}
+	if err := checkBefore(ctx, tx, done, len(files), local); err != nil {
+		return err
 	}
 	for i, file := range files[done:] {
 		if err := apply(ctx, tx, done+i+1, file.Name()); err != nil {
@@ -78,8 +73,15 @@ func migrate(ctx context.Context, tx pgx.Tx, local bool) error {
 	return nil
 }
 
-// checkLocal gives an error if the database has repos from the other kind of server. A local one gives them IDs below zero.
-func checkLocal(ctx context.Context, tx pgx.Tx, local bool) error {
+// checkBefore gives an error if this server must not change the database: it has a newer version of the tables, or repos from
+// the other kind of server. A local one gives them IDs below zero.
+func checkBefore(ctx context.Context, tx pgx.Tx, done, known int, local bool) error {
+	if done > known {
+		return errors.New("a newer pejla has changed it. Update the server")
+	}
+	if done == 0 { // it's new
+		return nil
+	}
 	var other bool
 	if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM repos WHERE (id < 0) <> $1)", local).Scan(&other); err != nil {
 		return err
