@@ -108,7 +108,7 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 - **Nesting counts from the start of the function,** not from an `if` around it.
 - **Matching a function with an older version,** when its lines can have changed, uses file, name and `parameters`. If those are equal, as for two `init` in one Go file, their order decides.
 - **A function without a name has `""`,** and adds nothing to the names of those inside it. No `function` at all means that the place is not in one that is listed.
-- **Skipped files are listed,** with the reason `generated`, `excluded` or `broken`.
+- **Skipped files are listed,** with the reason `generated`, `excluded` or `broken`. `excluded` is for links, for what pejla never reads in that language, and for what [the repo leaves out](guide.md#leave-out-files).
 - **`broken`** is a file that can't be parsed or measured, or that couldn't be compared with others to find copied code. So it can have problems that aren't listed, though some of its functions can be.
   It is always an error too, which says why. The format doesn't, as that text can contain code. A report with such a file is not complete, so it must not be sent to the server.
   A file that can't be opened, or is missing on disk, gives no report at all.
@@ -159,7 +159,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
   Generated files are measured, as Scala has no fixed text that says so. Code directly in a class or object is not measured.
 - **XML in Scala:** when pejla looks for copied code, `//` and `/*` in the text of an XML literal are read as comments. The rest of the line, or all up to the next `*/`, is then not seen, and with a `/*` that never ends the file is `broken`. So it is with strings inside the code of other strings, more than 8 deep.
 - **Files that `--base` misses in Go:** those marked `assume-unchanged` or `skip-worktree` in git.
-- **Files moved out of `vendor` or `testdata`** with `git mv`: `--base` only sees the lines that changed, though none of the file was checked before.
+- **Files moved out of `vendor`, `testdata` or a folder that [the repo leaves out](guide.md#leave-out-files)** with `git mv`: `--base` only sees the lines that changed, though none of the file was checked before. It's the same when `.pejla.yml` no longer leaves out a file.
 - **Files that `--all` gets wrong in Go:** a folder with files marked like that, and then replaced by a link to another folder, is listed twice. Code in a folder that git still has as a submodule is left out.
 - **Go functions kept in a variable** (`var run = func() {...}`) only get `nesting` and `conditional`, as revive doesn't measure the rest. Functions inside another
   value, such as `&cobra.Command{Run: func() {...}}`, are not listed. Their `nesting` and `conditional` problems are, without `function` and with the lines of the inner one, so

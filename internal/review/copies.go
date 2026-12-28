@@ -11,6 +11,7 @@ import (
 	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/git"
+	"github.com/NissesSenap/pejla/internal/settings"
 )
 
 // copied has the copied code in some files, and by name those that it is in.
@@ -145,13 +146,18 @@ func split(places []format.Place, by func(format.Place) bool) (yes, no []format.
 	return yes, no
 }
 
+// readFiles reads the files on disk, and those that the settings there exclude are skipped.
 func readFiles(rootDir string, names []string) ([]files.File, []format.Skipped, error) {
 	root, err := os.OpenRoot(rootDir)
 	if err != nil {
 		return nil, nil, err
 	}
 	defer root.Close()
-	return files.Read(root, names, func(name string) bool { return languageOf(name).excluded(name) })
+	chosen, err := settings.Read(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	return files.Read(root, names, func(name string) bool { return isExcluded(name, chosen) })
 }
 
 // copyFile answers questions about the copies in a file, and is only parsed once.

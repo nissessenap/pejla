@@ -210,3 +210,28 @@ func TestParseLogErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestReadFromCommit(t *testing.T) {
+	dir, git, write := repo(t)
+	write("a.go", "old\n")
+	write("empty", "")
+	if err := os.Symlink("a.go", filepath.Join(dir, "link")); err != nil {
+		t.Fatal(err)
+	}
+	git("add", ".")
+	git("commit", "-qm", "base")
+	write("a.go", "on disk\n")
+	write("new", "on disk\n")
+	commit, err := Head(t.Context(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"a.go": "old\n", "empty": "", "new": "", "*.go": ""} {
+		if got, err := commit.Read(t.Context(), name); err != nil || string(got) != want {
+			t.Errorf("%s: %q %v", name, got, err)
+		}
+	}
+	if got, err := commit.Read(t.Context(), "link"); err == nil {
+		t.Errorf("a link: %q", got)
+	}
+}

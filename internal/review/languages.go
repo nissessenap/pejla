@@ -13,6 +13,7 @@ import (
 	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/golang"
 	"github.com/NissesSenap/pejla/internal/scala"
+	"github.com/NissesSenap/pejla/internal/settings"
 )
 
 // language is how to check the files with one suffix.
@@ -54,6 +55,11 @@ func suffixes() []string {
 // languageOf is only for files that git listed by their suffix.
 func languageOf(name string) language {
 	return languages[slices.Index(suffixes(), path.Ext(name))]
+}
+
+// isExcluded says if a file is never read, because of its language or what the repo has chosen.
+func isExcluded(name string, chosen settings.Settings) bool {
+	return languageOf(name).excluded(name) || chosen.Excludes(name)
 }
 
 // measureFiles gives one report for all languages.

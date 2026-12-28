@@ -55,6 +55,26 @@ func Head(ctx context.Context, dir string, suffixes ...string) (*Commit, error) 
 	return &Commit{Root: root, ID: id, Time: time.Unix(unix, 0).UTC(), Files: files}, err
 }
 
+// Read gives the content of one file in the commit, or nothing if it isn't there. A symbolic link is an error.
+func (c *Commit) Read(ctx context.Context, name string) ([]byte, error) {
+	tree, err := run(ctx, c.Root, "ls-tree", "-z", "--full-tree", "--end-of-options", c.ID, "--", name)
+	if err != nil {
+		return nil, err
+	}
+	found, err := parseTree(string(tree), []string{name})
+	if err != nil || len(found) == 0 {
+		return nil, err
+	}
+	if found[0].Link {
+		return nil, fmt.Errorf("%s is not a regular file", name)
+	}
+	codes, err := Read(ctx, c.Root, []string{found[0].Object})
+	if err != nil {
+		return nil, err
+	}
+	return codes[0], nil
+}
+
 func parseTree(tree string, suffixes []string) ([]CommitFile, error) {
 	var files []CommitFile
 	for entry := range strings.SplitSeq(strings.TrimSuffix(tree, "\x00"), "\x00") {
