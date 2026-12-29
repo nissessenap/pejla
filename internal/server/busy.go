@@ -35,6 +35,7 @@ type busyFile struct {
 	R               float64 // in pixels
 	Hot             bool
 	Number          int // on the map, or 0
+	NumberDown      int // from the middle of the circle, in pixels
 }
 
 // busyOf gives nil without files. They come with those that change most first, and the ones to point out must be last to be on top.
@@ -67,8 +68,23 @@ func busyOf(repo int64, files []score.Measured, toFix []score.File) *busy {
 	}
 	shown := min(mostOnMap, len(b.Files))
 	b.Hidden = len(b.Files) - shown
+	keepApart(last)
 	b.Files = append(b.Files[:shown], last...)
 	return b
+}
+
+// keepApart moves a number up if it would be on top of another one, as files can have the same commits and score.
+func keepApart(files []busyFile) {
+	const wide, high, up = 5, 5, 17 // the first two in percent
+	for i := range files {
+		f := &files[i]
+		f.NumberDown = 5 // to the middle of the text
+		for _, other := range files[:i] {
+			if other.Number > 0 && math.Abs(other.X-f.X) < wide && math.Abs(other.Y-f.Y) < high {
+				f.NumberDown = min(f.NumberDown, other.NumberDown-up)
+			}
+		}
+	}
 }
 
 // isBad goes by the score as it is shown, as 3.99 is shown as 4.0.

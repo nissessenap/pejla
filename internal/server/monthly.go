@@ -3,6 +3,7 @@ package server
 import (
 	"time"
 
+	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/score"
 	"github.com/NissesSenap/pejla/internal/store"
 )
@@ -43,7 +44,7 @@ func monthlyOf(reports []store.Month) *monthly {
 	m := &monthly{}
 	mostNew, mostGone := 0, 0
 	for i, r := range reports[1:] {
-		m.skipTo(r.Time)
+		m.skipTo(reports[i].Time, r.Time)
 		added, gone := score.Changes(reports[i].Problems, r.Problems)
 		m.Months = append(m.Months, month{Name: r.Time.UTC().Format("Jan"), Long: r.Time.UTC().Format("January 2006"), New: added, Gone: gone})
 		m.New, m.Gone = m.New+added, m.Gone+gone
@@ -53,16 +54,10 @@ func monthlyOf(reports []store.Month) *monthly {
 	return m
 }
 
-// skipTo adds the months without a report before this one.
-func (m *monthly) skipTo(next time.Time) {
-	if len(m.Months) == 0 {
-		return
-	}
-	last, err := time.Parse("January 2006", m.Months[len(m.Months)-1].Long)
-	if err != nil {
-		return
-	}
-	for t := last.AddDate(0, 1, 0); t.Format("2006-01") < next.UTC().Format("2006-01"); t = t.AddDate(0, 1, 0) {
+// skipTo adds the months without a report between two others.
+func (m *monthly) skipTo(before, next time.Time) {
+	before, next = before.UTC(), next.UTC()
+	for t := time.Date(before.Year(), before.Month()+1, 1, 0, 0, 0, 0, time.UTC); t.Format(format.Month) < next.Format(format.Month); t = t.AddDate(0, 1, 0) {
 		m.Months = append(m.Months, month{Name: t.Format("Jan"), Long: t.Format("January 2006"), None: true})
 	}
 }

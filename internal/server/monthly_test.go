@@ -39,6 +39,16 @@ December 2026: 0 new 0 high from 128, 0 gone 0 high, none false, odd false`; got
 	}
 }
 
+func TestMonthlyWithGapAfterFirst(t *testing.T) {
+	got := ""
+	for _, at := range monthlyOf([]store.Month{in(9), in(12, "a")}).Months {
+		got += fmt.Sprintf("%s %d %t, ", at.Name, at.New, at.None)
+	}
+	if got != "Oct 0 true, Nov 0 true, Dec 1 false, " {
+		t.Errorf("got %s", got)
+	}
+}
+
 func TestMonthlyOverNewYear(t *testing.T) {
 	first, last := in(11), in(1)
 	last.Time = last.Time.AddDate(1, 0, 0)

@@ -34,6 +34,14 @@ quiet.go 1.0 at 48.1 100, hot false, number 1`; got != want {
 	}
 }
 
+func TestNumbersApart(t *testing.T) {
+	files := []busyFile{{Number: 3, X: 13, Y: 87}, {X: 13, Y: 87}, {Number: 4, X: 13, Y: 86}, {Number: 1, X: 14, Y: 86}, {Number: 2, X: 50, Y: 86}}
+	keepApart(files)
+	if files[0].NumberDown != 5 || files[2].NumberDown != -12 || files[3].NumberDown != -29 || files[4].NumberDown != 5 {
+		t.Errorf("got %+v", files)
+	}
+}
+
 func TestBusyOfTooManyFiles(t *testing.T) {
 	files := []score.Measured{}
 	for i := range mostOnMap + 2 {

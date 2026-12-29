@@ -299,7 +299,7 @@ They are on a repo's page, below the map, and need nothing more from the repos.
   - A problem is the same if it has the same rule in the same function. It can have got better or worse. A function or file that gets a new name counts as both new and gone.
   - A problem that comes and goes within a month isn't seen. A month without a report has no bars, and the next one has its changes.
   - Accepted problems count, as they do in the score, and tests don't. A new version of pejla can find other problems, which then look new.
-- **Bad and busy files** has each file by its [score](#one-file) and its commits in 12 months. The marked corner is for a score below 4 and at least 26 commits, or one every other week. Those are guesses. It shows at most 1,000 files, and leaves out those that change least.
+- **Bad and busy files** has each file by its [score](#one-file) and its commits in 12 months. The marked corner is for a score below 4 and at least 26 commits, or one every other week. Those are guesses. At most 1,000 other files are shown, and those that change least are left out.
 - **How much of the work is in bad files** compares how many files have a low score with how many of the changes they get. A commit counts once for each file in it.
 - **The score in each category** has one line for each, all with the same scale. A category that wasn't measured in the first report has no line.
 

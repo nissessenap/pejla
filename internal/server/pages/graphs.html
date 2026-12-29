@@ -26,19 +26,19 @@
 <p class="intro">Each circle is a file. Further down is a lower score, and further right is more commits. The marked corner is for a score below {{.Bad}} and at least {{.Busy}} commits, where a fix helps most. The numbers are the same as on the map.</p>
 <div class="chart tall">
 <div class="ticks"><span>10</span><span>7</span><span>4</span><span>1</span></div>
-<svg class="scatter" role="group" aria-label="Files by commits and score. The table under the map has the same numbers.">
+<svg class="scatter" role="group" aria-label="Files by commits and score.">
 <rect class="corner" x="{{.CornerX}}%" y="{{.CornerY}}%" width="{{.CornerW}}%" height="{{.CornerH}}%"/>
 <line x1="0" x2="100%" y1="0" y2="0"/><line x1="0" x2="100%" y1="33.3%" y2="33.3%"/><line x1="0" x2="100%" y1="66.7%" y2="66.7%"/><line x1="0" x2="100%" y1="100%" y2="100%"/>
 {{range .Files}}<a href="{{.To}}" tabindex="-1"><circle{{if .Hot}} class="hot"{{else if .Number}} class="numbered"{{end}} cx="{{.X}}%" cy="{{.Y}}%" r="{{.R}}"><title>{{.Name}}: score {{.Score}}, {{.Commits}} {{if eq .Commits 1}}commit{{else}}commits{{end}}</title></circle></a>
-{{end}}{{range .Files}}{{if .Number}}<text x="{{.X}}%" y="{{.Y}}%" dy="5">{{.Number}}</text>{{end}}{{end}}</svg>
+{{end}}{{range .Files}}{{if .Number}}<text x="{{.X}}%" y="{{.Y}}%" dy="{{.NumberDown}}">{{.Number}}</text>{{end}}{{end}}</svg>
 <div class="ends"><span>0</span><span>Commits in 12 months</span><span>{{.Most}}</span></div>
 </div>
-{{if .Hidden}}<p class="intro">{{.Hidden}} files that change less are left out.</p>
+{{if .Hidden}}<p class="intro">{{.Hidden}} {{if eq .Hidden 1}}file that changes less is{{else}}files that change less are{{end}} left out.</p>
 {{end}}</section>
 {{end}}
 {{define "shares"}}<section>
 <h3>How much of the work is in bad files</h3>
-<p class="intro">{{if eq (index .Bands 0).Files 0}}No file has a score below 4.{{else}}{{.Few}} of the files have a score below 4, and they get {{.Changes}} of the changes.{{end}} A commit counts once for each file that it changes.</p>
+<p class="intro">{{if eq (index .Bands 0).Files 0}}No file has a score below 4.{{else}}Of the files, {{.Few}} have a score below 4, and they get {{.Changes}} of the changes.{{end}} A commit counts once for each file that it changes.</p>
 {{range .Bars}}<p class="bar-name">{{.Name}}</p>
 <svg class="share" height="56" role="presentation">{{range .Parts}}<rect class="share-{{.Level}}" x="{{.X}}%" width="{{.Width}}%" height="56"/>{{if .Text}}<text class="on-{{.Level}}" x="{{.X}}%" dx="6" y="34">{{.Text}}</text>{{end}}{{end}}</svg>
 {{end}}<div class="wide"><table class="bands">
