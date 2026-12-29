@@ -33,6 +33,8 @@ pejla version writes which version this is.
 Both kinds of review read the files on disk, also those not yet added to git. --base compares them with the commit where HEAD left <ref>.
 Copied code and similar functions are listed with --base if the change touched one of them.
 
+A file called .pejla.yml in the root of the repo can leave out files and change the limits. See docs/guide.md.
+
 Exit code: 0, or 1 for problems with --fail, or 2 when something could not be checked.
 If a file that it looks at can't be parsed, the others are still reviewed, but the exit code is then always 2.
 

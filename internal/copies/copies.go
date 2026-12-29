@@ -10,13 +10,11 @@ import (
 
 	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
+	"github.com/NissesSenap/pejla/internal/limits"
 )
 
-// A copy is a problem from this many lines and tokens. See docs/reference/counting-rules.md.
-const (
-	MinLines  = 10
-	minTokens = 75
-)
+// minTokens is how many a copy has at least, whatever the limit for its lines is. See docs/reference/counting-rules.md.
+const minTokens = 75
 
 // fewTokens is about how much two unrelated functions can have in common at the start, such as func (s *Server).
 const fewTokens = 6
@@ -26,9 +24,10 @@ const fewTokens = 6
 // yet, as that is up to each language. A file with a string or comment that never ends is not compared with the others, but
 // in broken, with the reason.
 //
-// After them come the functions that are similar, but not copies. functions has all in each file, by its name.
-func Find(language Language, all []files.File, functions map[string][]format.Function) (problems []format.Problem, broken map[string]error) {
-	c := &corpus{ids: map[string]int{}}
+// After them come the functions that are similar, but not copies. functions has all in each file, by its name. chosen is limits.Copies, with what the repo
+// has changed.
+func Find(language Language, all []files.File, functions map[string][]format.Function, chosen []limits.Limit) (problems []format.Problem, broken map[string]error) {
+	c := &corpus{ids: map[string]int{}, minLines: limits.Of(chosen, format.Copy), leastSimilar: percent(limits.Of(chosen, format.Similar))}
 	broken = map[string]error{}
 	var added []files.File
 	for some := range slices.Chunk(all, readAtOnce) {
@@ -42,7 +41,7 @@ func Find(language Language, all []files.File, functions map[string][]format.Fun
 		}
 	}
 	// addTo can leave out the only place that had enough lines.
-	groups := slices.DeleteFunc(c.group(c.repeats()), func(places []*member) bool { return c.longest(places) < MinLines || len(places) < 2 })
+	groups := slices.DeleteFunc(c.group(c.repeats()), func(places []*member) bool { return c.longest(places) < c.minLines || len(places) < 2 })
 	similar := c.similar(added, functions, groups) // first, as it can make what is near the copies larger
 	for _, places := range groups {
 		problems = append(problems, c.problem(added, places))
@@ -252,7 +251,7 @@ func (c *corpus) bigEnough(r repeat) bool {
 	if r.length < minTokens || len(apart(r.starts, r.length)) < 2 {
 		return false
 	}
-	return slices.ContainsFunc(r.starts, func(start int) bool { return c.lines(span{start, start + r.length}) >= MinLines })
+	return slices.ContainsFunc(r.starts, func(start int) bool { return c.lines(span{start, start + r.length}) >= c.minLines })
 }
 
 // lines counts all lines from the first to the last, also blank ones and comments.
@@ -360,7 +359,7 @@ func (c *corpus) longest(places []*member) int {
 
 func (c *corpus) problem(all []files.File, places []*member) format.Problem {
 	slices.SortFunc(places, func(a, b *member) int { return cmp.Compare(a.start, b.start) })
-	p := format.Problem{Rule: format.Copy, Value: c.longest(places), Limit: MinLines, Linter: "pejla"}
+	p := format.Problem{Rule: format.Copy, Value: c.longest(places), Limit: c.minLines, Linter: "pejla"}
 	for _, place := range places {
 		first, last := c.tokens[place.start], c.tokens[place.end-1]
 		p.Places = append(p.Places, format.Place{

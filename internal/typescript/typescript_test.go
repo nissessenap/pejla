@@ -19,7 +19,7 @@ import (
 
 func measureFile(t *testing.T, name, code string) *format.Report {
 	t.Helper()
-	report, broken, err := Language.Measure(t.Context(), []files.File{{Name: name, Code: []byte(code)}})
+	report, broken, err := Language.Measure(t.Context(), []files.File{{Name: name, Code: []byte(code)}}, nil)
 	if err != nil || len(broken) > 0 {
 		t.Fatalf("%v %v in %s", err, broken, code)
 	}
@@ -300,7 +300,7 @@ func TestBroken(t *testing.T) {
 		"a\n\xff\xfe":                 "UTF-8",
 	} {
 		all := []files.File{{Name: "a.ts", Code: []byte(code)}, {Name: "b.ts", Code: []byte("const f = <T>(a) => <b>a\r\n")}}
-		report, broken, err := Language.Measure(t.Context(), all)
+		report, broken, err := Language.Measure(t.Context(), all, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -316,7 +316,7 @@ func TestBroken(t *testing.T) {
 func TestStops(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, _, err := Language.Measure(ctx, []files.File{{Name: "a.ts"}}); !errors.Is(err, context.Canceled) {
+	if _, _, err := Language.Measure(ctx, []files.File{{Name: "a.ts"}}, nil); !errors.Is(err, context.Canceled) {
 		t.Errorf("got %v", err)
 	}
 }

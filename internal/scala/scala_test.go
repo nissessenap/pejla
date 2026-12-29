@@ -17,7 +17,7 @@ import (
 
 func measureCode(t *testing.T, code string) *format.Report {
 	t.Helper()
-	report, broken, err := Language.Measure(t.Context(), []files.File{{Name: "a.scala", Code: []byte(code)}})
+	report, broken, err := Language.Measure(t.Context(), []files.File{{Name: "a.scala", Code: []byte(code)}}, nil)
 	if err != nil || len(broken) > 0 {
 		t.Fatalf("%v %v in %s", err, broken, code)
 	}
@@ -314,7 +314,7 @@ func TestBroken(t *testing.T) {
 		"def f = 1\n\xff\xfe":                   "a.scala: ",
 	} {
 		all := []files.File{{Name: "a.scala", Code: []byte(code)}, {Name: "b.scala", Code: []byte("def g = 1\r\n")}}
-		report, broken, err := Language.Measure(t.Context(), all)
+		report, broken, err := Language.Measure(t.Context(), all, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -330,13 +330,13 @@ func TestBroken(t *testing.T) {
 func TestStops(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, _, err := Language.Measure(ctx, []files.File{{Name: "a.scala"}}); !errors.Is(err, context.Canceled) {
+	if _, _, err := Language.Measure(ctx, []files.File{{Name: "a.scala"}}, nil); !errors.Is(err, context.Canceled) {
 		t.Errorf("got %v", err)
 	}
 }
 
 func TestNoFiles(t *testing.T) {
-	if report, _, err := Language.Measure(t.Context(), nil); err != nil || len(report.Linters) > 0 {
+	if report, _, err := Language.Measure(t.Context(), nil, nil); err != nil || len(report.Linters) > 0 {
 		t.Errorf("%v %v", report, err)
 	}
 	if got := measureCode(t, "").Linters; len(got) != 1 || got[0].Name != Language.Parser || got[0].Version == "" {

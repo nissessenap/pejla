@@ -14,7 +14,7 @@ import (
 
 func measureCode(t *testing.T, code string) *format.Report {
 	t.Helper()
-	report, broken, err := Language.Measure(t.Context(), []files.File{{Name: "a.py", Code: []byte(code)}})
+	report, broken, err := Language.Measure(t.Context(), []files.File{{Name: "a.py", Code: []byte(code)}}, nil)
 	if err != nil || len(broken) > 0 {
 		t.Fatalf("%v %v in %s", err, broken, code)
 	}
@@ -214,7 +214,7 @@ func TestAcceptsCopies(t *testing.T) {
 		"def f():\n  a\n" + strings.Repeat("b\n", 4): false,
 	} {
 		file := files.File{Name: "a.py", Code: []byte("# pejla:accept copy; twin\n" + code)}
-		accepted, err := Language.AcceptsCopies(file)
+		accepted, err := Language.AcceptsCopies(file, 10)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -331,7 +331,7 @@ func TestBroken(t *testing.T) {
 		"<<<<<<< HEAD\na = 1\n=======\n>>>>>>> b": "a.py: ",
 	} {
 		all := []files.File{{Name: "a.py", Code: []byte(code)}, {Name: "b.py", Code: []byte("def g(): pass\r\n")}}
-		report, broken, err := Language.Measure(t.Context(), all)
+		report, broken, err := Language.Measure(t.Context(), all, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -371,7 +371,7 @@ func TestValid(t *testing.T) {
 }
 
 func TestNoFiles(t *testing.T) {
-	if report, _, err := Language.Measure(t.Context(), nil); err != nil || len(report.Linters) > 0 {
+	if report, _, err := Language.Measure(t.Context(), nil, nil); err != nil || len(report.Linters) > 0 {
 		t.Errorf("%v %v", report, err)
 	}
 	if got := measureCode(t, "").Linters; len(got) != 1 || got[0].Name != "tree-sitter-python" || got[0].Version == "" {
@@ -397,7 +397,7 @@ func TestLongExpression(t *testing.T) {
 // A comment on a function inside another one says nothing about the outer one, also when that is mostly the inner one.
 func TestSimilarAccepted(t *testing.T) {
 	file := files.File{Name: "a.py", Code: []byte("def f():\n    # pejla:accept similar; twin\n    def g():\n" + strings.Repeat("        a\n", 20) + "    return g\n")}
-	accepted, err := Language.AcceptsCopies(file)
+	accepted, err := Language.AcceptsCopies(file, 10)
 	if err != nil {
 		t.Fatal(err)
 	}

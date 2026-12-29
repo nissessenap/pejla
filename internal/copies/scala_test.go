@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/NissesSenap/pejla/internal/files"
+	"github.com/NissesSenap/pejla/internal/limits"
 )
 
 func TestScalaTokens(t *testing.T) {
@@ -75,7 +76,7 @@ func TestScalaDeclarations(t *testing.T) {
 // copyEndsAt looks for one copy in the code with two names.
 func copyEndsAt(t *testing.T, language Language, line int, code func(name string) string) {
 	t.Helper()
-	problems, broken := Find(language, []files.File{{Name: "a", Code: []byte(code("a"))}, {Name: "b", Code: []byte(code("b"))}}, nil)
+	problems, broken := Find(language, []files.File{{Name: "a", Code: []byte(code("a"))}, {Name: "b", Code: []byte(code("b"))}}, nil, limits.Copies)
 	if len(broken) > 0 {
 		t.Fatal(broken)
 	}
@@ -90,7 +91,7 @@ func TestScalaLocalFunction(t *testing.T) {
 	for _, name := range []string{"a", "b"} {
 		all = append(all, files.File{Name: name, Code: []byte("def " + name + " = {\n" + block("y", 5, 40) + "  def local = {\n" + block("x", 10, 75) + "  }\n}\n")})
 	}
-	problems, broken := Find(Scala, all, nil)
+	problems, broken := Find(Scala, all, nil, limits.Copies)
 	if len(broken) > 0 {
 		t.Fatal(broken)
 	}

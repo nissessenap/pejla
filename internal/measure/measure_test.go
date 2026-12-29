@@ -33,7 +33,7 @@ func manyFiles() []files.File {
 
 // The files are read at the same time, but must be in the report in the order that they came.
 func TestOrder(t *testing.T) {
-	report, broken, err := numbered.Measure(t.Context(), manyFiles())
+	report, broken, err := numbered.Measure(t.Context(), manyFiles(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestOrder(t *testing.T) {
 func TestStopped(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())
 	stop()
-	if _, _, err := numbered.Measure(ctx, manyFiles()); !errors.Is(err, context.Canceled) {
+	if _, _, err := numbered.Measure(ctx, manyFiles(), nil); !errors.Is(err, context.Canceled) {
 		t.Errorf("got %v", err)
 	}
 }

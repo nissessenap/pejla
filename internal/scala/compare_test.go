@@ -146,7 +146,7 @@ func compare(t *testing.T, all []files.File, known map[string]string) (onlyUs in
 // pejla gives what we count in each file, and which lines have code.
 func pejla(t *testing.T, all []files.File) (map[string][]listed, map[string]map[int]bool, map[string]error) {
 	t.Helper()
-	report, broken, err := Language.Measure(t.Context(), all)
+	report, broken, err := Language.Measure(t.Context(), all, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -233,6 +233,26 @@ exclude:
 
 For a single function, [accept the problem](#accept-a-problem) instead, so that new ones in the same file are still found.
 
+## Change the limits
+
+The same file can change the limits of [the rules](format.md#rule-names), for every language in the repo:
+
+```yaml
+limits:
+  length: 100    # lines in a function
+  conditional: 4 # && and || in one expression
+  similar: 85    # percent
+```
+
+- **Only write those that you change.** The others follow pejla, and [differ a little between languages](reference/counting-rules.md#limits).
+- **The limit is the first value that is a problem,** so `arguments: 6` allows 5.
+- **`similar`** goes from 50 to 100. Low values take longer: with 50, `review --all` in Angular took a minute instead of 10 seconds. **`copy`** is lines, also for how long similar functions must be. Both rules still need about 75 words and signs, so a lower `copy` only finds code with long lines.
+- **`cognitive` can't be set,** as pejla has no limit for it yet. Nor does a limit for `file-length` do anything in Scala, where files aren't measured.
+- **It works the same in `review` and `report`,** and `report` reads the file from the last commit. [The score](server.md) is counted with your limits, so higher ones give a better score without better code.
+- **After you lower a limit,** `--base` still only lists problems in what you touched: a function, the lines of a copy, or a file for other problems outside functions. Use `--all` to see the others.
+
+For one function that is fine as it is, [accept the problem](#accept-a-problem) instead.
+
 ## In CI
 
 For GitHub Actions, save this as `.github/workflows/pejla.yml`:

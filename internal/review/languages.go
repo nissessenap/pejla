@@ -10,6 +10,7 @@ import (
 	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/golang"
+	"github.com/NissesSenap/pejla/internal/limits"
 	"github.com/NissesSenap/pejla/internal/python"
 	"github.com/NissesSenap/pejla/internal/scala"
 	"github.com/NissesSenap/pejla/internal/settings"
@@ -22,23 +23,27 @@ type language struct {
 	suffixes []string
 	excluded func(name string) bool
 	// measure gives the report, and why each broken file is not in it.
-	measure func(ctx context.Context, all []files.File) (*format.Report, map[string]error, error)
+	measure func(ctx context.Context, all []files.File, changed limits.Changed) (*format.Report, map[string]error, error)
 
 	copies copies.Language
 	// functions gives all in a file, without their values.
 	functions func(file files.File) ([]format.Function, error)
 	generated func(code []byte) bool
-	// acceptsCopies gives what says why lines in the file are accepted as a copy, or an error if that can't be known.
-	acceptsCopies func(file files.File) (func(rule string, first, last int) *format.Accepted, error)
+	// acceptsCopies gives what says why lines in the file are accepted as a copy, or an error if that can't be known. A copy is a problem from
+	// copyLimit lines.
+	acceptsCopies func(file files.File, copyLimit int) (func(rule string, first, last int) *format.Accepted, error)
 }
 
 var languages = []language{
 	{
 		suffixes: []string{".go"}, excluded: golang.Excluded,
-		measure: func(_ context.Context, all []files.File) (*format.Report, map[string]error, error) {
-			return golang.Measure(all)
+		measure: func(_ context.Context, all []files.File, changed limits.Changed) (*format.Report, map[string]error, error) {
+			return golang.Measure(all, changed)
 		},
-		copies: copies.Go, functions: golang.Functions, generated: golang.Generated, acceptsCopies: golang.AcceptsCopies,
+		copies: copies.Go, functions: golang.Functions, generated: golang.Generated,
+		acceptsCopies: func(file files.File, _ int) (func(rule string, first, last int) *format.Accepted, error) {
+			return golang.AcceptsCopies(file) // where every declaration needs a comment, however short
+		},
 	},
 	{
 		suffixes: []string{".py"}, excluded: func(string) bool { return false },
@@ -83,11 +88,11 @@ func isExcluded(name string, chosen settings.Settings) bool {
 }
 
 // measureFiles gives one report for all languages.
-func measureFiles(ctx context.Context, all []files.File) (*format.Report, map[string]error, error) {
+func measureFiles(ctx context.Context, all []files.File, changed limits.Changed) (*format.Report, map[string]error, error) {
 	report := format.NewReport()
 	broken := map[string]error{}
 	for _, l := range languages {
-		part, bad, err := l.measure(ctx, l.filesOf(all))
+		part, bad, err := l.measure(ctx, l.filesOf(all), changed)
 		if err != nil {
 			return nil, nil, err
 		}

@@ -11,6 +11,7 @@ import (
 	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/git"
+	"github.com/NissesSenap/pejla/internal/limits"
 )
 
 // All measures every file in the languages we know on disk in the repo that dir is in. Files that are broken don't stop it, but are in
@@ -20,27 +21,27 @@ func All(ctx context.Context, dir string) (*format.Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	read, skipped, err := readFiles(root, names)
+	from, err := readFiles(root, names)
 	if err != nil {
 		return nil, err
 	}
-	return whole(ctx, read, skipped)
+	return whole(ctx, from)
 }
 
 // whole measures all files in a repo. It is an error if there is nothing to measure, as that would look healthy.
-func whole(ctx context.Context, read []files.File, skipped []format.Skipped) (*format.Report, error) {
-	all := len(read) + len(skipped)
+func whole(ctx context.Context, from sources) (*format.Report, error) {
+	all := len(from.read) + len(from.skipped)
 	if all == 0 {
 		return nil, errors.New("found no Go, Python, Scala or TypeScript files, and pejla checks nothing else yet")
 	}
-	report, err := measure(ctx, read, skipped)
+	report, err := measure(ctx, from)
 	if err != nil {
 		return nil, err
 	}
 	if !slices.ContainsFunc(report.Skipped, isBroken) && len(report.Skipped) == all {
 		return nil, errors.New("all files are generated or excluded, so nothing was checked")
 	}
-	addCopies(report, read)
+	addCopies(report, from.read, from.limits)
 	return report, nil
 }
 
@@ -52,11 +53,11 @@ func Run(ctx context.Context, dir, base string) (*format.Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	read, skipped, err := readFiles(root, slices.Sorted(maps.Keys(changes)))
+	from, err := readFiles(root, slices.Sorted(maps.Keys(changes)))
 	if err != nil {
 		return nil, err
 	}
-	report, err := measure(ctx, read, skipped)
+	report, err := measure(ctx, from)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +76,7 @@ func Run(ctx context.Context, dir, base string) (*format.Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	was, err := measureOld(ctx, old)
+	was, err := measureOld(ctx, old, from.limits)
 	if err != nil {
 		return nil, err
 	}
@@ -96,13 +97,13 @@ func keep(report *format.Report, touched map[place]bool) {
 	})
 }
 
-// measure gives a report where a file that can't be parsed or measured is listed as broken. skipped are those that were not read.
-func measure(ctx context.Context, read []files.File, skipped []format.Skipped) (*format.Report, error) {
-	report, broken, err := measureFiles(ctx, read)
+// measure gives a report where a file that can't be parsed or measured is listed as broken.
+func measure(ctx context.Context, from sources) (*format.Report, error) {
+	report, broken, err := measureFiles(ctx, from.read, from.limits)
 	if err != nil {
 		return nil, err
 	}
-	report.Skipped = append(report.Skipped, skipped...)
+	report.Skipped = append(report.Skipped, from.skipped...)
 	addBroken(report, broken)
 	return report, nil
 }
@@ -190,11 +191,12 @@ func readOld(ctx context.Context, root string, changes map[string]git.Change, na
 	return old, nil
 }
 
-// measureOld takes all the old versions at once, as a linter can take seconds to start. A file that can't be
+// measureOld takes all the old versions at once, as a linter can take seconds to start. The limits are those of today, so that
+// a new limit doesn't list what nobody touched. A file that can't be
 // read only makes the review show too much. If the linter itself fails, that is an error.
-func measureOld(ctx context.Context, old []files.File) (earlier, error) {
+func measureOld(ctx context.Context, old []files.File, changed limits.Changed) (earlier, error) {
 	was := earlier{files: old, listed: map[problem]bool{}, unknown: map[string]bool{}}
-	report, broken, err := measureFiles(ctx, old)
+	report, broken, err := measureFiles(ctx, old, changed)
 	if err != nil {
 		return was, err
 	}

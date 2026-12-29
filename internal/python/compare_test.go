@@ -196,7 +196,7 @@ func pejlaFile(t *testing.T, dir, name string) ([]ourFunction, error) {
 		return nil, nil
 	}
 	file := files.File{Name: name, Code: code}
-	report, broken, err := Language.Measure(t.Context(), []files.File{file})
+	report, broken, err := Language.Measure(t.Context(), []files.File{file}, nil)
 	if err != nil || broken[name] != nil {
 		return nil, cmp.Or(err, broken[name])
 	}

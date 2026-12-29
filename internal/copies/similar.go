@@ -12,12 +12,12 @@ import (
 	"github.com/NissesSenap/pejla/internal/format"
 )
 
-// leastSimilar is how many percent of the tokens in the longer of two functions must also be in the other one, in the same
-// order. See docs/reference/counting-rules.md.
-const leastSimilar = 75
+// percent is how many of the tokens in the longer of two functions must also be in the other one, in the same order.
+// See docs/reference/counting-rules.md.
+type percent int
 
-// enough is how many equal tokens a function with so many tokens needs, to be similar to one that is not longer.
-func enough(tokens int) int { return (leastSimilar*tokens + 99) / 100 }
+// of is how many equal tokens a function with so many tokens needs, to be similar to one that is not longer.
+func (p percent) of(tokens int) int { return (int(p)*tokens + 99) / 100 }
 
 // function is one that is long enough to compare.
 type function struct {
@@ -72,11 +72,11 @@ func (c *corpus) similar(all []files.File, functions map[string][]format.Functio
 	long := c.longFunctions(all, functions)
 	rank(long, len(c.ids))
 	c.addCopies(long, copied)
-	found := matchesIn(long).without(func(a, b int) bool {
+	found := matchesIn(long, c.leastSimilar).without(func(a, b int) bool {
 		return long[a].contains(long[b]) || long[b].contains(long[a]) || areCopies(long[a], long[b])
 	})
 	outer := around(long)
-	return problemsOf(long, found.without(func(a, b int) bool { return found.inOthers(outer, a, b) }))
+	return problemsOf(long, found.without(func(a, b int) bool { return found.inOthers(outer, a, b) }), c.leastSimilar)
 }
 
 // longFunctions are in the order of the files, and in each file in the order that they start.
@@ -86,7 +86,7 @@ func (c *corpus) longFunctions(all []files.File, functions map[string][]format.F
 		tokens := c.tokens[c.files[i].start:c.files[i].end]
 		first := len(long)
 		for _, f := range functions[file.Name] {
-			if f.LastLine-f.FirstLine+1 < MinLines {
+			if f.LastLine-f.FirstLine+1 < c.minLines {
 				continue
 			}
 			at := spanOf(tokens, f)
@@ -163,13 +163,15 @@ func inOrderOf(n int, value func(int) int) []int {
 }
 
 // rarest are so many of the ranks that a similar function has at least one of them: without all of these, too few are left.
-func (f *function) rarest() []int { return f.ranks[:len(f.ranks)-enough(len(f.ranks))+1] }
+func (f *function) rarest(least percent) []int {
+	return f.ranks[:len(f.ranks)-least.of(len(f.ranks))+1]
+}
 
 // matchesIn gives all similar functions.
-func matchesIn(all []*function) matches {
+func matchesIn(all []*function, least percent) matches {
 	having := map[int][]int{} // by rank, the functions that have it among their rarest. Shortest first
 	for _, i := range inOrderOf(len(all), func(i int) int { return len(all[i].tokens) }) {
-		for _, r := range all[i].rarest() {
+		for _, r := range all[i].rarest(least) {
 			having[r] = append(having[r], i)
 		}
 	}
@@ -178,7 +180,7 @@ func matchesIn(all []*function) matches {
 	work.SetLimit(runtime.GOMAXPROCS(0))
 	for i := range all {
 		work.Go(func() error {
-			shorter[i] = similarTo(all, i, having)
+			shorter[i] = similarTo(all, i, having, least)
 			return nil
 		})
 	}
@@ -197,12 +199,12 @@ func matchesIn(all []*function) matches {
 }
 
 // similarTo gives the functions that are similar to one, and shorter than it, or as long and before it.
-func similarTo(all []*function, i int, having map[int][]int) []match {
+func similarTo(all []*function, i int, having map[int][]int, least percent) []match {
 	var found []match
 	f := all[i]
-	need := enough(len(f.tokens))
+	need := least.of(len(f.tokens))
 	var where map[int][]uint64 // made when it's needed, as most functions are like no other
-	for _, j := range candidates(all, i, having) {
+	for _, j := range candidates(all, i, having, least) {
 		if !shares(f.ranks, all[j].ranks, need) {
 			continue
 		}
@@ -217,13 +219,13 @@ func similarTo(all []*function, i int, having map[int][]int) []match {
 }
 
 // candidates gives those that similarTo has to look at: they are long enough, and have one of the rarest ranks.
-func candidates(all []*function, i int, having map[int][]int) []int {
+func candidates(all []*function, i int, having map[int][]int, least percent) []int {
 	var found []int
 	tokens := len(all[i].tokens)
 	seen := map[int]bool{}
-	for _, r := range all[i].rarest() {
+	for _, r := range all[i].rarest(least) {
 		others := having[r]
-		first, _ := slices.BinarySearchFunc(others, enough(tokens), func(j, need int) int { return cmp.Compare(len(all[j].tokens), need) })
+		first, _ := slices.BinarySearchFunc(others, least.of(tokens), func(j, need int) int { return cmp.Compare(len(all[j].tokens), need) })
 		for _, j := range others[first:] {
 			if j == i || len(all[j].tokens) > tokens { // from i on, they are longer, or as long and after it
 				break
@@ -393,7 +395,7 @@ func (m matches) inOthers(outer nested, a, b int) bool {
 // problemsOf starts with the function that is similar to most others, and makes a problem of it and all of those. Then it goes on with
 // those that have no problem yet. So each function is in at least one problem, together with others that it is similar to, and a long
 // row of functions, where the first and the last have nothing in common, is not one problem.
-func problemsOf(all []*function, similar matches) []format.Problem {
+func problemsOf(all []*function, similar matches, least percent) []format.Problem {
 	var problems []format.Problem
 	listed := make([]bool, len(all))
 	for _, i := range inOrderOf(len(all), func(i int) int { return -len(similar[i]) }) {
@@ -405,7 +407,7 @@ func problemsOf(all []*function, similar matches) []format.Problem {
 			members = append(members, int(m.other))
 		}
 		slices.Sort(members)
-		p := format.Problem{Rule: format.Similar, Value: similar.highest(members), Limit: leastSimilar, Linter: "pejla"}
+		p := format.Problem{Rule: format.Similar, Value: similar.highest(members), Limit: int(least), Linter: "pejla"}
 		for _, j := range members {
 			listed[j] = true
 			f := all[j]

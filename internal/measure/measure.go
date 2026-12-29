@@ -48,8 +48,9 @@ type Function struct {
 }
 
 // Measure gives all functions and problems in the files. A file that can't be parsed or measured
-// is not in the report, but in broken, with the reason.
-func (l Language) Measure(ctx context.Context, all []files.File) (report *format.Report, broken map[string]error, err error) {
+// is not in the report, but in broken, with the reason. The repo has changed some of the limits.
+func (l Language) Measure(ctx context.Context, all []files.File, changed limits.Changed) (report *format.Report, broken map[string]error, err error) {
+	l.Limits = changed.Over(l.Limits)
 	report = format.NewReport()
 	broken = map[string]error{}
 	if len(all) == 0 {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
+	"github.com/NissesSenap/pejla/internal/limits"
 )
 
 // words gives lines with ten words each, from w0 or from another number. The words in odd have an x instead of the w.
@@ -125,13 +126,41 @@ func TestNearCopy(t *testing.T) {
 	for _, name := range []string{"a", "b"} {
 		all = append(all, files.File{Name: name, Code: []byte(words(0, 200) + strings.ReplaceAll(words(200, 240), "w", name))})
 	}
-	problems, _ := Find(Go, all, whole(all))
+	problems, _ := Find(Go, all, whole(all), limits.Copies)
 	if len(problems) != 1 || problems[0].Rule != format.Copy {
 		t.Fatalf("got %v, want only the copy", problems)
 	}
 	for _, at := range problems[0].Places {
 		if at.LastLine != 20 || at.NearFirst != 1 || at.NearLast != 24 {
 			t.Errorf("%s: got a copy to %d, near %d-%d, want to 20, near 1-24", at.File, at.LastLine, at.NearFirst, at.NearLast)
+		}
+	}
+}
+
+// The limits decide what is listed, and a copy that is too short to be one is still similar.
+func TestLimits(t *testing.T) {
+	var all []files.File
+	for i, code := range []string{words(0, 200), words(0, 200, every(4, 50)...), words(1000, 1120), words(1000, 1120)} {
+		all = append(all, files.File{Name: string(rune('a' + i)), Code: []byte(code)})
+	}
+	for name, c := range map[string]struct {
+		changed limits.Changed
+		want    string
+	}{
+		"none changed":    {nil, "copy 12/10, similar 75/75"},
+		"less similar":    {limits.Changed{format.Similar: 76}, "copy 12/10"},
+		"at the limit":    {limits.Changed{format.Copy: 12}, "copy 12/12, similar 75/75"},
+		"longer copies":   {limits.Changed{format.Copy: 13}, "similar 75/75"},
+		"longer than all": {limits.Changed{format.Copy: 21}, ""},
+		"shorter":         {limits.Changed{format.Copy: 5}, "copy 12/5, similar 75/75"},
+	} {
+		problems, _ := Find(Go, all, whole(all), c.changed.Over(limits.Copies))
+		var got []string
+		for _, p := range problems {
+			got = append(got, fmt.Sprintf("%s %d/%d", p.Rule, p.Value, p.Limit))
+		}
+		if got := strings.Join(got, ", "); got != c.want {
+			t.Errorf("%s: got %s, want %s", name, got, c.want)
 		}
 	}
 }
@@ -192,13 +221,13 @@ func TestSimilarAsSimple(t *testing.T) {
 				continue
 			}
 			percent := 100 * simple(all[i].tokens, all[j].tokens) / max(len(all[i].tokens), len(all[j].tokens))
-			if percent >= leastSimilar {
+			if percent >= 75 {
 				want[j] = append(want[j], match{int32(i), int32(percent)})
 				pairs++
 			}
 		}
 	}
-	got := matchesIn(all)
+	got := matchesIn(all, 75)
 	for i := range all {
 		if !slices.Equal(got[i], want[i]) {
 			t.Errorf("%v: got %v, want %v", all[i].tokens, got[i], want[i])

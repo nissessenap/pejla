@@ -15,11 +15,13 @@ import (
 	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/git"
+	"github.com/NissesSenap/pejla/internal/limits"
 	"github.com/NissesSenap/pejla/internal/settings"
 )
 
 // copied has the copied code and similar functions in some files, and by name those that they are in.
 type copied struct {
+	limits   []limits.Limit // for copies and similar functions
 	problems []format.Problem
 	files    map[string]*copyFile
 	broken   map[string]error // why some files could not be compared with the others
@@ -27,13 +29,13 @@ type copied struct {
 
 // findCopies looks in the files. Those in one language are never a copy of those in another. Generated files don't count. known has the
 // functions of files that were already measured, so that they aren't parsed again.
-func findCopies(read []files.File, known map[string][]format.Function) *copied {
-	found := &copied{files: map[string]*copyFile{}, broken: map[string]error{}}
+func findCopies(read []files.File, known map[string][]format.Function, changed limits.Changed) *copied {
+	found := &copied{limits: changed.Over(limits.Copies), files: map[string]*copyFile{}, broken: map[string]error{}}
 	for _, l := range languages {
 		ours := slices.DeleteFunc(l.filesOf(read), func(f files.File) bool { return l.generated(f.Code) })
 		functions, broken := l.functionsIn(ours, known)
 		maps.Copy(found.broken, broken)
-		problems, broken := copies.Find(l.copies, ours, functions)
+		problems, broken := copies.Find(l.copies, ours, functions, found.limits)
 		maps.Copy(found.broken, broken)
 		found.add(problems, ours)
 	}
@@ -49,7 +51,7 @@ func (c *copied) add(problems []format.Problem, all []files.File) {
 	for _, p := range problems {
 		for i, at := range p.Places {
 			if c.files[at.File] == nil {
-				c.files[at.File] = newCopyFile(code[at.File])
+				c.files[at.File] = c.newFile(code[at.File])
 			}
 			p.Places[i].Accepted = c.files[at.File].accepted(p.Rule, at.FirstLine, at.LastLine)
 		}
@@ -97,14 +99,14 @@ func checkedLanguages(changes map[string]git.Change, skipped []format.Skipped) [
 }
 
 // addCopies adds all copies and similar functions in the files to the report.
-func addCopies(report *format.Report, read []files.File) {
+func addCopies(report *format.Report, read []files.File, changed limits.Changed) {
 	broken := knownBroken(report)
 	read = slices.DeleteFunc(slices.Clone(read), func(f files.File) bool { return broken[f.Name] })
 	names := make([]string, len(read))
 	for i, f := range read {
 		names[i] = f.Name
 	}
-	found := findCopies(read, functionsOf(report, slices.Values(names)))
+	found := findCopies(read, functionsOf(report, slices.Values(names)), changed)
 	report.Problems = append(report.Problems, found.problems...)
 	addBroken(report, found.broken)
 }
@@ -134,11 +136,11 @@ func changedCopies(ctx context.Context, report *format.Report, dir string, chang
 	}
 	broken := knownBroken(report)
 	names = slices.DeleteFunc(names, func(name string) bool { return broken[name] })
-	read, _, err := readFiles(root, names)
+	from, err := readFiles(root, names)
 	if err != nil {
 		return nil, err
 	}
-	return findCopies(read, functionsOf(report, maps.Keys(changes))), nil
+	return findCopies(from.read, functionsOf(report, maps.Keys(changes)), from.limits), nil
 }
 
 func touches(changes map[string]git.Change, at format.Place) bool {
@@ -162,7 +164,7 @@ func (c *copied) untouchedFiles(changes map[string]git.Change) []string {
 func (c *copied) touched(changes map[string]git.Change, was earlier) []format.Problem {
 	old := map[string]*copyFile{}
 	for _, file := range was.files {
-		old[file.Name] = newCopyFile(file)
+		old[file.Name] = c.newFile(file)
 		old[file.Name].unknown = old[file.Name].unknown || was.unknown[file.Name]
 	}
 	touched := func(rule string, at format.Place) bool {
@@ -205,18 +207,27 @@ func split(places []format.Place, by func(format.Place) bool) (yes, no []format.
 	return yes, no
 }
 
+// sources is what to measure, and what the settings next to it say.
+type sources struct {
+	read    []files.File
+	skipped []format.Skipped // not read
+	limits  limits.Changed
+}
+
 // readFiles reads the files on disk, and those that the settings there exclude are skipped.
-func readFiles(rootDir string, names []string) ([]files.File, []format.Skipped, error) {
+func readFiles(rootDir string, names []string) (from sources, err error) {
 	root, err := os.OpenRoot(rootDir)
 	if err != nil {
-		return nil, nil, err
+		return from, err
 	}
 	defer root.Close()
 	chosen, err := settings.Read(root)
 	if err != nil {
-		return nil, nil, err
+		return from, err
 	}
-	return files.Read(root, names, func(name string) bool { return isExcluded(name, chosen) })
+	from.limits = chosen.Limits
+	from.read, from.skipped, err = files.Read(root, names, func(name string) bool { return isExcluded(name, chosen) })
+	return from, err
 }
 
 // copyFile answers questions about the copies in a file, and is only parsed once.
@@ -225,8 +236,8 @@ type copyFile struct {
 	unknown  bool // it doesn't parse, or it's generated, so nothing is accepted
 }
 
-func newCopyFile(file files.File) *copyFile {
-	accepted, err := languageOf(file.Name).acceptsCopies(file)
+func (c *copied) newFile(file files.File) *copyFile {
+	accepted, err := languageOf(file.Name).acceptsCopies(file, limits.Of(c.limits, format.Copy))
 	if err != nil {
 		accepted = func(string, int, int) *format.Accepted { return nil }
 	}
