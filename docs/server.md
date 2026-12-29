@@ -68,7 +68,7 @@ These are planned:
   Each commit inside a merged branch counts, as the one who merges may not have written it. Names that end with `[bot]` are left out. A repo can correct its names with git's [`.mailmap`](https://git-scm.com/docs/gitmailmap).
 - **`together`** is how many commits on main touched both files, in the same months as `churn`. A merged branch counts as one commit. It has at most 1,000 pairs, those with the most commits, and at least 3 commits for each.
   Tests are left out, as they should change with their code. So are commits that touch more than 30 of the other files, as those say nothing about which belong together.
-- `format` covers the whole document. A server that gets a newer one than it knows answers "update the server", so **update the server before the CLI**.
+- `format` covers the whole document. A server takes only the one that it knows, so **update the server and the CLI together**. While pejla is alpha, no code is kept for older ones: delete the database if its reports are from before a change of the format.
 
 **Changed from the earlier plan:** CI counts the commits, and the history isn't sent. Before, it would send which files each commit changed, and how many lines, and the server would count. That needs a way to ask for the last commit, and an import
 again when main is rewritten. git keeps the history, so we can send more of it the day something needs it.
@@ -268,7 +268,7 @@ Each file is a circle, inside the circles of its folders, as on CodeScene's map 
   12 commits is one a month, and 52 is one a week. They are guesses.
 - **The numbers 1 to 5** are the first files in the list of what to fix, if anyone changes them.
 - **Tests are left out,** and so are files without functions or problems, as the report doesn't have them.
-- **People** is a third choice, when the latest report has names. The strongest colour is then for files that only one person changed.
+- **People** is a third choice. The strongest colour is then for files that only one person changed.
 - **A copy counts as a problem in all of its files,** but the list of what to fix has it only once.
 - **At most 1,000 files are shown:** the numbered ones, and those with the most commits or problems. A folder shows its own 1,000, and the page links to the folders that have more. It also says how many files directly in a folder there is no room for.
 - **The server works out where the circles go** each time. The page needs no JavaScript for it, and has the same numbers in a table.
@@ -281,7 +281,7 @@ Each file has a page, with its problems, lines, commits and the trend of its sco
 
 - **The score** is [the one for a file](reference/hotspots-and-score.md#the-score-for-one-file): `1 + 9 / (1 + costs / 4)`. The size of the file doesn't matter, so it can't be compared with a repo's score.
 - **The trend** follows the same rules as [that of a repo](#the-trend), but starts with the first report that has the file, and has at most 60 commits, as the server reads the whole report for each. With 37 reports of 10,000 functions the page took about half a second.
-- **Which functions change most** shows at most 5 of them, with how many [commits](#what-the-cli-sends-and-when) changed each. The strong colour is for those with problems that nobody accepted. It needs a report from a newer pejla, and isn't there without one.
+- **Which functions change most** shows at most 5 of them, with how many [commits](#what-the-cli-sends-and-when) changed each. The strong colour is for those with problems that nobody accepted.
 - **Who has changed it** is a list of names and commits. It counts commits and not lines, and only from the last 12 months. So someone who knows a file well, but wrote it earlier, isn't there.
 - **In the trend, a renamed file starts over,** as reports don't say what it was called before.
 
@@ -311,7 +311,6 @@ They are on a repo's page, below the map.
 - **The score in each category** has one line for each, all with the same scale. A category that wasn't measured in the first report has no line.
 - **Files that change together** joins the names of two files with a line. The pairs with the most commits come first, until there are 10 names.
   - A pair is shown if at least 5 commits touched both, and those are at least 30% of the commits to the one that changed least. From 50% it has a strong colour. The limits are guesses.
-  - It comes with the `together` that newer versions of pejla send. Until then the page doesn't have this graph.
 
 ## Running it
 

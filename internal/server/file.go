@@ -26,7 +26,6 @@ type filePage struct {
 	Functions      *functions
 	Trend          *trend
 	People         []person
-	Names          bool // if the report could have any
 }
 
 type person struct {
@@ -58,7 +57,7 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request) {
 		s.failed(w, err)
 		return
 	}
-	page.People, page.Names = mostFirst(people[page.Name]), hasPeople(latest.Document)
+	page.People = mostFirst(people[page.Name])
 	page.Trend = fileTrend(history, latest.Document.Commit)
 	s.show(w, "file.html", page)
 }
@@ -82,9 +81,6 @@ func filePageOf(document *format.Document, name string, link func(file string, l
 		Functions: functionsOf(document.Report, name, link),
 	}
 }
-
-// hasPeople is about the version of pejla that sent it. There may still be none.
-func hasPeople(document *format.Document) bool { return document.Report.Format >= 3 }
 
 func mostFirst(commits map[string]int) []person {
 	var people []person

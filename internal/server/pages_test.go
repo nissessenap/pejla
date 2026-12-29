@@ -23,7 +23,7 @@ func (f *fixture) saveCommit(t *testing.T, run identity.Run, commit string, at t
 	month := time.Now().UTC().Format(format.Month)
 	const evil = `<script>alert(1)</script>`
 	text := fmt.Sprintf(`{"commit": %[4]q, "time": %[1]q,
-"report": {"format": 3, "linters": [], "skipped": [],
+"report": {"format": 5, "linters": [], "skipped": [],
 "functions": [{"file": "shop/a#b?.go", "name": %[2]q, "parameters": [], "first_line": 10, "column": 1, "last_line": 90, "values": {"complexity": 18}},
   {"file": "b.go", "name": "ok", "parameters": [], "first_line": 1, "column": 1, "last_line": 2, "values": {"complexity": 9}}],
 "problems": [

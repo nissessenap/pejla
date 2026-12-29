@@ -36,8 +36,8 @@ type Document struct {
 	Time   time.Time `json:"time"` // the commit's committer date
 	Report *Report   `json:"report"`
 	Churn  []Churn   `json:"churn"`
-	People []People  `json:"people,omitempty"` // missing before version 3
-	// Together is the pairs of files that change together, and first those that do it most. Missing before version 4.
+	People []People  `json:"people,omitempty"`
+	// Together is the pairs of files that change together, and first those that do it most.
 	Together []Together `json:"together,omitempty"`
 }
 
@@ -86,7 +86,7 @@ type Function struct {
 	Column     int            `json:"column"`
 	LastLine   int            `json:"last_line"`
 	Values     map[string]int `json:"values"`
-	// Commits is how many touched it, in the same months as Churn. Only pejla report counts them, since version 5.
+	// Commits is how many touched it, in the same months as Churn. Only pejla report counts them.
 	Commits int `json:"commits,omitempty"`
 
 	// DocLine is where the doc comment starts, or FirstLine without one. It is not part of the format.

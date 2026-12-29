@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/identity"
 	"github.com/NissesSenap/pejla/internal/store"
 )
@@ -29,16 +28,6 @@ func TestFilePage(t *testing.T) {
 
 	f.save(t, identity.Run{RepoID: 8, Repo: "acme/old", ID: 1, Attempt: 1}, now.AddDate(0, 0, -31))
 	f.look(t, "/repos/8/file?path=b.go", []string{"Has the repo stopped sending?"}, nil)
-
-	document, err := format.Parse([]byte(valid)) // format 2
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.store.Save(t.Context(), &identity.Run{RepoID: 9, Repo: "acme/older", ID: 1, Attempt: 1}, document); err != nil {
-		t.Fatal(err)
-	}
-	f.look(t, "/repos/9/file?path=a.go", []string{"has no names"}, []string{"Nobody"})
-	f.look(t, "/repos/9", nil, []string{">People<", "changed by"})
 
 	for _, path := range []string{"/repos/7/file", "/repos/7/file?path=nope.go", "/repos/10/file?path=b.go", "/repos/x/file?path=b.go"} {
 		if status, _ := f.ask("GET", path, "", nil); status != http.StatusNotFound {

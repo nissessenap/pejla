@@ -29,11 +29,8 @@ type functionSpot struct {
 // widestFunction leaves room for the number after the bar, in percent.
 const widestFunction = 85
 
-// functionsOf gives nil if the report is too old to know, or if none of them changed.
+// functionsOf gives nil if none of them changed.
 func functionsOf(report *format.Report, file string, link func(file string, line int) string) *functions {
-	if report.Format < 5 {
-		return nil
-	}
 	all := functionsIn(report, file)
 	changed := 0
 	for _, f := range all {

@@ -10,7 +10,7 @@ import (
 
 // changed gives a report with that many commits to each file, half of them in a month that is long ago.
 func changed(commits map[string]int, pairs ...format.Together) *format.Document {
-	d := &format.Document{Report: &format.Report{Format: 4}, Together: pairs}
+	d := &format.Document{Report: &format.Report{}, Together: pairs}
 	for file, n := range commits {
 		d.Churn = append(d.Churn, format.Churn{File: file, Commits: map[string]int{"2020-01": n / 2, "2020-06": n - n/2}})
 	}
@@ -18,9 +18,6 @@ func changed(commits map[string]int, pairs ...format.Together) *format.Document 
 }
 
 func TestTogetherOf(t *testing.T) {
-	if togetherOf(7, &format.Document{Report: &format.Report{Format: 3}}) != nil {
-		t.Error("an old report has none, and we don't know that")
-	}
 	commits := map[string]int{"x/busy.go": 100, "a.go": 40, "x/b.go": 40, "y/b.go": 10}
 	got := togetherOf(7, changed(commits,
 		format.Together{Files: []string{"a.go", "x/b.go"}, Commits: 19},

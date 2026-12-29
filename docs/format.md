@@ -116,7 +116,7 @@ Low Cohesion, functions in the same file that have nothing to do with each other
   A file that can't be opened, or is missing on disk, gives no report at all.
 - **No code and no linter messages,** as a message can contain code. The reason for accepting is the only free text. **Decided:** it is sent to the server too,
   so that the UI can show why.
-- **`format` goes up with every change,** also for a new field or rule name, and for what [`pejla report` sends with it](server.md#what-the-cli-sends-and-when). 2 added `broken`, 3 `people`, 4 `together`, and 5 `commits` for a function. A server reads all older ones, and answers a newer one with "update the server".
+- **`format` goes up with every change,** also for a new field or rule name, and for what [`pejla report` sends with it](server.md#what-the-cli-sends-and-when). 2 added `broken`, 3 `people`, 4 `together`, and 5 `commits` for a function. A server takes only its own, and [answers all others with an error](server.md#what-the-cli-sends-and-when).
 
 ## What a review shows
 

@@ -5,7 +5,7 @@
 {{with .Path}}<nav aria-label="Folder">{{range $i, $folder := .}}{{if $i}}<span>/</span>{{end}}{{if .To}}<a href="{{.To}}">{{.Name}}</a>{{else}}<strong aria-current="true">{{.Name}}</strong>{{end}}{{end}}</nav>
 {{end}}<svg viewBox="0 {{.Top}} {{.Width}} {{.Height}}" role="group" aria-label="Map of the files. The table below has the same numbers.">
 {{range .Folders}}<a href="{{.To}}"><circle class="folder" cx="{{.X}}" cy="{{.Y}}" r="{{.R}}"><title>{{.Name}}/</title></circle></a>
-{{end}}{{range .Files}}<a href="{{.To}}" tabindex="-1"><circle class="file level-{{.Level}}{{if .Number}} first{{end}}" cx="{{.X}}" cy="{{.Y}}" r="{{.R}}"><title>{{.Name}}: {{template "counts" .}}, {{.Lines}} lines{{if $.People}}, changed by {{.People}} {{if eq .People 1}}person{{else}}people{{end}}{{end}}</title></circle></a>
+{{end}}{{range .Files}}<a href="{{.To}}" tabindex="-1"><circle class="file level-{{.Level}}{{if .Number}} first{{end}}" cx="{{.X}}" cy="{{.Y}}" r="{{.R}}"><title>{{.Name}}: {{template "counts" .}}, {{.Lines}} lines, changed by {{.People}} {{if eq .People 1}}person{{else}}people{{end}}</title></circle></a>
 {{end}}{{range .Folders}}{{template "name" .}}{{end}}{{range .Files}}{{if .Number}}<text class="place" x="{{.X}}" y="{{.LabelY}}">{{.Number}}</text>
 {{else}}{{template "name" .}}{{end}}{{end}}</svg>
 <ul class="legend" aria-label="{{range .Choices}}{{if not .To}}{{.Name}}{{end}}{{end}} for each colour">{{range $level, $text := .Legend}}<li><span class="swatch level-{{$level}}"></span>{{$text}}</li>{{end}}</ul>
@@ -14,9 +14,9 @@
 <details>
 <summary>The same as a table</summary>
 <div class="wide"><table>
-<thead><tr><th scope="col">File</th><th scope="col" class="number">Commits</th><th scope="col" class="number">Problems</th><th scope="col" class="number">Lines</th><th scope="col" class="number">Score</th>{{if .People}}<th scope="col" class="number">People</th>{{end}}</tr></thead>
+<thead><tr><th scope="col">File</th><th scope="col" class="number">Commits</th><th scope="col" class="number">Problems</th><th scope="col" class="number">Lines</th><th scope="col" class="number">Score</th><th scope="col" class="number">People</th></tr></thead>
 <tbody>
-{{range .Files}}<tr><td><a href="{{.To}}"><code>{{.Name}}</code></a></td><td class="number">{{.Commits}}</td><td class="number">{{.Problems}}</td><td class="number">{{.Lines}}</td><td class="number">{{.Score}}</td>{{if $.People}}<td class="number">{{.People}}</td>{{end}}</tr>
+{{range .Files}}<tr><td><a href="{{.To}}"><code>{{.Name}}</code></a></td><td class="number">{{.Commits}}</td><td class="number">{{.Problems}}</td><td class="number">{{.Lines}}</td><td class="number">{{.Score}}</td><td class="number">{{.People}}</td></tr>
 {{end}}</tbody>
 </table></div>
 </details>{{end}}

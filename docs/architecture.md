@@ -161,8 +161,8 @@ The arrows are explained in [the design](server.md#the-picture).
 - **First run:** the counts come from git's history, so hotspots work from day one. GitHub's checkout only gets the last commit unless
   told otherwise, so `pejla report` gives an error when history is missing. Trends for problems start that day.
 - **Access:** each repo can only write its own data. Unknown fields are rejected, so that code isn't sent by mistake. The one free text is the
-  reason for accepting a problem, so people shouldn't write anything secret there. A newer format than the
-  server knows gets a clear error.
+  reason for accepting a problem, so people shouldn't write anything secret there. Another format than
+  the server's own gets a clear error.
 - **Reading:** people log in with GitHub, through [oauth2-proxy](server.md#how-people-log-in). Later, login in pejla can show people only the repos that they can see on GitHub.
 - **How repos start:** they add a workflow. Later, a GitHub Action makes it shorter. Rules for a whole
   organisation can't do it, as GitHub's required workflows don't run on push to main.
