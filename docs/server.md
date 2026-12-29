@@ -195,7 +195,7 @@ A guess: a GitHub App that may only read metadata is enough. pejla would then ca
 |---|---|---|
 | `PUT /api/v1/report` | A repo, with its token from GitHub | 204 |
 | `GET /`, `GET /repos/{id}` and `GET /repos/{id}/file?path=…` | People, after [the login proxy](#how-people-log-in) | [The pages](#how-the-answer-is-shown) |
-| `GET /style.css` | The same | How the pages look |
+| `GET /style.css`, `GET /sora.woff2` | The same | How the pages look, and the font of the headings |
 | `GET /healthz` | Anyone | 200 if the database answers |
 
 Errors in `/api` are `{"error": "…"}`: 400 for a report that breaks the format, 401 for a bad token, 403 for a repo, branch or event that isn't allowed, 503 if GitHub's keys can't be fetched, and 413 for a report over 64 MB, also when it is that large only after gzip is undone. More than a million functions, problems and files together is a 400.
@@ -235,7 +235,7 @@ The numbers from 2026-12-27, before pejla could find copies. With those, on 2026
 
 ## How the answer is shown
 
-One page for each level, made on the server without JavaScript. This is the first page, with real numbers:
+One page for each level, made on the server without JavaScript. They are always dark, and get nothing from other sites. This is what the first page says, with real numbers:
 
 > | Repo | Score | Worst category | Start with | Measured commit |
 > |---|---|---|---|---|
@@ -247,7 +247,7 @@ One page for each level, made on the server without JavaScript. This is the firs
   A copy counts here for the file among its places that changed most and isn't a test, so that it isn't hidden by one that nobody touches. For the first page that file is chosen when the report comes in.
   A guess: our hotspot test used the complexity of the whole file, and not only of its problems.
 - **Organisation:** the repos, each with the three files to start with. One list of files for all repos doesn't work: prometheus takes 15 of the first 20 places.
-- **Repo:** its files with something to fix, with commits and number of problems that nobody accepted, so that people see why. Each opens to show its functions and problems, as an agent would see them from `pejla review --all`, with links to the code on GitHub. The server doesn't go there itself.
+- **Repo:** its files with something to fix, with commits and number of problems that nobody accepted, and the problem that is furthest over its limit, so that people see why. The first 5 are next to the map. Each opens to show its functions and problems, as an agent would see them from `pejla review --all`, with links to the code on GitHub. The server doesn't go there itself.
 - **[The map](#the-map)** on a repo's page shows where its code changes.
 - **[The trend](#the-trend)** of the score is on both pages.
 - **Old numbers** are marked when the commit is more than 30 days old, which is a guess. A repo that stopped sending must not look fine.
@@ -259,11 +259,11 @@ Each file is a circle, inside the circles of its folders, as on CodeScene's map 
 - **The area is the number of lines,** up to the end of the last function or problem, as the report doesn't have the length of a file.
 - **The colour is the number of commits** in the last 12 months, or, with a link above the map, the number of problems that nobody accepted. The steps are the same for all repos, so that maps can be compared:
   12 commits is one a month, and 52 is one a week. They are guesses.
-- **A thick outline** is for the first 5 files in the list of what to fix, if anyone changes them.
+- **The numbers 1 to 5** are the first files in the list of what to fix, if anyone changes them.
 - **Tests are left out,** and so are files without functions or problems, as the report doesn't have them.
 - **People** is a third choice, when the latest report has names. The strongest colour is then for files that only one person changed.
 - **A copy counts as a problem in all of its files,** but the list of what to fix has it only once.
-- **At most 1,000 files are shown:** the outlined ones, and those with the most commits or problems. A folder shows its own 1,000, and the page links to the folders that have more. It also says how many files directly in a folder there is no room for.
+- **At most 1,000 files are shown:** the numbered ones, and those with the most commits or problems. A folder shows its own 1,000, and the page links to the folders that have more. It also says how many files directly in a folder there is no room for.
 - **The server works out where the circles go** each time. The page needs no JavaScript for it, and has the same numbers in a table.
 
 **All repos** are on a map like it on the first page, when at least two have a score. The area is the number of functions, and a stronger colour is a lower score. Repos of the same owner are together.
@@ -279,12 +279,12 @@ Each file has a page, with its problems, lines, commits and the trend of its sco
 
 ### The trend
 
-Both pages show how the total score has changed in the last 12 months: a small line for each repo on the first page, and a larger one on the repo's own page. That one also says how much each category has changed, and has all the numbers in a table.
+Both pages show how the total score has changed in the last 12 months: a small line for each repo on the first page, and a larger picture on the repo's own page. There the shape is the number of functions, and the score is written in it, as a repo can grow a lot while its score stands still. That page also says how much each category has changed, and has all the numbers in a table.
 
 - **It needs scores for two commits,** and one of them must be the latest. Until then the pages say so.
 - **It starts with the first report,** or with the oldest one from this month and the 11 before it. The changes are since that commit.
 - **It goes by the commits' dates,** and not by when the reports came. A commit with a later date than that of the latest report is left out, as main has been rewritten since. A date in the future counts as now.
-- **The scale fits the scores,** but always covers at least two steps. So a line that falls a lot on one page can be a smaller change than one on another. Read the numbers next to it.
+- **The scale of a line fits the scores,** but always covers at least two steps. So a line that falls a lot on one page can be a smaller change than one on another. Read the numbers next to it.
 - **With many reports, only some are shown:** at most 200 for a repo, and 60 on the first page. They are the first one, and then the last ones from equal parts of the time.
 - **Another version of pejla or a linter can give other numbers** for the same code. The repo's page says so if the first and the last report have different versions. Formulas don't matter, as all scores come from the newest.
 

@@ -47,6 +47,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /repos/{id}", guarded(s.repo))
 	mux.HandleFunc("GET /repos/{id}/file", guarded(s.file))
 	mux.HandleFunc("GET /style.css", guarded(style))
+	mux.HandleFunc("GET /sora.woff2", guarded(font))
 	return otelhttp.NewHandler(otelhttp.RouteMiddleware(mux), "pejla serve", otelhttp.WithRouteTracking(),
 		otelhttp.WithFilter(func(r *http.Request) bool { return r.URL.Path != "/healthz" }))
 }

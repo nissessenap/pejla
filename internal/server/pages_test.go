@@ -10,6 +10,7 @@ import (
 
 	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/identity"
+	"github.com/NissesSenap/pejla/internal/score"
 )
 
 func (f *fixture) save(t *testing.T, run identity.Run, at time.Time) {
@@ -65,10 +66,10 @@ func TestPages(t *testing.T) {
 	f := newFixture(t)
 	f.look(t, "/", []string{"No repo has sent a report yet"}, []string{"<table"})
 	f.save(t, identity.Run{RepoID: 7, Repo: "acme/shop", ID: 1, Attempt: 1}, time.Now())
-	f.look(t, "/", []string{`<a href="/repos/7">acme/shop</a>`, "Complexity", "<code>shop/a#b?.go</code>"}, []string{"Old numbers", "<code>b.go</code>"})
+	f.look(t, "/", []string{`<a href="/repos/7">acme/shop</a>`, "Worst in Complexity", "<code>shop/a#b?.go</code>"}, []string{"Old numbers", "<code>b.go</code>"})
 	const github = "https://github.com/acme/shop/blob/0123456789012345678901234567890123456789/"
 	f.look(t, "/repos/7", []string{
-		"2 functions", "3 problems, 7 commits in 12 months", "Complexity 18</strong>, should be below 9", "1 accepted problem is not listed", "should be below 4, see line 33",
+		"2 functions in commit", "</code> has complexity 18", "3 problems, 7 commits in 12 months", "Complexity 18</strong>, should be below 9", "1 accepted problem is not listed", "should be below 4, see line 33",
 		`href="` + github + `shop/a%23b%3F.go#L10"`, "line 10 &lt;script&gt;alert(1)&lt;/script&gt;",
 		"b.go:1-12", "accepted: &lt;script&gt;",
 	}, []string{"hidden", "Old numbers"})
@@ -86,12 +87,66 @@ func TestPages(t *testing.T) {
 
 func TestNoScripts(t *testing.T) {
 	f := newFixture(t)
-	for _, path := range []string{"/", "/style.css"} {
+	for _, path := range []string{"/", "/style.css", "/sora.woff2"} {
 		answer := httptest.NewRecorder()
 		f.handler.ServeHTTP(answer, httptest.NewRequest("GET", path, nil))
-		if policy := answer.Header().Get("Content-Security-Policy"); !strings.HasPrefix(policy, "default-src 'none'; style-src 'self';") {
+		if policy := answer.Header().Get("Content-Security-Policy"); !strings.HasPrefix(policy, "default-src 'none'; style-src 'self'; font-src 'self';") {
 			t.Errorf("%s: %d, policy %q", path, answer.Code, policy)
 		}
+	}
+}
+
+func TestFont(t *testing.T) {
+	f := newFixture(t)
+	answer := httptest.NewRecorder()
+	f.handler.ServeHTTP(answer, httptest.NewRequest("GET", "/sora.woff2", nil))
+	if kind := answer.Header().Get("Content-Type"); answer.Code != http.StatusOK || kind != "font/woff2" || !strings.HasPrefix(answer.Body.String(), "wOF2") {
+		t.Errorf("%d, %s", answer.Code, kind)
+	}
+}
+
+func TestWorstOf(t *testing.T) {
+	at := []format.Place{{File: "a.go", FirstLine: 1, Function: new("Run")}}
+	long, deep := format.Problem{Rule: format.Length, Value: 90, Limit: 80, Places: at}, format.Problem{Rule: format.Nesting, Value: 8, Limit: 4, Places: at}
+	copied := format.Problem{Rule: format.Copy, Value: 99, Limit: 10, Places: at}
+	for _, c := range []struct {
+		problems []format.Problem
+		want     worst
+	}{
+		{[]format.Problem{long, deep}, worst{"Run", "nesting 8"}}, {[]format.Problem{long}, worst{"Run", "length 90"}}, {[]format.Problem{long, deep, copied}, worst{"", "Copy 99"}},
+	} {
+		if got := *worstOf(c.problems); got != c.want {
+			t.Errorf("got %+v, want %+v", got, c.want)
+		}
+	}
+}
+
+// The first ones are next to the map, and only those that someone changes have a number on it.
+func TestAddFiles(t *testing.T) {
+	var toFix []score.File
+	for i := range numbered + 2 {
+		toFix = append(toFix, score.File{Name: fmt.Sprintf("a/b/%d.go", i), Commits: 9 - i, Problems: []format.Problem{{Rule: format.FileLength, Value: 1000, Limit: 1000, Places: []format.Place{{}}}}})
+	}
+	toFix[4].Commits = 0
+	describe := func(toFix []score.File) string {
+		var d details
+		d.addFiles(7, toFix, func(string, int) string { return "" })
+		got := ""
+		for _, f := range d.First {
+			got += fmt.Sprintf("%d %s %s, on the map %d\n", f.Place, f.Folder, f.Base, f.Number)
+		}
+		return got + fmt.Sprintf("and %d from %d", len(d.Rest), d.RestFrom)
+	}
+	if got, want := describe(toFix), `1 a/b/ 0.go, on the map 1
+2 a/b/ 1.go, on the map 2
+3 a/b/ 2.go, on the map 3
+4 a/b/ 3.go, on the map 4
+5 a/b/ 4.go, on the map 0
+and 2 from 6`; got != want {
+		t.Errorf("got %s", got)
+	}
+	if got, want := describe(toFix[:1]), "1 a/b/ 0.go, on the map 1\nand 0 from 2"; got != want {
+		t.Errorf("one file: %s", got)
 	}
 }
 

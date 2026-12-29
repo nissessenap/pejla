@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"embed"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -36,7 +38,7 @@ const (
 type listed struct {
 	ID                     int64
 	Name, Date             string
-	Old                    bool
+	Old, Low               bool
 	Score, Worst, WorstHas string
 	Start                  []string
 	Trend                  *trend
@@ -59,9 +61,10 @@ func (s *Server) repos(w http.ResponseWriter, r *http.Request) {
 	var all []listed
 	for _, r := range repos {
 		worst := r.Health.Worst()
+		total, ok := r.Health.Total()
 		all = append(all, listed{
 			ID: r.ID, Name: nameOf(r.ID, r.Name), Date: r.Time.UTC().Format(time.DateOnly), Old: now.Sub(r.Time) > oldAfter,
-			Score: text(r.Health.Total()), Worst: worst, WorstHas: text(r.Health.Category(worst)), Start: r.Start, Trend: repoTrend(history[r.ID]),
+			Score: text(total, ok), Low: ok && low(total), Worst: worst, WorstHas: text(r.Health.Category(worst)), Start: r.Start, Trend: repoTrend(history[r.ID]),
 		})
 	}
 	s.show(w, "repos.html", struct {
@@ -75,22 +78,33 @@ type details struct {
 	Name, Commit, Date string
 	Old                bool
 	Score              string
-	Functions          int
+	Functions          string // such as 4,523 functions
 	Categories         []category
-	Files              []file
+	First, Rest        []file // what to fix
+	RestFrom           int    // the place in the list of the first of Rest
 	Accepted           int
 	Trend              *trend
+	Growth             *growth
 	Map                *fileMap
 }
 
-type category struct{ Rule, Score, Change string }
+type category struct {
+	Rule, Score, Change string
+	Low                 bool
+}
 
 type file struct {
-	Name, To string
-	Commits  int
-	Problems int
-	Groups   []group
+	Folder, Base, To string
+	Place            int // in the list, from 1
+	Number           int // on the map, or 0
+	Commits          int
+	Problems         int
+	Worst            *worst
+	Groups           []group
 }
+
+// worst is the problem that is furthest over its limit.
+type worst struct{ Function, Text string }
 
 // group is a function with its problems, or the places of one copy.
 type group struct {
@@ -169,21 +183,45 @@ func detailsOf(id int64, name string, document *format.Document, now time.Time) 
 	health := score.Of(document.Report)
 	d := details{
 		Name: nameOf(id, name), Commit: document.Commit[:12], Date: document.Time.UTC().Format(time.DateOnly), Old: now.Sub(document.Time) > oldAfter,
-		Score: text(health.Total()), Functions: health.Functions, Accepted: accepted(document.Report),
+		Score: text(health.Total()), Functions: countOf(health.Functions, "function"), Accepted: accepted(document.Report),
 	}
 	for _, rule := range score.Categories {
 		if s, ok := health.Category(rule); ok {
-			d.Categories = append(d.Categories, category{Rule: rule, Score: text(s, ok)})
+			d.Categories = append(d.Categories, category{Rule: rule, Score: text(s, ok), Low: low(s)})
 		}
 	}
 	return d
 }
 
 func (d *details) addFiles(id int64, toFix []score.File, link func(file string, line int) string) {
-	for _, f := range toFix {
-		d.Files = append(d.Files, file{Name: f.Name, To: fileLink(id, f.Name), Commits: f.Commits, Problems: len(f.Problems), Groups: grouped(f.Problems, link)})
+	files := make([]file, 0, len(toFix))
+	for i, f := range toFix {
+		folder, base := path.Split(f.Name)
+		files = append(files, file{
+			Folder: folder, Base: base, To: fileLink(id, f.Name), Place: i + 1, Number: numberOnMap(i, f),
+			Commits: f.Commits, Problems: len(f.Problems), Worst: worstOf(f.Problems), Groups: grouped(f.Problems, link),
+		})
 	}
+	split := min(numbered, len(files))
+	d.First, d.Rest, d.RestFrom = files[:split], files[split:], split+1
 }
+
+// worstOf takes the first of those that are as bad.
+func worstOf(problems []format.Problem) *worst {
+	over := func(p format.Problem) float64 { return float64(p.Value) / float64(p.Limit) }
+	p := slices.MaxFunc(problems, func(a, b format.Problem) int { return cmp.Compare(over(a), over(b)) })
+	w := &worst{Text: fmt.Sprintf("%s %d", strings.ToLower(label(p.Rule)), p.Value)}
+	if p.Rule != format.Copy {
+		w.Function = p.Places[0].FunctionName()
+	}
+	if w.Function == "" {
+		w.Text = fmt.Sprintf("%s %d", label(p.Rule), p.Value)
+	}
+	return w
+}
+
+// low is for the scores that stand out. It is the same limit as for the stronger colours on the map of repos.
+func low(score float64) bool { return band(score, true) >= 3 }
 
 // grouped puts the problems of a function together. They come after each other in the report.
 func grouped(problems []format.Problem, link func(file string, line int) string) []group {
@@ -282,11 +320,17 @@ func style(w http.ResponseWriter, r *http.Request) {
 	http.ServeFileFS(w, r, pages, "pages/style.css")
 }
 
+func font(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "font/woff2")
+	w.Header().Set("Cache-Control", "max-age=86400") // without it, the text changes its look on every page
+	http.ServeFileFS(w, r, pages, "pages/fonts/sora.woff2")
+}
+
 // guarded lets the pages run no scripts, and tells no other site where a link was.
 func guarded(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+		h.Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Cache-Control", "no-store")

@@ -1,22 +1,29 @@
 {{template "top" (print .Name " · pejla")}}
+<header class="bar"><a class="logo" href="/">pejla</a><nav aria-label="Path"><a href="/">All repos</a> / <a href="{{.To}}">{{.Repo}}</a></nav></header>
 <main>
-<p class="back"><a href="/">All repos</a> / <a href="{{.To}}">{{.Repo}}</a></p>
 <h1><code>{{.Name}}</code></h1>
-<p class="intro">In commit <code>{{.Commit}}</code> from {{.Date}}.{{if .Old}} <strong class="old">Old numbers.</strong> Has the repo stopped sending?{{end}}{{if .Link}} <a href="{{.Link}}">See the code</a>.{{end}}</p>
-
-<dl class="scores">
-<div class="total"><dt>Score</dt><dd>{{.Score}}</dd>{{with .Trend}}<dd class="change">{{.Change}}</dd>{{end}}</div>
+<p class="intro">In commit <code>{{.Commit}}</code> from {{.Date}}.{{if .Old}} {{template "old"}}{{end}}{{if .Link}} <a href="{{.Link}}">See the code</a>.{{end}}</p>
+<section class="hero">
+<div>
+<p class="score-now">{{.Score}}</p>
+{{with .Trend}}<p class="change-now">{{.Change}} since {{.First.Date}}</p>
+{{end}}<dl class="scores">
 <div><dt>Commits in 12 months</dt><dd>{{.Commits}}</dd></div>
 <div><dt>Lines</dt><dd>{{.Lines}}</dd></div>
 </dl>
-
+</div>
+<div>
 <h2>The last 12 months</h2>
-{{with .Trend}}<p class="intro">The score of this file. The change above is since {{.First.Date}}.{{template "mixed" .}}</p>
+{{with .Trend}}<p class="intro">The score of this file.{{template "mixed" .}}</p>
 {{template "trend" .}}{{else}}<p class="intro">A trend needs at least two commits from the last 12 months with this file in them, and the same name.</p>
-{{end}}
+{{end}}</div>
+</section>
+<div class="sides">
+<section>
 <h2>Problems</h2>
 {{if .Groups}}{{template "problems" .Groups}}{{else}}<p class="intro">None.</p>{{end}}
-
+</section>
+<section>
 <h2>Who has changed it</h2>
 {{if .People}}<p class="intro">In the 12 months before the last report. Commits inside merged branches count too, so there can be more than above.</p>
 <table class="people">
@@ -27,6 +34,8 @@
 </table>
 {{else if .Names}}<p class="intro">Nobody in the 12 months before the last report. Bots are not counted.</p>
 {{else}}<p class="intro">The last report has no names. They come with a newer pejla in the repo's CI.</p>
-{{end}}</main>
+{{end}}</section>
+</div>
+</main>
 </body>
 </html>

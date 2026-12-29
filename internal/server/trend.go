@@ -164,7 +164,7 @@ func (d *details) addTrend(history []store.Point) {
 	if d.Trend == nil {
 		return
 	}
-	d.Trend.Dots = d.Trend.Points
+	d.Growth = growthOf(d.Trend)
 	history = scored(history)
 	first, last := history[0].Health, history[len(history)-1].Health
 	for i, c := range d.Categories {

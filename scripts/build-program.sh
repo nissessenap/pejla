@@ -51,6 +51,8 @@ licences() {
     cat "/usr/share/doc/$clib/copyright"
     if [ "$GOOS" = linux ]; then cat /usr/share/common-licenses/LGPL-2.1; fi
   fi
+  printf '\n===== The font Sora =====\n\n'
+  cat internal/server/pages/fonts/LICENSE
   go list -deps -tags="$tags" -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}' ./cmd/pejla | sort -u > "$work/modules"
   while read -r module dir; do
     # Also in folders, as the C code of tree-sitter has parts from others.

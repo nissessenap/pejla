@@ -3,7 +3,9 @@
 {{template "line" .}}
 <div class="ends"><span>{{.First.Date}}</span><span>{{.Last.Date}}</span></div>
 </div>
-<details>
+{{template "trendtable" .}}
+{{end}}
+{{define "trendtable"}}<details>
 <summary>The same as a table</summary>
 <div class="wide"><table>
 <thead><tr><th scope="col">Date of commit</th><th scope="col">Commit</th><th scope="col" class="number">Score</th><th scope="col" class="number">{{.SizeName}}</th></tr></thead>
@@ -11,6 +13,5 @@
 {{range .Points}}<tr><td class="date">{{.Date}}</td><td><code>{{.Commit}}</code></td><td class="number">{{.Score}}</td><td class="number">{{.Size}}</td></tr>
 {{end}}</tbody>
 </table></div>
-</details>
-{{end}}
+</details>{{end}}
 {{define "mixed"}}{{if .Mixed}} The first and the last commit here were measured with different versions of pejla or its linters, so some of the change can come from that.{{end}}{{end}}

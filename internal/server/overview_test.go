@@ -65,7 +65,7 @@ func TestFrameOf(t *testing.T) {
 func TestOverviewOnPage(t *testing.T) {
 	f := newFixture(t)
 	f.save(t, identity.Run{RepoID: 7, Repo: "acme/shop", ID: 1, Attempt: 1}, time.Now())
-	f.look(t, "/", nil, []string{"Map of the repos"})
+	f.look(t, "/", nil, []string{"Map of the repos", `class="sides`})
 	f.save(t, identity.Run{RepoID: 8, Repo: "acme/<b>", ID: 1, Attempt: 1}, time.Now())
 	f.look(t, "/", []string{"Map of the repos", `<a href="/repos/8" tabindex="-1">`, "<title>acme/&lt;b&gt;: score "}, []string{`style="`})
 }

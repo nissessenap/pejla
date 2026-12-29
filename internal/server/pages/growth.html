@@ -1,0 +1,12 @@
+{{define "growth"}}<figure class="growth">
+<figcaption>The shape is the number of functions, and the figures in it are the score.</figcaption>
+<svg height="{{.Height}}" role="img" aria-label="From {{.First.Size}} to {{.Last.Size}}, while the score went from {{.First.Score}} to {{.Last.Score}}. The table below has all of it.">
+<svg y="{{.Top}}" width="100%" height="{{.ShapeHeight}}" viewBox="0 0 {{.Trend.Width}} {{.Trend.Height}}" preserveAspectRatio="none"><path class="shape" d="{{.Shape}}"/>
+{{range .Points}}<path class="dot" d="M{{.X}} {{.SizeY}}h0"/><path class="target" d="M{{.X}} {{.SizeY}}h0"><title>{{.Date}}: {{.Score}}, {{.Size}}, commit {{.Commit}}</title></path>{{end}}</svg>
+<text x="0" y="{{.First.SizeAt}}">{{.First.Size}}</text><text class="end" x="100%" y="{{.Last.SizeAt}}">{{.Last.Size}}</text>
+<text class="figure" x="0" dx="12" y="{{.FigureAt}}">{{.First.Score}}</text><text class="figure last" x="100%" dx="-12" y="{{.FigureAt}}">{{.Last.Score}}</text>
+<text class="when" x="0" y="{{.WhenAt}}">{{.First.When}}</text><text class="when end" x="100%" y="{{.WhenAt}}">{{.Last.When}}</text>
+{{range .Between}}<g class="between{{if not .Middle}} extra{{end}}"><text class="figure" x="{{.Percent}}%" y="{{$.FigureAt}}">{{.Score}}</text><text class="when" x="{{.Percent}}%" y="{{$.WhenAt}}">{{.When}}</text></g>
+{{end}}</svg>
+</figure>
+{{template "trendtable" .Trend}}{{end}}
