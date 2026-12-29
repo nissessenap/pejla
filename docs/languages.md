@@ -99,7 +99,7 @@ pejla itself can't use a file with a carriage return that has no newline after i
 
 **Works in another way than you may expect:**
 
-- **A function given to another function has no name,** also in `const Row = memo((props) => ...)`. The output says `(no name, column 18)`, as in ESLint. So a React component wrapped like that has no name.
+- **A function given to another function has no name.** The output says `(no name, column 18)`. React's `memo`, `forwardRef` and `useCallback` are the exceptions, also with `React.` before them: in `const Row = memo((props) => ...)` the name is `Row`. A wrapper from another library, such as `observer`, doesn't count.
 - **Every such function is measured on its own,** and its complexity is not added to the function around it.
 - **`{/* pejla:accept nesting; reason */}` inside JSX does nothing.** Put the comment above the statement instead. It then covers all of it.
 - **An accept comment needs its own `//` or `/* */`.** On a line inside a longer `/** ... */` it does nothing. For a function with overloads, put it above the one with the body.
