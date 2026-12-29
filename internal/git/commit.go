@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -26,7 +27,7 @@ type CommitFile struct {
 }
 
 // Head gives the last commit in the repo that dir is in, with every file that has one of the suffixes. Submodules are other
-// repos, so they are left out. A shallow clone is an error, as Churn would count too little.
+// repos, so they are left out. A shallow clone is an error, as Main would count too little.
 func Head(ctx context.Context, dir string, suffixes ...string) (*Commit, error) {
 	root, err := rootOf(ctx, dir)
 	if err != nil {
@@ -103,7 +104,7 @@ func hasSuffix(name string, suffixes []string) bool {
 	return false
 }
 
-// months is how many Churn counts, with the one that now is in.
+// months is how many Main counts, with the one that now is in.
 const months = 12
 
 // start is the first moment that counts. git reads "<date> - 1 year" as something else, so the date is worked out here.
@@ -111,27 +112,75 @@ func start(now time.Time) time.Time {
 	return time.Date(now.Year(), now.Month()-(months-1), 1, 0, 0, 0, 0, time.UTC)
 }
 
-// Churn gives how many commits touched each of the files, for each month. A merged branch counts as one commit, and a renamed
-// file keeps its count, unless one commit moved and edited more than 10,000 files. Months are in UTC, and those without commits
-// are left out.
-func (c *Commit) Churn(ctx context.Context, files []string, now time.Time) (map[string]map[string]int, error) {
+// Main is the commits on main that touched some files, with the newest first. A merged branch is one commit.
+type Main []touched
+
+type touched struct {
+	month string   // in UTC
+	files []string // by their names now
+}
+
+// Main gives the commits from the months that count, and which of the files each touched. A renamed file is followed, unless one
+// commit moved and edited more than 10,000 files.
+func (c *Commit) Main(ctx context.Context, files []string, now time.Time) (Main, error) {
 	now = now.UTC()
 	commits, err := c.log(ctx, now, "--first-parent", "--diff-merges=first-parent")
 	if err != nil {
 		return nil, err
 	}
-	counts := map[string]map[string]int{}
-	follow(commits, files, nil, func(file string, commit logged) {
+	var main Main
+	follow(commits, files, nil, func(files []string, commit logged) {
 		month := commit.time
 		if month.After(now) { // from a computer with the wrong time
 			month = now
 		}
-		count(counts, file, month.Format("2006-01"))
+		main = append(main, touched{month.Format("2006-01"), files})
 	})
-	return counts, nil
+	return main, nil
 }
 
-// People gives how many commits each person made to each of the files, in the same months as Churn, by the author's name. Each
+// Churn gives how many commits touched each file, for each month. Months without commits are left out.
+func (m Main) Churn() map[string]map[string]int {
+	counts := map[string]map[string]int{}
+	for _, commit := range m {
+		for _, file := range commit.files {
+			count(counts, file, commit.month)
+		}
+	}
+	return counts
+}
+
+// Pair is two files, in the order of their names.
+type Pair [2]string
+
+// largeCommit is how many files make a commit say nothing about which of them belong together, as when all are reformatted.
+const largeCommit = 30
+
+// Together gives how many commits touched both files, for each pair among those that keep accepts. A commit with more than 30 of
+// those files is left out.
+func (m Main) Together(keep func(file string) bool) map[Pair]int {
+	pairs := map[Pair]int{}
+	for _, commit := range m {
+		var files []string
+		for _, file := range commit.files {
+			if keep(file) {
+				files = append(files, file)
+			}
+		}
+		if len(files) > largeCommit {
+			continue
+		}
+		slices.Sort(files)
+		for i, a := range files {
+			for _, b := range files[i+1:] {
+				pairs[Pair{a, b}]++
+			}
+		}
+	}
+	return pairs
+}
+
+// People gives how many commits each person made to each of the files, in the same months as Main, by the author's name. Each
 // commit inside a merged branch counts, as the one who merged it may not have written it. Bots are left out. The same email
 // address is one person, who gets the name of the latest commit. git takes names from .mailmap, but the one on disk.
 func (c *Commit) People(ctx context.Context, files []string, now time.Time) (map[string]map[string]int, error) {
@@ -141,10 +190,13 @@ func (c *Commit) People(ctx context.Context, files []string, now time.Time) (map
 	}
 	names := latestNames(commits)
 	// A branch can change a file by its old name after it was renamed on main, so all old names must be known first.
-	old := follow(commits, files, nil, func(string, logged) {})
+	old := follow(commits, files, nil, func([]string, logged) {})
 	counts := map[string]map[string]int{}
-	follow(commits, files, old, func(file string, commit logged) {
-		if commit.isPerson() {
+	follow(commits, files, old, func(files []string, commit logged) {
+		if !commit.isPerson() {
+			return
+		}
+		for _, file := range files {
 			count(counts, file, names[commit.who()])
 		}
 	})
@@ -265,9 +317,9 @@ func namesAfter(status string) int {
 	return 0
 }
 
-// follow goes from the newest commit to the oldest, and follows each file back to the names it had. It calls touched with the
-// name now. A name that no file had at that time is looked for in old. All names that they had before are returned.
-func follow(commits []logged, files []string, old map[string]string, touched func(file string, commit logged)) map[string]string {
+// follow goes from the newest commit to the oldest, and follows each file back to the names it had. For each commit that touched
+// some of them it calls touched with their names now. A name that no file had at that time is looked for in old. All names that they had before are returned.
+func follow(commits []logged, files []string, old map[string]string, touched func(files []string, commit logged)) map[string]string {
 	all := map[string]string{}
 	current := map[string]string{} // from the name at that time to the name now
 	for _, name := range files {
@@ -275,6 +327,7 @@ func follow(commits []logged, files []string, old map[string]string, touched fun
 	}
 	for _, commit := range commits {
 		before := map[string]string{}
+		var found []string
 		for name, was := range commit.files {
 			file, ours := current[name]
 			if !ours {
@@ -283,11 +336,14 @@ func follow(commits []logged, files []string, old map[string]string, touched fun
 			if !ours {
 				continue
 			}
-			touched(file, commit)
+			found = append(found, file)
 			if was != name {
 				delete(current, name)
 				before[was] = file
 			}
+		}
+		if len(found) > 0 {
+			touched(found, commit)
 		}
 		maps.Copy(current, before)
 		maps.Copy(all, before)

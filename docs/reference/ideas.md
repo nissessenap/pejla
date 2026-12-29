@@ -31,11 +31,10 @@ Only the hotspot test has been run, and it didn't try any of these.
 
 ## The pages, compared with CodeScene
 
-From [CodeScene's documentation](https://docs.enterprise.codescene.io/latest/guides/index.html) on 2026-12-28. [The map](../server.md#the-map), [the trend of one file](../server.md#one-file) and all repos in one picture are built, and so is who has changed a file. The rest is in the order that we would do it:
+From [CodeScene's documentation](https://docs.enterprise.codescene.io/latest/guides/index.html) on 2026-12-28. [The map](../server.md#the-map), [the trend of one file](../server.md#one-file) and all repos in one picture are built, and so are who has changed a file and [files that change together](../server.md#the-graphs). The rest is in the order that we would do it:
 
 | Idea | What it answers | What it needs |
 |---|---|---|
-| **Files that change together,** their [change coupling](https://docs.enterprise.codescene.io/latest/guides/technical/change-coupling.html) | What is hard to change alone? | The CLI must count pairs of files in git and send them, and the format must have a place for them |
 | **Which functions change most,** a part of their [X-Ray](https://docs.enterprise.codescene.io/latest/guides/technical/xray.html) | Where in a large file to start | The CLI must follow each function through git, which can be slow. Not tried |
 | **Goals for a file,** such as "don't let it get worse" | What did we agree on? | A way to save from the page, so [login in pejla](../server.md#how-people-log-in) first |
 

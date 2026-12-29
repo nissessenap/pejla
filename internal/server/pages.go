@@ -90,6 +90,7 @@ type details struct {
 	Busy               *busy
 	Shares             *shares
 	Lines              []categoryLine
+	Together           *together
 }
 
 type category struct {
@@ -182,6 +183,7 @@ func (s *Server) repo(w http.ResponseWriter, r *http.Request) {
 	}
 	d.addTrend(history[id])
 	d.Busy, d.Shares = busyOf(id, files, toFix), sharesOf(files)
+	d.Together = togetherOf(id, document, files)
 	months, err := s.Store.Months(ctx, id, now)
 	if err != nil {
 		s.failed(w, err)

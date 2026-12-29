@@ -129,10 +129,11 @@ func TestChurn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := head.Churn(t.Context(), []string{"a", "b", "new", "old", "was", "x"}, time.Date(2026, 12, 31, 23, 0, 0, 0, time.FixedZone("", 0)))
+	main, err := head.Main(t.Context(), []string{"a", "b", "new", "old", "was", "x"}, time.Date(2026, 12, 31, 23, 0, 0, 0, time.FixedZone("", 0)))
 	if err != nil {
 		t.Fatal(err)
 	}
+	got := main.Churn()
 	want := map[string]map[string]int{
 		"a":   {"2026-01": 1, "2026-03": 1, "2026-06": 1},
 		"b":   {"2026-06": 1, "2026-12": 1},
@@ -250,6 +251,50 @@ func TestLatestNames(t *testing.T) {
 }
 
 // The first commit has no parent to compare with.
+func TestTogether(t *testing.T) {
+	dir, git, write := repo(t)
+	commit := func(files ...string) {
+		t.Helper()
+		for _, name := range files {
+			old, _ := os.ReadFile(filepath.Join(dir, name))
+			write(name, string(old)+name+"\n1\n2\n3\n4\n5\n6\n")
+		}
+		git("add", ".")
+		git("commit", "-qm", "work")
+	}
+	commit("a", "old")
+	git("mv", "old", "new")
+	commit("a")
+	commit("a", "new", "test", "not-measured")
+	commit("new")
+	git("checkout", "-qb", "work")
+	commit("a")
+	commit("b")
+	git("checkout", "-q", "main")
+	git("merge", "-q", "--no-ff", "--no-edit", "work") // together, as the branch is one commit on main
+	var many []string
+	for i := range largeCommit - 1 {
+		many = append(many, fmt.Sprintf("m%02d", i))
+	}
+	commit(append(many, "a", "test")...)
+	commit(append(many, "a", "b")...) // one too many
+
+	head, err := Head(t.Context(), dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	main, err := head.Main(t.Context(), append(many, "a", "b", "new", "test"), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := main.Together(func(file string) bool { return file != "test" })
+	for pair, want := range map[Pair]int{{"a", "new"}: 3, {"a", "b"}: 1, {"a", "m00"}: 1, {"b", "m00"}: 0, {"a", "test"}: 0, {"a", "not-measured"}: 0} {
+		if got[pair] != want {
+			t.Errorf("%v: %d commits, want %d", pair, got[pair], want)
+		}
+	}
+}
+
 func TestChurnOfFirstCommit(t *testing.T) {
 	dir, git, write := repo(t)
 	at(t, "2026-12-01T00:00:00Z")
@@ -261,9 +306,9 @@ func TestChurnOfFirstCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := head.Churn(t.Context(), []string{"a"}, time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC))
-	if err != nil || got["a"]["2026-12"] != 1 {
-		t.Errorf("%v %v", got, err)
+	main, err := head.Main(t.Context(), []string{"a"}, time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC))
+	if err != nil || main.Churn()["a"]["2026-12"] != 1 {
+		t.Errorf("%v %v", main, err)
 	}
 }
 
@@ -286,7 +331,7 @@ func TestChurnOfPartialClone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := head.Churn(t.Context(), []string{"b"}, time.Now()); err == nil {
+	if got, err := head.Main(t.Context(), []string{"b"}, time.Now()); err == nil {
 		t.Errorf("no error, but %v", got)
 	}
 }

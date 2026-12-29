@@ -1,6 +1,6 @@
-{{define "graphs"}}{{if or .Monthly .Busy .Shares .Lines}}<h2>How it is going</h2>
+{{define "graphs"}}{{if or .Monthly .Busy .Shares .Lines .Together}}<h2>How it is going</h2>
 <div class="graphs">
-{{with .Monthly}}{{template "monthly" .}}{{end}}{{with .Busy}}{{template "busy" .}}{{end}}{{with .Shares}}{{template "shares" .}}{{end}}{{with .Lines}}{{template "categories" .}}{{end}}</div>
+{{with .Monthly}}{{template "monthly" .}}{{end}}{{with .Busy}}{{template "busy" .}}{{end}}{{with .Shares}}{{template "shares" .}}{{end}}{{with .Lines}}{{template "categories" .}}{{end}}{{with .Together}}{{template "together" .}}{{end}}</div>
 {{end}}{{end}}
 {{define "monthly"}}<section>
 <h3>Problems that came and went</h3>
@@ -55,5 +55,27 @@
 <ul class="lines">
 {{range .}}<li{{if .Worse}} class="worse"{{end}}><span>{{label .Rule}}</span><svg class="line" viewBox="0 0 {{.Width}} {{.Height}}" preserveAspectRatio="none" role="img" aria-label="From {{.First}} to {{.Score}}"><path class="score-line" d="{{.Line}}"/></svg><strong>{{.Score}}</strong><span class="value">{{.Change}}</span></li>
 {{end}}</ul>
+</section>
+{{end}}
+{{define "together"}}<section>
+<h3>Files that change together</h3>
+{{if .Arcs}}<p class="intro">A line joins two files that changed in the same commits, and the number is how many in 12 months. The strong colour is for those where at least half of the commits to one file changed the other too. They are hard to change alone.</p>
+<div class="together">
+<ul>{{range .Names}}<li><a href="{{.To}}" title="{{.Full}}">{{.Name}}</a></li>{{end}}</ul>
+<svg height="{{.Height}}" role="img" aria-label="The files that change together. The table below has the same numbers.">
+<svg width="100%" height="{{.Height}}" viewBox="0 0 100 {{.Height}}" preserveAspectRatio="none">{{range .Arcs}}<path class="arc{{if .Mostly}} mostly{{end}}" stroke-width="{{.Wide}}" d="M0 {{.From}}C{{.Out}} {{.From}} {{.Out}} {{.To}} 0 {{.To}}"><title>{{.One}} and {{.Other}}: {{.Commits}} commits</title></path>
+{{end}}</svg>
+{{range .Names}}<circle cx="0" cy="{{.Y}}" r="5"/>{{end}}
+{{range .Arcs}}<text x="{{.TextX}}%" y="{{.TextY}}">{{.Commits}}</text>{{end}}</svg>
+</div>
+<details>
+<summary>The same as a table</summary>
+<div class="wide"><table>
+<thead><tr><th scope="col">Files</th><th scope="col" class="number">Commits to both</th><th scope="col" class="number">Of the commits to one of them</th></tr></thead>
+<tbody>
+{{range .Arcs}}<tr><td><code>{{.One}}</code><br><code>{{.Other}}</code></td><td class="number">{{.Commits}}</td><td class="number">{{.Part}}%</td></tr>
+{{end}}</tbody>
+</table></div>
+</details>{{else}}<p class="intro">No two files have changed together often in 12 months.</p>{{end}}
 </section>
 {{end}}

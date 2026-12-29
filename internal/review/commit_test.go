@@ -94,6 +94,29 @@ func TestCommitHasPeople(t *testing.T) {
 	}
 }
 
+func TestCommitHasTogether(t *testing.T) {
+	inNewRepo(t, map[string]string{"b.go": wide, "a.go": wide, "a_test.go": wide, "once.go": wide})
+	for i := range 3 { // with the first commit, two of them are together in four, and the third in three
+		save(t, "a.go", wide+strings.Repeat("\n", i+1))
+		save(t, "b.go", wide+strings.Repeat("\n", i+1))
+		save(t, "a_test.go", wide+strings.Repeat("\n", i+1))
+		if i < 2 {
+			save(t, "c.go", wide+strings.Repeat("\n", i+1))
+		}
+		commitAll(t)
+	}
+	save(t, "b.go", wide)
+	save(t, "c.go", wide)
+	commitAll(t)
+	document, err := Commit(t.Context(), ".", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := fmt.Sprint(document.Together), "[{[a.go b.go] 4} {[b.go c.go] 3}]"; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}
+
 func TestCommitErrors(t *testing.T) {
 	for name, c := range map[string]struct {
 		files map[string]string

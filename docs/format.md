@@ -3,11 +3,11 @@
 **Built for Go, Python, Scala and TypeScript.** The rest is planned. What revive and our own rules find is turned into this. The CLI, the server and the UI know only this format, and not where it comes from.
 
 It has the linters and parsers that were used, the functions with their values, the problems, and the files that were skipped. This is what `pejla report` sends,
-together with the commit, and [how often each file changed and who changed it](server.md#what-the-cli-sends-and-when).
+together with the commit, and [how often each file changed, who changed it, and which files change together](server.md#what-the-cli-sends-and-when).
 
 ```json
 {
-  "format": 3,
+  "format": 4,
   "linters": [{"name": "revive", "version": "1.18.0"}, {"name": "pejla", "version": "0.1.0"}],
   "functions": [
     {
@@ -114,7 +114,7 @@ Low Cohesion, functions in the same file that have nothing to do with each other
   A file that can't be opened, or is missing on disk, gives no report at all.
 - **No code and no linter messages,** as a message can contain code. The reason for accepting is the only free text. **Decided:** it is sent to the server too,
   so that the UI can show why.
-- **`format` goes up with every change,** also for a new field or rule name, and for what [`pejla report` sends with it](server.md#what-the-cli-sends-and-when). 2 added `broken`. A server reads all older ones, and answers a newer one with "update the server".
+- **`format` goes up with every change,** also for a new field or rule name, and for what [`pejla report` sends with it](server.md#what-the-cli-sends-and-when). 2 added `broken`, 3 `people` and 4 `together`. A server reads all older ones, and answers a newer one with "update the server".
 
 ## What a review shows
 

@@ -30,6 +30,7 @@ const valid = `{
     "skipped": [{"file": "api.pb.go", "reason": "generated"}]
   },
   "people": [{"file": "a.go", "commits": {"Ada": 3}}, {"file": "c/d.go", "commits": {"Bo": 1}}],
+  "together": [{"files": ["a.go", "b.go"], "commits": 4}, {"files": ["a.go", "c/d.go"], "commits": 3}],
   "churn": [{"file": "a.go", "commits": {"2026-11": 9, "2026-12": 4}}, {"file": "c/d.go", "commits": {"2026-12": 1}}]
 }`
 
@@ -78,12 +79,19 @@ func TestParseErrors(t *testing.T) {
 		{`"2026-11": 9`, `"2026-11": 3000000000`, `"2026-11"`},
 		{`"commit"`, `"code": "x", "commit"`, `unknown field "code"`},
 		{`"rule": "copy"`, `"message": "x", "rule": "copy"`, `unknown field "message"`},
-		{`"format": 2`, `"format": 4, "new": 1`, "Update the server"},
+		{`"format": 2`, `"format": 5, "new": 1`, "Update the server"},
 		{`"format": 2`, `"format": 0`, "format 0"},
 		{`"0123`, `"X123`, "ID of a commit"},
 		{`"0123456789`, `"`, "ID of a commit"},
 		{`"time": "2026-12-27T20:43:51Z",`, "", "time is missing"},
 		{`"churn": [`, `"churn": null, "x": [`, "null is not allowed"},
+		{`["a.go", "b.go"]`, `["b.go", "a.go"]`, "not two files in order"},
+		{`["a.go", "b.go"]`, `["a.go", "a.go"]`, "not two files in order"},
+		{`["a.go", "b.go"]`, `["a.go"]`, "not two files in order"},
+		{`["a.go", "b.go"]`, `["a.go", "c/d.go"]`, "twice"},
+		{`["a.go", "b.go"]`, `["a.go", "x.go"]`, "not in the report"},
+		{`"commits": 4}`, `"commits": 2}`, "2 commits"},
+		{`"commits": 4}`, `"commits": 4}` + strings.Repeat(`, {"files": ["a.go", "b.go"], "commits": 4}`, MostTogether), "at most 1000"},
 		{`"linters": [{"name": "revive", "version": "1.18.0"}],`, "", "is missing"},
 		{`"skipped": [{"file": "api.pb.go", "reason": "generated"}]`, `"skipped": null`, "null is not allowed"},
 		{`"reason": "generated"`, `"reason": "broken"`, "not complete"},
