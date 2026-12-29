@@ -46,6 +46,8 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | Which repos may send to the server | Every repo in the GitHub organisations that the server lists |
 | How people log in to the server | With GitHub, through [oauth2-proxy](server.md#how-people-log-in) in front of it. It is a ready-made program, and we don't build one. No shared password. In the first version, everyone who gets in sees all repos |
 | Network calls to GitHub | [Two, for OIDC](server.md#how-a-repo-proves-who-it-is): `pejla report` asks for the token, and the server gets the public keys |
+| Traces and metrics from the server | With OpenTelemetry's libraries, and not Prometheus's. Off until someone turns them on. **Planned, and built:** [OpenTelemetry's own settings](server.md#traces-and-metrics) turn them on, and the CLI has none |
+| The server's logs | JSON, with Go's own logger |
 | What the server shows first | A simple page, with bad code that changes often at the top |
 | Accepted problems and the score | They lower it, so 10 means no exceptions |
 | Skill for agents | Ships with pejla. Asks what a refactoring should achieve, and if public functions may change. Not for a small fix or one small function, unless the user asks for better code too |

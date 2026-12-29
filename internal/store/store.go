@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/exaring/otelpgx"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -21,9 +22,18 @@ type Store struct{ db *pgxpool.Pool }
 // Open also makes the tables, or changes those from an older version. local is for a server that believes what is sent. It and
 // one that takes only what GitHub has signed can't have the same database.
 func Open(ctx context.Context, address string, local bool) (*Store, error) {
-	db, err := pgxpool.New(ctx, address)
+	config, err := pgxpool.ParseConfig(address)
 	if err != nil {
 		return nil, fmt.Errorf("the address of the database: %w", err)
+	}
+	config.ConnConfig.Tracer = otelpgx.NewTracer() // which has the SQL, but not the values
+	db, err := pgxpool.NewWithConfig(ctx, config)
+	if err != nil {
+		return nil, fmt.Errorf("the address of the database: %w", err)
+	}
+	if err := otelpgx.RecordStats(db); err != nil {
+		db.Close()
+		return nil, err
 	}
 	if err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error { return migrate(ctx, tx, local) }); err != nil {
 		db.Close()

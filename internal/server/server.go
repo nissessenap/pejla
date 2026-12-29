@@ -14,6 +14,11 @@ import (
 	"sync"
 	"time"
 
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
+
 	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/identity"
 	"github.com/NissesSenap/pejla/internal/store"
@@ -33,15 +38,18 @@ type Server struct {
 	parsing sync.Mutex // one at a time, as it takes a lot of memory
 }
 
+// Handler also makes traces and metrics of all but healthz, which would drown the others. Without telemetry.Start they go nowhere.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("PUT /api/v1/report", s.report)
-	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /{$}", guarded(s.repos))
 	mux.HandleFunc("GET /repos/{id}", guarded(s.repo))
 	mux.HandleFunc("GET /repos/{id}/file", guarded(s.file))
 	mux.HandleFunc("GET /style.css", guarded(style))
-	return mux
+	all := http.NewServeMux()
+	all.HandleFunc("GET /healthz", s.healthz)
+	all.Handle("/", otelhttp.NewHandler(mux, "pejla serve"))
+	return all
 }
 
 func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
@@ -65,9 +73,10 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 		refuse(s.Log, w, err)
 		return
 	}
+	trace.SpanFromContext(r.Context()).SetAttributes(attribute.String("pejla.repo", run.Repo), attribute.String("pejla.commit", run.Commit))
 	log := s.Log.With("repo", run.Repo, "repo_id", run.RepoID, "commit", run.Commit, "run", run.ID)
 	sent := &counted{ReadCloser: http.MaxBytesReader(w, r.Body, maxReport)}
-	document, err := s.read(sent, r.Header.Get("Content-Encoding"), run)
+	document, err := s.read(r.Context(), sent, r.Header.Get("Content-Encoding"), run)
 	if err != nil {
 		refuse(log, w, fmt.Errorf("%w: %w", errInvalid, err))
 		return
@@ -81,7 +90,9 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) read(sent io.ReadCloser, encoding string, run *identity.Run) (*format.Document, error) {
+func (s *Server) read(ctx context.Context, sent io.ReadCloser, encoding string, run *identity.Run) (*format.Document, error) {
+	_, span := otel.Tracer("github.com/NissesSenap/pejla").Start(ctx, "read report") // also the wait for others
+	defer span.End()
 	if encoding != "gzip" {
 		return nil, errors.New("it must be compressed with gzip")
 	}
