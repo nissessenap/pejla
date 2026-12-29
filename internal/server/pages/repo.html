@@ -27,7 +27,7 @@
 <p class="intro">Nothing.{{if .Accepted}} {{.Accepted}} accepted {{if eq .Accepted 1}}problem lowers{{else}}problems lower{{end}} the score.{{end}}</p>
 {{end}}</section>
 </div>
-{{with .Rest}}
+{{template "graphs" .}}{{with .Rest}}
 <h2>What to fix after that</h2>
 <ol class="files" start="{{$.RestFrom}}">
 {{range .}}{{template "tofix" .}}{{end}}</ol>

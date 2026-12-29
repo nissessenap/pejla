@@ -101,5 +101,6 @@ func TestTrendOnPages(t *testing.T) {
 	f.look(t, "/", []string{"<svg", "No change"}, []string{"No trend yet", "<title>2", `style="`})
 	f.look(t, "/repos/1099511627776", []string{
 		"<svg", "No change since ", "From 2 functions to 2 functions", "commit aaaaaaaaaaaa</title>", "<td><code>bbbbbbbbbbbb</code></td>", `<dd class="change">No change</dd>`,
+		"The score in each category", "0 new problems and 0 that went away", "No file is both bad and busy", "No file has a score below 4",
 	}, []string{"A trend needs", "different versions", `style="`}) // the policy stops styles in the page
 }
