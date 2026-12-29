@@ -108,6 +108,44 @@ func TestTouchedStopsWhereFileIsNew(t *testing.T) {
 	}
 }
 
+func TestTouchedAfterNewSuffix(t *testing.T) {
+	dir, git, write := repo(t)
+	for _, code := range []string{"1", "2", "3"} {
+		write("a.js", "func a\n"+code+"\nx\ny\nz\n}\n")
+		git("add", ".")
+		git("commit", "-qm", "work")
+	}
+	git("mv", "a.js", "a.ts")
+	git("commit", "-qm", "move")
+	head, err := Head(t.Context(), dir, ".ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := head.Touched(t.Context(), map[string][]Lines{"a.ts": {{1, 6}}}, time.Now())
+	if err != nil || !slices.Equal(got["a.ts"], []int{3}) {
+		t.Errorf("%v %v", got, err)
+	}
+}
+
+func TestTouchedInPartialClone(t *testing.T) {
+	origin, git, write := repo(t)
+	for _, code := range []string{"1", "2"} {
+		write("a.go", "func a\n"+code+"\n}\n")
+		git("add", ".")
+		git("commit", "-qm", "work")
+	}
+	git("config", "uploadpack.allowFilter", "true")
+	dir := t.TempDir()
+	git("clone", "-q", "--filter=blob:none", "file://"+origin, dir)
+	head, err := Head(t.Context(), dir, ".go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := head.Touched(t.Context(), map[string][]Lines{"a.go": {{1, 3}}}, time.Now()); err == nil || !strings.Contains(err.Error(), "remove filter") {
+		t.Errorf("%v %v", got, err)
+	}
+}
+
 func TestTouchedNothing(t *testing.T) {
 	dir, git, _ := repo(t)
 	git("commit", "-q", "--allow-empty", "-m", "one")
@@ -139,6 +177,10 @@ func TestLinesBefore(t *testing.T) {
 		{"@@ -20,2 +20 @@", Lines{9, 20}, Lines{9, 21}},   // another last line
 		{"@@ -8,0 +9,12 @@", Lines{9, 20}, Lines{}},       // all of it is new
 		{"@@ -9,2 +9,40 @@", Lines{20, 30}, Lines{}},      // new, among more that is
+		{"@@ -9 +9,6 @@", Lines{9, 9}, Lines{9, 9}},       // replaced, with more added below
+		{"@@ -9,2 +9,7 @@", Lines{9, 11}, Lines{9, 10}},   // the same, with more lines
+		{"@@ -9,2 +9,7 @@", Lines{13, 15}, Lines{}},       // and this is what was added
+		{"@@ -9,12 +9,2 @@", Lines{9, 10}, Lines{9, 20}},  // much shorter now
 		{"@@ -5,20 +5,20 @@", Lines{9, 20}, Lines{9, 20}}, // all of it was replaced
 		{"@@ -8,0 +9,2 @@", Lines{9, 20}, Lines{9, 18}},   // the start is new
 		{"@@ -18,0 +19,4 @@", Lines{9, 20}, Lines{9, 18}}, // the end is new

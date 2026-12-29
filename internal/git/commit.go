@@ -18,6 +18,8 @@ type Commit struct {
 	ID    string
 	Time  time.Time // the committer date
 	Files []CommitFile
+
+	suffixes []string // that Files have
 }
 
 type CommitFile struct {
@@ -54,7 +56,7 @@ func Head(ctx context.Context, dir string, suffixes ...string) (*Commit, error) 
 		return nil, err
 	}
 	files, err := parseTree(string(tree), suffixes)
-	return &Commit{Root: root, ID: id, Time: time.Unix(unix, 0).UTC(), Files: files}, err
+	return &Commit{Root: root, ID: id, Time: time.Unix(unix, 0).UTC(), Files: files, suffixes: suffixes}, err
 }
 
 // Read gives the content of one file in the commit, or nothing if it isn't there. A symbolic link is an error.

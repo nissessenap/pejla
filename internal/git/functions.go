@@ -9,7 +9,6 @@ import (
 	"io"
 	"maps"
 	"os/exec"
-	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -25,11 +24,9 @@ type Lines struct{ First, Last int }
 func (c *Commit) Touched(ctx context.Context, files map[string][]Lines, now time.Time) (map[string][]int, error) {
 	counts := map[string][]int{}
 	current := map[string]*followed{} // by the name at that time
-	suffixes := map[string]bool{}
 	for name, lines := range files {
 		counts[name] = make([]int, len(lines))
 		current[name] = &followed{counts[name], slices.Clone(lines)}
-		suffixes[path.Ext(name)] = true
 	}
 	if len(files) == 0 {
 		return counts, nil
@@ -42,12 +39,15 @@ func (c *Commit) Touched(ctx context.Context, files map[string][]Lines, now time
 		"--src-prefix=a/", "--dst-prefix=b/", "--no-show-signature", "--no-color", "--no-notes", "--no-ext-diff", "--no-textconv", "--no-relative",
 		"--ignore-submodules=all", "--end-of-options", c.ID, "--",
 	}
-	args = append(args, patterns(slices.Sorted(maps.Keys(suffixes)))...)
+	args = append(args, patterns(append(formerly, c.suffixes...))...)
 	err := stream(command(ctx, c.Root, args...), func(out io.Reader) error {
 		return readPatches(out, func(commit []patch) { back(current, commit) })
 	})
 	return counts, err
 }
+
+// formerly are the suffixes that files can have had before they were renamed to one that we measure.
+var formerly = []string{".js", ".jsx", ".mjs", ".cjs"}
 
 // followed is the functions of a file, as far back as we have come.
 type followed struct {
@@ -118,7 +118,9 @@ func (p patch) lastBefore(line int) int {
 		if b.to >= 2*line {
 			added := b.to/2 - b.from/2 + 1
 			removed := added - b.longer
-			return b.from/2 - longer + max(0, removed-(b.to/2-line)) - 1
+			// Counted from the top, as code can have been added below it, or from the bottom, as the function can be shorter now.
+			fromTop, fromBottom := min(line-b.from/2+1, removed), removed-(b.to/2-line)
+			return b.from/2 - longer + max(fromTop, fromBottom) - 1
 		}
 		longer += b.longer
 	}
@@ -141,7 +143,11 @@ func stream(cmd *exec.Cmd, read func(io.Reader) error) error {
 		_ = out.Close() // git stops when nobody reads
 	}
 	if err := cmd.Wait(); err != nil && failed == nil {
-		return fmt.Errorf("git: %w: %s", err, strings.TrimSpace(stderr.String()))
+		message := strings.TrimSpace(stderr.String())
+		if strings.Contains(message, "promisor") {
+			message = "the clone doesn't have all versions of the files, which are needed to count how often functions change. In GitHub's checkout, remove filter. " + message
+		}
+		return fmt.Errorf("git: %w: %s", err, message)
 	}
 	return failed
 }
