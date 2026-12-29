@@ -79,6 +79,7 @@ func TestSimilar(t *testing.T) {
 		"a copy of most of it":          {[]string{code, words(0, 200, 0)}, []string{"20: a1-20 b1-20"}},
 		"a copy of a small part":        {[]string{words(0, 300), words(0, 300, every(4, 45)...)}, []string{"13: a18-30 b18-30", "85: aF1-30 bF1-30"}},
 		"the last two are most similar": {[]string{code, words(0, 200, fifths(1)...), words(0, 200, append(fifths(1), 2, 22, 42, 62, 82, 102, 122, 142, 162, 182)...)}, []string{"95: aF1-20 bF1-20 cF1-20"}},
+		"only the end of a copy":        {[]string{words(0, 200), words(0, 200) + words(900, 910), words(1000, 1040) + words(50, 200)}, []string{"20: a1-20 b1-20 c5-19"}},
 		"nothing":                       {[]string{"", ""}, nil},
 		// Each is only like the ones next to it.
 		"a row": {[]string{code, words(0, 200, fifths(1)...), words(0, 200, fifths(2)...), words(0, 200, fifths(3)...)}, []string{"80: aF1-20 bF1-20 cF1-20", "80: cF1-20 dF1-20"}},
@@ -118,6 +119,23 @@ func twoFunctions(file string, lines int) []format.Function {
 	return []format.Function{{File: file, Name: "F", FirstLine: 1, Column: 1, LastLine: lines}, {File: file, Name: "G", FirstLine: lines + 1, Column: 1, LastLine: lines + 20}}
 }
 
+// A change in the rest of two functions that share a copy must list the copy, as they aren't listed as similar.
+func TestNearCopy(t *testing.T) {
+	var all []files.File
+	for _, name := range []string{"a", "b"} {
+		all = append(all, files.File{Name: name, Code: []byte(words(0, 200) + strings.ReplaceAll(words(200, 240), "w", name))})
+	}
+	problems, _ := Find(Go, all, whole(all))
+	if len(problems) != 1 || problems[0].Rule != format.Copy {
+		t.Fatalf("got %v, want only the copy", problems)
+	}
+	for _, at := range problems[0].Places {
+		if at.LastLine != 20 || at.NearFirst != 1 || at.NearLast != 24 {
+			t.Errorf("%s: got a copy to %d, near %d-%d, want to 20, near 1-24", at.File, at.LastLine, at.NearFirst, at.NearLast)
+		}
+	}
+}
+
 // Comparing each function with each place of the copy, for every two functions, would take minutes here.
 func TestManyInTheSameCopy(t *testing.T) {
 	const count = 600
@@ -152,6 +170,7 @@ func TestSimilarInside(t *testing.T) {
 		want  []string
 	}{
 		"in similar ones":   {[]string{"f(\n" + inner + ")\n", "f(\n" + other + ")\n"}, []string{"80: aOuter1-22 bOuter1-22"}},
+		"in a copy":         {[]string{"f(\n" + inner + ")\n", "f(\n" + inner + ")\n"}, []string{"22: a1-22 b1-22"}},
 		"in different ones": {[]string{"f(\n" + inner + words(1000, 1400) + ")\n", "f(\n" + other + words(2000, 2400) + ")\n"}, []string{"80: aInner2-21 bInner2-21"}},
 		"in only one":       {[]string{"f(\n" + inner + ")\n"}, nil},
 	} {

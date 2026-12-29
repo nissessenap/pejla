@@ -73,7 +73,7 @@ func (c *corpus) similar(all []files.File, functions map[string][]format.Functio
 	rank(long, len(c.ids))
 	c.addCopies(long, copied)
 	found := matchesIn(long).without(func(a, b int) bool {
-		return long[a].contains(long[b]) || long[b].contains(long[a]) || c.areCopies(long[a], long[b])
+		return long[a].contains(long[b]) || long[b].contains(long[a]) || areCopies(long[a], long[b])
 	})
 	outer := around(long)
 	return problemsOf(long, found.without(func(a, b int) bool { return found.inOthers(outer, a, b) }))
@@ -295,8 +295,8 @@ func inOrder(where map[int][]uint64, length int, tokens []int) int {
 
 // copiedPart is the part of a function that is in a place of a copy.
 type copiedPart struct {
-	span
-	in *member
+	tokens []int
+	in     *member
 }
 
 // addCopies finds the copies that at least half of each function is in.
@@ -310,7 +310,8 @@ func (c *corpus) addCopies(all []*function, copied [][]*member) {
 	for _, f := range all {
 		for _, m := range byFile[c.file(f.at.start)] {
 			if f.at.mostlyIn(m.span) {
-				f.copies = append(f.copies, copiedPart{span{max(f.at.start, m.start), min(f.at.end, m.end)}, m})
+				first, end := max(f.at.start, m.start)-f.at.start, min(f.at.end, m.end)-f.at.start
+				f.copies = append(f.copies, copiedPart{f.tokens[first:end], m})
 			}
 		}
 	}
@@ -318,27 +319,43 @@ func (c *corpus) addCopies(all []*function, copied [][]*member) {
 
 // areCopies says if at least half of each function is the same part of a copy. Then a change anywhere in them must list the copy, so what is
 // near it gets larger.
-func (c *corpus) areCopies(a, b *function) bool {
+func areCopies(a, b *function) bool {
+	half := (max(a.at.length(), b.at.length()) + 1) / 2
 	for _, x := range a.copies {
 		for _, y := range b.copies {
-			if x.in.group != y.in.group || x.in == y.in || 2*c.equalFrom(x.span, y.span) < max(a.at.length(), b.at.length()) {
-				continue
+			if x.in.group == y.in.group && x.in != y.in && haveInCommon(x.tokens, y.tokens, half) {
+				x.in.add(a.at)
+				y.in.add(b.at)
+				return true
 			}
-			x.in.add(a.at)
-			y.in.add(b.at)
-			return true
 		}
 	}
 	return false
 }
 
-// equalFrom is how many tokens at the start of the two are equal.
-func (c *corpus) equalFrom(a, b span) int {
-	n := 0
-	for n < min(a.length(), b.length()) && c.tokens[a.start+n].id == c.tokens[b.start+n].id {
-		n++
+// haveInCommon says if so many tokens in a row are the same in both, wherever they start. A place of a copy can have only the end of it, and
+// one function can be inside another, so the two don't have to start with the same token.
+func haveInCommon(a, b []int, count int) bool {
+	for i := count - 1; i < len(a); i += count { // so many in a row always have one of these
+		for j := range b {
+			if a[i] == b[j] && equalAround(a, b, i, j) >= count {
+				return true
+			}
+		}
 	}
-	return n
+	return false
+}
+
+// equalAround is how many tokens in a row are equal, with those at i and j among them.
+func equalAround(a, b []int, i, j int) int {
+	before, after := 0, 0
+	for before < min(i, j) && a[i-before-1] == b[j-before-1] {
+		before++
+	}
+	for after < min(len(a)-i, len(b)-j) && a[i+after] == b[j+after] {
+		after++
+	}
+	return before + after
 }
 
 // nested has, for each function, the closest one around it, or less than 0 if there is none.
