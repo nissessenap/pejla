@@ -37,7 +37,7 @@ func linesOf(categories []category, history []store.Point) []categoryLine {
 		if c.Change == "" {
 			continue
 		}
-		l := categoryLine{category: c, First: text(scores[i][0].Score, true), Bottom: bottom, Worse: strings.HasPrefix(c.Change, "−"), Width: trendWidth, Height: trendHeight}
+		l := categoryLine{category: c, First: scoreText(scores[i][0].Score, true), Bottom: bottom, Worse: strings.HasPrefix(c.Change, "−"), Width: trendWidth, Height: trendHeight}
 		var line strings.Builder
 		for j, s := range scores[i] {
 			command := "L"

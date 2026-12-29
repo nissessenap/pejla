@@ -186,6 +186,21 @@ func TestMaxWarnings(t *testing.T) {
 	}
 }
 
+func TestForSummary(t *testing.T) {
+	const line = "a.go:1-2 åäö\n"
+	short := strings.Repeat(line, 3)
+	if got := forSummary(short); got != short {
+		t.Errorf("got %q", got)
+	}
+	got := forSummary("first\n" + strings.Repeat(line, maxSummary/len(line)) + "last\n")
+	if len(got) > maxSummary+200 {
+		t.Errorf("%d bytes", len(got))
+	}
+	if rest := strings.ReplaceAll(got, line, ""); !regexp.MustCompile(`^first\n\nThe report is too long .*\n\nlast\n$`).MatchString(rest) {
+		t.Errorf("not whole lines, or something is missing: %.500q", rest)
+	}
+}
+
 // splitLog gives the report, where GitHub reads no commands, and the warnings after it.
 func splitLog(t *testing.T, stdout string) (report, warnings string) {
 	t.Helper()

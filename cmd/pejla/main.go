@@ -56,7 +56,7 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 	flags := flag.NewFlagSet("pejla review", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	flags.Usage = func() { fmt.Fprint(stderr, usage); flags.PrintDefaults() }
-	// ponytail: no default base, as a wrong guess would hide problems.
+	// No default base, as a wrong guess would hide problems.
 	flags.StringVar(&o.base, "base", "", "branch, tag or commit to compare with, such as origin/main")
 	flags.BoolVar(&o.all, "all", false, "check every function in the repo, and not only what a change touched")
 	flags.BoolVar(&o.json, "json", false, "write the format in docs/format.md. Accepted problems are always in it")

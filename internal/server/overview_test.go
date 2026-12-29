@@ -14,7 +14,7 @@ import (
 
 func TestBand(t *testing.T) {
 	for shown, want := range map[float64]int{10: 0, 9.99: 1, 9: 1, 8.96: 1, 8.9: 2, 7: 2, 6.9: 3, 5: 3, 4.9: 4, 3: 4, 2.9: 5, 1: 5} {
-		if got := band(shown, true); got != want {
+		if got := band(shown); got != want {
 			t.Errorf("%v: band %d, want %d", shown, got, want)
 		}
 	}

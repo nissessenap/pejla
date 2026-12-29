@@ -75,8 +75,7 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 	}
 	trace.SpanFromContext(r.Context()).SetAttributes(attribute.String("pejla.repo", run.Repo), attribute.String("pejla.commit", run.Commit))
 	log := s.Log.With("repo", run.Repo, "repo_id", run.RepoID, "commit", run.Commit, "run", run.ID)
-	sent := &counted{ReadCloser: http.MaxBytesReader(w, r.Body, maxReport)}
-	document, err := s.read(r.Context(), sent, r.Header.Get("Content-Encoding"), run)
+	document, err := s.read(r.Context(), http.MaxBytesReader(w, r.Body, maxReport), r.Header.Get("Content-Encoding"), run)
 	if err != nil {
 		refuse(log, w, fmt.Errorf("%w: %w", errInvalid, err))
 		return
@@ -86,7 +85,7 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 		refuse(log, w, err)
 		return
 	}
-	log.Info("report received", "bytes", sent.n, "stored", stored) // not if a later run has sent the same commit
+	log.Info("report received", "bytes", r.ContentLength, "stored", stored) // not if a later run has sent the same commit
 	w.WriteHeader(http.StatusNoContent)
 }
 

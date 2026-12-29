@@ -64,7 +64,7 @@ func (s *Server) repos(w http.ResponseWriter, r *http.Request) {
 		total, ok := r.Health.Total()
 		all = append(all, listed{
 			ID: r.ID, Name: nameOf(r.ID, r.Name), Date: r.Time.UTC().Format(time.DateOnly), Old: now.Sub(r.Time) > oldAfter,
-			Score: text(total, ok), Low: ok && low(total), Worst: worst, WorstHas: text(r.Health.Category(worst)), Start: r.Start, Trend: repoTrend(history[r.ID]),
+			Score: scoreText(total, ok), Low: ok && low(total), Worst: worst, WorstHas: scoreText(r.Health.Category(worst)), Start: r.Start, Trend: repoTrend(history[r.ID]),
 		})
 	}
 	s.show(w, "repos.html", struct {
@@ -197,11 +197,11 @@ func detailsOf(id int64, name string, document *format.Document, now time.Time) 
 	health := score.Of(document.Report)
 	d := details{
 		Name: nameOf(id, name), Commit: document.Commit[:12], Date: document.Time.UTC().Format(time.DateOnly), Old: now.Sub(document.Time) > oldAfter,
-		Score: text(health.Total()), Functions: countOf(health.Functions, "function"), Accepted: accepted(document.Report),
+		Score: scoreText(health.Total()), Functions: countOf(health.Functions, "function"), Accepted: accepted(document.Report),
 	}
 	for _, rule := range score.Categories {
 		if s, ok := health.Category(rule); ok {
-			d.Categories = append(d.Categories, category{Rule: rule, Score: text(s, ok), Low: low(s)})
+			d.Categories = append(d.Categories, category{Rule: rule, Score: scoreText(s, ok), Low: low(s)})
 		}
 	}
 	return d
@@ -235,7 +235,7 @@ func worstOf(problems []format.Problem) *worst {
 }
 
 // low is for the scores that stand out. It is the same limit as for the stronger colours on the map of repos.
-func low(score float64) bool { return band(score, true) >= 3 }
+func low(score float64) bool { return band(score) >= 3 }
 
 // grouped puts the problems of a function together. They come after each other in the report.
 func grouped(problems []format.Problem, link func(file string, line int) string) []group {
@@ -296,8 +296,8 @@ func nameOf(id int64, name string) string {
 	return name
 }
 
-// text rounds the score, but only one without problems is 10.
-func text(score float64, ok bool) string {
+// scoreText rounds the score, but only one without problems is 10.
+func scoreText(score float64, ok bool) string {
 	if !ok {
 		return "–"
 	}

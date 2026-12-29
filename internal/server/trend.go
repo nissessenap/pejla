@@ -81,12 +81,12 @@ func trendOf(history []measured, sizeName string) *trend {
 	}
 	t := &trend{
 		Ticks: ticks, Few: len(history) <= fewPoints, Mixed: otherVersion(first.Linters, last.Linters),
-		SizeName: sizeName, Change: change(text(first.Score, true), text(last.Score, true)), Width: trendWidth, Height: trendHeight,
+		SizeName: sizeName, Change: change(scoreText(first.Score, true), scoreText(last.Score, true)), Width: trendWidth, Height: trendHeight,
 	}
 	var line strings.Builder
 	for i, h := range history {
 		p := point{
-			Date: h.Time.UTC().Format(layout), Commit: h.Commit[:12], Score: text(h.Score, true), Size: h.Size,
+			Date: h.Time.UTC().Format(layout), Commit: h.Commit[:12], Score: scoreText(h.Score, true), Size: h.Size,
 			X: tenth(trendWidth * float64(h.Time.Sub(first.Time)) / float64(last.Time.Sub(first.Time))),
 			Y: tenth(trendHeight * (top - h.Score) / (top - bottom)),
 		}
@@ -168,7 +168,7 @@ func (d *details) addTrend(history []store.Point) {
 	history = scored(history)
 	first, last := history[0].Health, history[len(history)-1].Health
 	for i, c := range d.Categories {
-		d.Categories[i].Change = change(text(first.Category(c.Rule)), text(last.Category(c.Rule)))
+		d.Categories[i].Change = change(scoreText(first.Category(c.Rule)), scoreText(last.Category(c.Rule)))
 	}
 	d.Lines = linesOf(d.Categories, history)
 }

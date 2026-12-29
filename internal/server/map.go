@@ -198,7 +198,7 @@ func spotsOf(files []score.Measured, toFix []score.File) []spot {
 	}
 	spots := make([]spot, 0, len(files))
 	for _, f := range files {
-		s := spot{Name: f.Name, Number: numbers[f.Name], Lines: f.Lines, Commits: f.Commits, Problems: f.Problems, Score: text(f.Score, true)}
+		s := spot{Name: f.Name, Number: numbers[f.Name], Lines: f.Lines, Commits: f.Commits, Problems: f.Problems, Score: scoreText(f.Score, true)}
 		spots = append(spots, s)
 	}
 	return spots
