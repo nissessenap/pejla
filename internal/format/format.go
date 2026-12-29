@@ -96,7 +96,7 @@ const (
 	TypeScript = "TypeScript"
 )
 
-// Limit is the first value that is a problem. Default is pejla's own, and another one if the repo has changed it.
+// Limit is the first value that is a problem. Default is pejla's own, which differs from Value if the repo has changed it.
 type Limit struct {
 	Rule string `json:"rule"`
 	// Language is empty for a rule that compares places, as those have the same limit in every language.

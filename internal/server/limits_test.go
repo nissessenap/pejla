@@ -8,6 +8,7 @@ import (
 
 	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/identity"
+	"github.com/NissesSenap/pejla/internal/store"
 )
 
 func TestOwnLimitsOf(t *testing.T) {
@@ -15,9 +16,10 @@ func TestOwnLimitsOf(t *testing.T) {
 		{Rule: format.Length, Language: "Go", Value: 100, Default: 80}, {Rule: format.Conditional, Language: "Go", Value: 4, Default: 3},
 		{Rule: format.Length, Language: "Python", Value: 100, Default: 70}, {Rule: format.Length, Language: "Scala", Value: 100, Default: 70},
 		{Rule: format.Length, Language: "TypeScript", Value: 100, Default: 70}, {Rule: format.Copy, Value: 20, Default: 10},
-		{Rule: format.Nesting, Language: "Go", Value: 4, Default: 4}, {Rule: format.Similar, Value: 75, Default: 75},
+		{Rule: format.Arguments, Language: "Go", Value: 5, Default: 5}, {Rule: format.Arguments, Language: "Python", Value: 5, Default: 4},
+		{Rule: format.Nesting, Language: "Go", Value: 5, Default: 4}, {Rule: format.Nesting, Language: "Python", Value: 6, Default: 4}, {Rule: format.Similar, Value: 75, Default: 75},
 	}))
-	if want := "[{length 100 80 in Go and 70 in Python, Scala and TypeScript} {conditional 4 3 in Go} {copy 20 10}]"; got != want {
+	if want := "[{length 100 80 in Go and 70 in Python, Scala and TypeScript} {conditional 4 3 in Go} {copy 20 10} {arguments 5 4 in Python} {nesting 5 4 in Go} {nesting 6 4 in Python}]"; got != want {
 		t.Errorf("got %s", got)
 	}
 	if got := ownLimitsOf(nil); got != nil {
@@ -61,12 +63,12 @@ func TestOtherLimits(t *testing.T) {
 	length := func(language string, value int) format.Limit {
 		return format.Limit{Rule: format.Length, Language: language, Value: value}
 	}
-	inGo, copied := length("Go", 80), format.Limit{Rule: format.Copy, Value: 10}
+	inGo, nested, copied := length("Go", 80), format.Limit{Rule: format.Nesting, Language: "Go", Value: 4}, format.Limit{Rule: format.Copy, Value: 10}
 	for name, c := range map[string]struct {
 		before, after []format.Limit
 		want          bool
 	}{
-		"the same":             {[]format.Limit{inGo, copied}, []format.Limit{inGo, copied}, false},
+		"the same":             {[]format.Limit{inGo, nested, copied}, []format.Limit{inGo, nested, copied}, false},
 		"new language":         {[]format.Limit{inGo}, []format.Limit{inGo, length("Python", 70)}, false},
 		"from an older server": {nil, []format.Limit{inGo}, false},
 		"higher":               {[]format.Limit{inGo}, []format.Limit{length("Go", 100)}, true},
@@ -74,6 +76,21 @@ func TestOtherLimits(t *testing.T) {
 	} {
 		if got := otherLimits(c.before, c.after); got != c.want {
 			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
+
+// A limit for one language says nothing about a file in another.
+func TestFileTrendLimits(t *testing.T) {
+	in := func(commit string, at time.Time, python int) store.FilePoint {
+		return store.FilePoint{Commit: strings.Repeat(commit, 40), Time: at, Lines: 1, Limits: []format.Limit{
+			{Rule: format.Length, Language: "Go", Value: 80}, {Rule: format.Length, Language: "Python", Value: python},
+		}}
+	}
+	history := []store.FilePoint{in("a", monday, 70), in("b", monday.Add(time.Hour), 100)}
+	for file, want := range map[string]bool{"a.go": false, "a.py": true} {
+		if got := fileTrend(file, history, history[1].Commit); got.OtherLimits != want {
+			t.Errorf("%s: %v", file, got.OtherLimits)
 		}
 	}
 }
