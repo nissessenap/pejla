@@ -2,7 +2,6 @@ package copies
 
 import (
 	"fmt"
-	"maps"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -67,19 +66,20 @@ func TestSimilar(t *testing.T) {
 		codes []string
 		want  []string
 	}{
-		"at the limit":            {[]string{code, words(0, 200, every(4, 50)...)}, []string{"75: aF1-20 bF1-20"}},
-		"just below it":           {[]string{code, words(0, 200, append(every(4, 50), 199)...)}, nil},
-		"rounded down":            {[]string{code, words(0, 200, every(5, 39)...)}, []string{"80: aF1-20 bF1-20"}},
-		"a longer one":            {[]string{words(0, 150, every(50, 3)...), words(0, 196)}, []string{"75: aF1-15 bF1-20"}},
-		"too much longer":         {[]string{words(0, 150, every(50, 3)...), words(0, 197)}, nil},
-		"in another order":        {[]string{code, strings.Join(backwards, "\n")}, nil},
-		"comments and spaces":     {[]string{code, "// why\n" + strings.ReplaceAll(words(0, 200, every(5, 40)...), " ", "\t /* x */ ")}, []string{"80: aF1-20 bF1-21"}},
-		"too few lines":           {[]string{words(0, 90, 45), words(0, 90)}, nil},
-		"too few words and signs": {[]string{strings.ReplaceAll(words(0, 74), " ", "\n"), strings.ReplaceAll(words(0, 74, 40), " ", "\n")}, nil},
-		"enough of both":          {[]string{strings.ReplaceAll(words(0, 75), " ", "\n"), strings.ReplaceAll(words(0, 75, 40), " ", "\n")}, []string{"98: aF1-75 bF1-75"}},
-		"a copy of most of it":    {[]string{code, words(0, 200, 0)}, []string{"20: a1-20 b1-20"}},
-		"a copy of a small part":  {[]string{words(0, 300), words(0, 300, every(4, 45)...)}, []string{"13: a18-30 b18-30", "85: aF1-30 bF1-30"}},
-		"nothing":                 {[]string{"", ""}, nil},
+		"at the limit":                  {[]string{code, words(0, 200, every(4, 50)...)}, []string{"75: aF1-20 bF1-20"}},
+		"just below it":                 {[]string{code, words(0, 200, append(every(4, 50), 199)...)}, nil},
+		"rounded down":                  {[]string{code, words(0, 200, every(5, 39)...)}, []string{"80: aF1-20 bF1-20"}},
+		"a longer one":                  {[]string{words(0, 150, every(50, 3)...), words(0, 196)}, []string{"75: aF1-15 bF1-20"}},
+		"too much longer":               {[]string{words(0, 150, every(50, 3)...), words(0, 197)}, nil},
+		"in another order":              {[]string{code, strings.Join(backwards, "\n")}, nil},
+		"comments and spaces":           {[]string{code, "// why\n" + strings.ReplaceAll(words(0, 200, every(5, 40)...), " ", "\t /* x */ ")}, []string{"80: aF1-20 bF1-21"}},
+		"too few lines":                 {[]string{words(0, 90, 45), words(0, 90)}, nil},
+		"too few words and signs":       {[]string{strings.ReplaceAll(words(0, 74), " ", "\n"), strings.ReplaceAll(words(0, 74, 40), " ", "\n")}, nil},
+		"enough of both":                {[]string{strings.ReplaceAll(words(0, 75), " ", "\n"), strings.ReplaceAll(words(0, 75, 40), " ", "\n")}, []string{"98: aF1-75 bF1-75"}},
+		"a copy of most of it":          {[]string{code, words(0, 200, 0)}, []string{"20: a1-20 b1-20"}},
+		"a copy of a small part":        {[]string{words(0, 300), words(0, 300, every(4, 45)...)}, []string{"13: a18-30 b18-30", "85: aF1-30 bF1-30"}},
+		"the last two are most similar": {[]string{code, words(0, 200, fifths(1)...), words(0, 200, append(fifths(1), 2, 22, 42, 62, 82, 102, 122, 142, 162, 182)...)}, []string{"95: aF1-20 bF1-20 cF1-20"}},
+		"nothing":                       {[]string{"", ""}, nil},
 		// Each is only like the ones next to it.
 		"a row": {[]string{code, words(0, 200, fifths(1)...), words(0, 200, fifths(2)...), words(0, 200, fifths(3)...)}, []string{"80: aF1-20 bF1-20 cF1-20", "80: cF1-20 dF1-20"}},
 	} {
@@ -88,6 +88,22 @@ func TestSimilar(t *testing.T) {
 				t.Errorf("got  %q\nwant %q", got, c.want)
 			}
 		})
+	}
+}
+
+// Two similar functions after each other are copied to another file, together. They are not copies of each other.
+func TestSimilarInTheSameCopy(t *testing.T) {
+	code := words(0, 200) + words(0, 200, every(4, 40)...)
+	two := func(all []files.File) map[string][]format.Function {
+		functions := map[string][]format.Function{}
+		for _, f := range all {
+			functions[f.Name] = []format.Function{{File: f.Name, Name: "F", FirstLine: 1, Column: 1, LastLine: 20}, {File: f.Name, Name: "G", FirstLine: 21, Column: 1, LastLine: 40}}
+		}
+		return functions
+	}
+	want := []string{"40: a1-40 b1-40", "80: aF1-20 aG21-40 bG21-40", "80: aG21-40 bF1-20 bG21-40"}
+	if got := findWith(t, two, code, code); !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }
 
@@ -122,17 +138,28 @@ func TestSimilarInside(t *testing.T) {
 func TestSimilarAsSimple(t *testing.T) {
 	all := someFunctions()
 	rank(all, 50)
-	want := map[pair]int{}
+	want := make(matches, len(all))
+	pairs := 0
 	for j := range all {
-		for i := range j {
+		for i := range all {
+			if i == j {
+				continue
+			}
 			percent := 100 * simple(all[i].tokens, all[j].tokens) / max(len(all[i].tokens), len(all[j].tokens))
 			if percent >= leastSimilar {
-				want[pair{i, j}] = percent
+				want[j] = append(want[j], match{int32(i), int32(percent)})
+				pairs++
 			}
 		}
 	}
-	if got := pairsIn(all); !maps.Equal(got, want) || len(want) < 100 {
-		t.Errorf("got %d pairs, want %d:\n%v\n%v", len(got), len(want), got, want)
+	got := matchesIn(all)
+	for i := range all {
+		if !slices.Equal(got[i], want[i]) {
+			t.Errorf("%v: got %v, want %v", all[i].tokens, got[i], want[i])
+		}
+	}
+	if pairs < 200 {
+		t.Errorf("only %d are similar", pairs)
 	}
 }
 

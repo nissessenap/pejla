@@ -393,3 +393,15 @@ func TestLongExpression(t *testing.T) {
 		t.Errorf("got %v", f.Values)
 	}
 }
+
+// A comment on a function inside another one says nothing about the outer one, also when that is mostly the inner one.
+func TestSimilarAccepted(t *testing.T) {
+	file := files.File{Name: "a.py", Code: []byte("def f():\n    # pejla:accept similar; twin\n    def g():\n" + strings.Repeat("        a\n", 20) + "    return g\n")}
+	accepted, err := Language.AcceptsCopies(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outer, inner := accepted(format.Similar, 1, 24), accepted(format.Similar, 3, 23); outer != nil || inner == nil || inner.Reason != "twin" {
+		t.Errorf("outer %v, inner %v", outer, inner)
+	}
+}

@@ -36,25 +36,45 @@ func (f *function) contains(other *function) bool {
 	return start <= 0 && other.LastLine <= f.LastLine
 }
 
-// pair is two similar functions, as indexes. The first is less than the second.
-type pair [2]int
+// match says how similar a function is to another one, in percent. They are small, as code that repeats itself can have millions.
+type match struct{ other, percent int32 }
 
-func newPair(a, b int) pair { return pair{min(a, b), max(a, b)} }
+// matches has those of each function, in the order of the others. If a is there for b, then b is there for a.
+type matches [][]match
+
+// percent is 0 for two that are not similar.
+func (m matches) percent(a, b int) int {
+	i, found := slices.BinarySearchFunc(m[a], int32(b), func(m match, b int32) int { return cmp.Compare(m.other, b) })
+	if !found {
+		return 0
+	}
+	return int(m[a][i].percent)
+}
+
+// without leaves out some of the pairs.
+func (m matches) without(leaveOut func(a, b int) bool) matches {
+	kept := make(matches, len(m))
+	for a, all := range m {
+		for _, one := range all {
+			if !leaveOut(a, int(one.other)) {
+				kept[a] = append(kept[a], one)
+			}
+		}
+	}
+	return kept
+}
 
 // similar gives a problem for each group of functions that are similar to one of them. Those that are copies of each other
-// already have a problem, so they are left out. The functions are by the name of their file.
+// already have a problem, so they are left out, and a change in them counts as a change in the copy. The functions are by the name of their file.
 func (c *corpus) similar(all []files.File, functions map[string][]format.Function, copied []format.Problem) []format.Problem {
 	long := c.longFunctions(all, functions)
 	rank(long, len(c.ids))
-	found := pairsIn(long)
-	same := newCopied(copied)
-	for p := range found {
-		a, b := long[p[0]], long[p[1]]
-		if a.contains(b) || b.contains(a) || same.both(a, b) {
-			delete(found, p)
-		}
-	}
-	return problemsOf(long, withoutInner(long, found))
+	same := newPlaces(copied)
+	found := matchesIn(long).without(func(a, b int) bool {
+		return long[a].contains(long[b]) || long[b].contains(long[a]) || same.have(long[a], long[b])
+	})
+	outer := around(long)
+	return problemsOf(long, found.without(func(a, b int) bool { return found.inOthers(outer, a, b) }))
 }
 
 // longFunctions are in the order of the files, and in each file in the order that they start.
@@ -142,58 +162,72 @@ func inOrderOf(n int, value func(int) int) []int {
 // rarest are so many of the ranks that a similar function has at least one of them: without all of these, too few are left.
 func (f *function) rarest() []int { return f.ranks[:len(f.ranks)-enough(len(f.ranks))+1] }
 
-// pairsIn gives all similar functions, with how similar they are in percent.
-func pairsIn(all []*function) map[pair]int {
+// matchesIn gives all similar functions.
+func matchesIn(all []*function) matches {
 	having := map[int][]int{} // by rank, the functions that have it among their rarest. Shortest first
 	for _, i := range inOrderOf(len(all), func(i int) int { return len(all[i].tokens) }) {
 		for _, r := range all[i].rarest() {
 			having[r] = append(having[r], i)
 		}
 	}
-	found := make([]map[int]int, len(all)) // for each function, those that are not longer
+	shorter := make(matches, len(all)) // each pair is only here for one of them
 	var work errgroup.Group
 	work.SetLimit(runtime.GOMAXPROCS(0))
 	for i := range all {
 		work.Go(func() error {
-			found[i] = similarTo(all, i, having)
+			shorter[i] = similarTo(all, i, having)
 			return nil
 		})
 	}
 	_ = work.Wait() // there are no errors
-	pairs := map[pair]int{}
-	for i, others := range found {
-		for j, percent := range others {
-			pairs[newPair(i, j)] = percent
+	both := make(matches, len(all))
+	for i, others := range shorter {
+		for _, m := range others {
+			both[i] = append(both[i], m)
+			both[m.other] = append(both[m.other], match{int32(i), m.percent})
 		}
 	}
-	return pairs
+	for _, m := range both {
+		slices.SortFunc(m, func(a, b match) int { return cmp.Compare(a.other, b.other) })
+	}
+	return both
 }
 
-// similarTo gives the functions that are similar to one, and not longer than it.
-func similarTo(all []*function, i int, having map[int][]int) map[int]int {
-	f, found := all[i], map[int]int{}
+// similarTo gives the functions that are similar to one, and shorter than it, or as long and before it.
+func similarTo(all []*function, i int, having map[int][]int) []match {
+	var found []match
+	f := all[i]
 	need := enough(len(f.tokens))
 	var where map[int][]uint64 // made when it's needed, as most functions are like no other
-	tried := map[int]bool{i: true}
-	for _, r := range f.rarest() {
+	for _, j := range candidates(all, i, having) {
+		if !shares(f.ranks, all[j].ranks, need) {
+			continue
+		}
+		if where == nil {
+			where = positions(f.tokens)
+		}
+		if n := inOrder(where, len(f.tokens), all[j].tokens); n >= need {
+			found = append(found, match{int32(j), int32(100 * n / len(f.tokens))})
+		}
+	}
+	return found
+}
+
+// candidates gives those that similarTo has to look at: they are long enough, and have one of the rarest ranks.
+func candidates(all []*function, i int, having map[int][]int) []int {
+	var found []int
+	tokens := len(all[i].tokens)
+	seen := map[int]bool{}
+	for _, r := range all[i].rarest() {
 		others := having[r]
-		first, _ := slices.BinarySearchFunc(others, need, func(j, need int) int { return cmp.Compare(len(all[j].tokens), need) })
+		first, _ := slices.BinarySearchFunc(others, enough(tokens), func(j, need int) int { return cmp.Compare(len(all[j].tokens), need) })
 		for _, j := range others[first:] {
-			if len(all[j].tokens) > len(f.tokens) {
+			if j == i || len(all[j].tokens) > tokens { // from i on, they are longer, or as long and after it
 				break
 			}
-			if tried[j] {
-				continue
-			}
-			tried[j] = true
-			if !shares(f.ranks, all[j].ranks, need) {
-				continue
-			}
-			if where == nil {
-				where = positions(f.tokens)
-			}
-			if n := inOrder(where, len(f.tokens), all[j].tokens); n >= need {
-				found[j] = 100 * n / len(f.tokens)
+			if !seen[j] {
+				seen[j] = true
+				found = append(found, j)
 			}
 		}
 	}
@@ -256,87 +290,97 @@ func inOrder(where map[int][]uint64, length int, tokens []int) int {
 	return common
 }
 
-// copied knows which copies are in a file.
-type copied map[string][]copiedLines
+// places knows which copies are in a file.
+type places map[string][]copyPlace
 
-type copiedLines struct{ problem, first, last int }
-
-func newCopied(problems []format.Problem) copied {
-	c := copied{}
-	for i, p := range problems {
-		for _, at := range p.Places {
-			c[at.File] = append(c[at.File], copiedLines{i, at.FirstLine, at.LastLine})
-		}
-	}
-	return c
+type copyPlace struct {
+	problem int
+	*format.Place
 }
 
-// both says if at least half of each function is in the same copy.
-func (c copied) both(a, b *function) bool {
-	mostOf := func(f *function, l copiedLines) bool {
-		return 2*(min(f.LastLine, l.last)-max(f.FirstLine, l.first)+1) >= f.LastLine-f.FirstLine+1
+func newPlaces(copied []format.Problem) places {
+	all := places{}
+	for i, p := range copied {
+		for j := range p.Places {
+			at := &p.Places[j]
+			all[at.File] = append(all[at.File], copyPlace{i, at})
+		}
 	}
-	for _, in := range c[a.File] {
-		if mostOf(a, in) && slices.ContainsFunc(c[b.File], func(l copiedLines) bool { return l.problem == in.problem && mostOf(b, l) }) {
+	return all
+}
+
+// have says if at least half of each function is the same part of a copy. Then a change anywhere in them must list the copy, so what is near it gets
+// larger.
+func (p places) have(a, b *function) bool {
+	for _, x := range p[a.File] {
+		for _, y := range p[b.File] {
+			if x.problem != y.problem || x.Place == y.Place || !samePart(a, b, x, y) {
+				continue
+			}
+			x.NearFirst, x.NearLast = min(x.NearFirst, a.FirstLine), max(x.NearLast, a.LastLine)
+			y.NearFirst, y.NearLast = min(y.NearFirst, b.FirstLine), max(y.NearLast, b.LastLine)
 			return true
 		}
 	}
 	return false
 }
 
-// withoutInner leaves out functions inside two others that are similar too, as they are a part of the same problem.
-func withoutInner(all []*function, pairs map[pair]int) map[pair]int {
-	isInner := func(p pair) bool {
-		firsts, seconds := around(all, p[0]), around(all, p[1])
-		return slices.ContainsFunc(firsts, func(a int) bool {
-			return slices.ContainsFunc(seconds, func(b int) bool {
-				other := newPair(a, b)
-				return other != p && pairs[other] > 0
-			})
-		})
-	}
-	outer := map[pair]int{}
-	for p, percent := range pairs {
-		if !isInner(p) {
-			outer[p] = percent
+func samePart(a, b *function, inA, inB copyPlace) bool {
+	first := max(a.FirstLine-inA.FirstLine, b.FirstLine-inB.FirstLine, 0) // counted from the start of the copy
+	last := min(min(a.LastLine, inA.LastLine)-inA.FirstLine, min(b.LastLine, inB.LastLine)-inB.FirstLine)
+	return 2*(last-first+1) >= max(a.LastLine-a.FirstLine, b.LastLine-b.FirstLine)+1
+}
+
+// nested has, for each function, the closest one around it, or less than 0 if there is none.
+type nested []int
+
+// around needs the functions in order, so that those around one are before it.
+func around(all []*function) nested {
+	outer := make(nested, len(all))
+	for i, f := range all {
+		outer[i] = i - 1
+		for outer[i] >= 0 && !all[outer[i]].contains(f) {
+			outer[i] = outer[outer[i]]
 		}
 	}
 	return outer
 }
 
-// around gives the function and those that it is inside. The functions are in order, so those are before it.
-func around(all []*function, i int) []int {
-	in := []int{i}
-	for j := i - 1; j >= 0 && all[j].File == all[i].File; j-- {
-		if all[j].contains(all[i]) {
-			in = append(in, j)
-		}
+// of gives the function and all around it.
+func (n nested) of(i int) []int {
+	var all []int
+	for ; i >= 0; i = n[i] {
+		all = append(all, i)
 	}
-	return in
+	return all
+}
+
+// inOthers says if the two are inside two others that are similar too, as they are then a part of the same problem.
+func (m matches) inOthers(outer nested, a, b int) bool {
+	aroundB := outer.of(b)
+	return slices.ContainsFunc(outer.of(a), func(x int) bool {
+		return slices.ContainsFunc(aroundB, func(y int) bool { return (x != a || y != b) && m.percent(x, y) > 0 })
+	})
 }
 
 // problemsOf starts with the function that is similar to most others, and makes a problem of it and all of those. Then it goes on with
 // those that have no problem yet. So each function is in at least one problem, together with others that it is similar to, and a long
 // row of functions, where the first and the last have nothing in common, is not one problem.
-func problemsOf(all []*function, pairs map[pair]int) []format.Problem {
-	similar := make([][]int, len(all))
-	for p := range pairs {
-		similar[p[0]] = append(similar[p[0]], p[1])
-		similar[p[1]] = append(similar[p[1]], p[0])
-	}
-	order := inOrderOf(len(all), func(i int) int { return -len(similar[i]) })
+func problemsOf(all []*function, similar matches) []format.Problem {
 	var problems []format.Problem
 	listed := make([]bool, len(all))
-	for _, i := range order {
+	for _, i := range inOrderOf(len(all), func(i int) int { return -len(similar[i]) }) {
 		if listed[i] || len(similar[i]) == 0 {
 			continue
 		}
-		p := format.Problem{Rule: format.Similar, Limit: leastSimilar, Linter: "pejla"}
-		members := append([]int{i}, similar[i]...)
+		members := []int{i}
+		for _, m := range similar[i] {
+			members = append(members, int(m.other))
+		}
 		slices.Sort(members)
+		p := format.Problem{Rule: format.Similar, Value: similar.highest(members), Limit: leastSimilar, Linter: "pejla"}
 		for _, j := range members {
 			listed[j] = true
-			p.Value = max(p.Value, pairs[newPair(i, j)]) // 0 for the first with itself
 			f := all[j]
 			p.Places = append(p.Places, format.Place{
 				File: f.File, Function: &f.Name, FirstLine: f.FirstLine, Column: f.Column, LastLine: f.LastLine,
@@ -346,4 +390,17 @@ func problemsOf(all []*function, pairs map[pair]int) []format.Problem {
 		problems = append(problems, p)
 	}
 	return problems
+}
+
+// highest is for the two members that are most similar.
+func (m matches) highest(members []int) int {
+	highest := 0
+	for _, a := range members {
+		for _, one := range m[a] {
+			if _, found := slices.BinarySearch(members, int(one.other)); found {
+				highest = max(highest, int(one.percent))
+			}
+		}
+	}
+	return highest
 }

@@ -17,6 +17,9 @@ func (l Language) AcceptsCopies(file files.File) (func(rule string, first, last 
 		return nil, err
 	}
 	return func(rule string, first, last int) *format.Accepted {
+		if rule == format.Similar { // the lines are a whole function
+			return acceptedBy(all, rule, first)
+		}
 		ours := slices.DeleteFunc(slices.Clone(all), func(a acceptedLines) bool { return !slices.Contains(a.Rules, rule) })
 		return copyAccepted(ours, first, last)
 	}, nil

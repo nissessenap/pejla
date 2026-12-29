@@ -146,7 +146,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 - Problems in the functions that a change touched.
 - Problems for a whole file, or outside any function, in the files it touched.
 - Copied code and similar functions, when a changed line is in one of the places, or when a change means that one of them is no longer accepted. The places that the change touched come first.
-  A shorter copy that is mostly inside a longer one isn't listed by itself, so then the changed line can be just outside the lines of the place. In Scala it can also be in equal code right before or after it. pejla reads all files in the repo for this, so
+  A shorter copy that is mostly inside a longer one isn't listed by itself, so then the changed line can be just outside the lines of the place. So it can when most of two similar functions is a copy, as they are only listed as that. In Scala it can also be in equal code right before or after it. pejla reads all files in the repo for this, so
   one that is missing is an error, also if the change didn't touch it. One that can't be parsed is `broken`.
 
 ## Where it comes from

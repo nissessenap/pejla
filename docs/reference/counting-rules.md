@@ -116,20 +116,21 @@ The same for every language, with the tokens that the check for copies uses:
 - **Names and strings must be the same to count.** But most tokens are signs and words that every function has, so two functions that do the same with other names are often at 75% or more. So are functions that only have the
   same shape, such as those that set up a command with its flags.
 - **A problem has one function and all that are similar to it.** The others don't have to be similar to each other. A function can be in several problems, and each one with a similar function is in at least one. The value is that of the two most similar.
-- **Not listed again:** two functions that both have most of their lines in the same `copy`, and functions inside two others that are similar.
+- **Not listed again:** two functions where most of both is the same part of a `copy`, and functions inside two others that are similar. A change anywhere in the first two lists the copy, also outside its lines.
+- **Thousands of nearly equal functions take time and memory:** 4,000 of them took 6 seconds and 700 MB. That is mostly generated code, which is best [left out](../guide.md#leave-out-files).
 - **It finds all of them.** No pair is skipped to save time. pejla sorts out most pairs early as they have too few rare words in common, and a test compares the result with the simplest way to do it.
 
 What it found on 2026-12-29, outside tests:
 
 | Repo | Similar functions, problems | Largest problem, functions | Copies, problems | `review --all` before | After |
 |---|---|---|---|---|---|
-| [cli](https://gitlab.com/gitlab-org/cli) `2aa6d7483ba8` | 119 | 47 | 119 | 2.2 s | 2.3 s |
-| [prometheus](https://github.com/prometheus/prometheus) `af9983c9b63d` | 205 | 25 | 211 | 2.9 s | 3.1 s |
-| [Django](https://github.com/django/django) `e93b008b14dc` | 71 | 10 | 22 | 5.3 s | 6.0 s |
+| [cli](https://gitlab.com/gitlab-org/cli) `2aa6d7483ba8` | 119 | 47 | 119 | 2.2 s | 2.4 s |
+| [prometheus](https://github.com/prometheus/prometheus) `af9983c9b63d` | 208 | 25 | 211 | 2.9 s | 3.1 s |
+| [Django](https://github.com/django/django) `e93b008b14dc` | 71 | 10 | 22 | 5.5 s | 5.5 s |
 | [GitBucket](https://github.com/gitbucket/gitbucket) `3413a51a9f64` | 31 | 5 | 23 | 0.7 s | 0.7 s |
-| [cromwell](https://github.com/broadinstitute/cromwell) `a7bc23e0b7ae` | 67 | 9 | 78 | 2.0 s | 2.1 s |
-| [Excalidraw](https://github.com/excalidraw/excalidraw) `65d0ecd9010e` | 62 | 10 | 48 | 1.8 s | 2.0 s |
-| [Angular](https://github.com/angular/angular) `712a14a9a12f` | 333 | 15 | 318 | 6.1 s | 8.7 s |
+| [cromwell](https://github.com/broadinstitute/cromwell) `a7bc23e0b7ae` | 78 | 11 | 78 | 1.9 s | 2.1 s |
+| [Excalidraw](https://github.com/excalidraw/excalidraw) `65d0ecd9010e` | 62 | 10 | 48 | 1.7 s | 2.0 s |
+| [Angular](https://github.com/angular/angular) `712a14a9a12f` | 338 | 15 | 318 | 6.7 s | 8.8 s |
 
 The times are the best of three, with 4 cores. In a random sample of 13 pairs, 11 were code that someone had copied and changed, or the same thing done for two types. The other two were commands in cli that only have the same shape: a
 function that makes the command, with its texts and flags. So are the largest problems there. Tests have many more, such as 500 in cli.
