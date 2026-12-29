@@ -62,13 +62,13 @@ func Parse(text []byte) (*Document, error) {
 	if err := checkSize(text); err != nil {
 		return nil, err
 	}
-	// First only the version, as a newer one can have more fields.
-	var version struct{ Report struct{ Format int } }
+	// First only the version, as another one can have other fields.
+	var version struct{ Report *struct{ Format int } }
 	if err := json.Unmarshal(text, &version); err != nil {
 		return nil, err
 	}
-	if version.Report.Format > Version {
-		return nil, fmt.Errorf("the report has format %d, and this server knows up to %d. Update the server", version.Report.Format, Version)
+	if version.Report != nil && version.Report.Format != Version {
+		return nil, fmt.Errorf("the report has format %d, and this server knows only %d. Use the same version of pejla in the repo and for the server", version.Report.Format, Version)
 	}
 	in := json.NewDecoder(bytes.NewReader(text))
 	in.DisallowUnknownFields()
@@ -123,9 +123,6 @@ type checker struct {
 }
 
 func (c *checker) report(r *Report) error {
-	if r.Format < 1 || r.Format > Version {
-		return fmt.Errorf("format %d is not one that pejla has had", r.Format)
-	}
 	// A missing list could be a mistake that looks healthy.
 	if slices.Contains([]bool{r.Linters == nil, r.Functions == nil, r.Problems == nil, r.Skipped == nil}, true) {
 		return errors.New("linters, functions, problems or skipped is missing")

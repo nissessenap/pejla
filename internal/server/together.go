@@ -50,11 +50,7 @@ type arc struct {
 	first, other int // places in Names
 }
 
-// togetherOf gives nil if the report is too old to know.
 func togetherOf(repo int64, document *format.Document) *together {
-	if document.Report.Format < 4 {
-		return nil
-	}
 	t := &together{}
 	pairs := strongest(document)
 	order := sideBySide(pairs)

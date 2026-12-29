@@ -30,6 +30,6 @@ func TestPeople(t *testing.T) {
 	if len(people) != 2 || people["a.go"]["Ada"] != 4 {
 		t.Errorf("got %v", people)
 	}
-	send(1, 4, "d") // an older pejla
+	send(1, 4, "d") // nobody changed anything
 	check(t, address, rows, "2 a.go Bo 3")
 }

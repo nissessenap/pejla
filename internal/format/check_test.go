@@ -10,7 +10,7 @@ import (
 const valid = `{
   "commit": "0123456789012345678901234567890123456789", "time": "2026-12-27T20:43:51Z",
   "report": {
-    "format": 2,
+    "format": 5,
     "linters": [{"name": "revive", "version": "1.18.0"}],
     "functions": [
       {"file": "a.go", "name": "(*Server).Start", "parameters": ["string"], "first_line": 10, "column": 1, "last_line": 95,
@@ -49,9 +49,6 @@ func TestParse(t *testing.T) {
 	if _, err := Parse([]byte(string(text))); err != nil {
 		t.Errorf("can't read what it wrote: %v", err)
 	}
-	if _, err := Parse([]byte(strings.Replace(valid, `"format": 2`, `"format": 1`, 1))); err != nil {
-		t.Errorf("can't read an older format: %v", err)
-	}
 }
 
 // A function without a name is not the same as no function.
@@ -79,8 +76,8 @@ func TestParseErrors(t *testing.T) {
 		{`"2026-11": 9`, `"2026-11": 3000000000`, `"2026-11"`},
 		{`"commit"`, `"code": "x", "commit"`, `unknown field "code"`},
 		{`"rule": "copy"`, `"message": "x", "rule": "copy"`, `unknown field "message"`},
-		{`"format": 2`, `"format": 6, "new": 1`, "Update the server"},
-		{`"format": 2`, `"format": 0`, "format 0"},
+		{`"format": 5`, `"format": 6, "new": 1`, "Use the same version"},
+		{`"format": 5`, `"format": 4`, "Use the same version"},
 		{`"0123`, `"X123`, "ID of a commit"},
 		{`"0123456789`, `"`, "ID of a commit"},
 		{`"time": "2026-12-27T20:43:51Z",`, "", "time is missing"},

@@ -10,7 +10,7 @@ import (
 
 // withCommits gives a file with a function for each of those numbers, starting on lines 1, 2 and so on.
 func withCommits(commits ...int) *format.Report {
-	r := &format.Report{Format: 5, Functions: []format.Function{{File: "other.go", Name: "other", FirstLine: 1, Commits: 99}}}
+	r := &format.Report{Functions: []format.Function{{File: "other.go", Name: "other", FirstLine: 1, Commits: 99}}}
 	for i, n := range commits {
 		r.Functions = append(r.Functions, format.Function{File: "a.go", Name: fmt.Sprintf("f%d", i+1), FirstLine: i + 1, Column: 1, Commits: n, Values: map[string]int{format.Complexity: i}})
 	}
@@ -48,9 +48,7 @@ f7 2, bad false, complexity 6 true, wide 8.5
 }
 
 func TestNoFunctionsOf(t *testing.T) {
-	old := withCommits(1)
-	old.Format = 4
-	for name, report := range map[string]*format.Report{"too old to know": old, "none changed": withCommits(0, 0), "no functions": withCommits()} {
+	for name, report := range map[string]*format.Report{"none changed": withCommits(0, 0), "no functions": withCommits()} {
 		if got := functionsOf(report, "a.go", noLink); got != nil {
 			t.Errorf("%s: %+v", name, got)
 		}
