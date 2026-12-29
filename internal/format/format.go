@@ -9,7 +9,7 @@ import (
 )
 
 // Version goes up with every change to the types here, also a new field or rule name.
-const Version = 4
+const Version = 5
 
 const (
 	Complexity  = "complexity"
@@ -86,6 +86,8 @@ type Function struct {
 	Column     int            `json:"column"`
 	LastLine   int            `json:"last_line"`
 	Values     map[string]int `json:"values"`
+	// Commits is how many touched it, in the same months as Churn. Only pejla report counts them, since version 5.
+	Commits int `json:"commits,omitempty"`
 
 	// DocLine is where the doc comment starts, or FirstLine without one. It is not part of the format.
 	DocLine int `json:"-"`

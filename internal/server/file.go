@@ -23,6 +23,7 @@ type filePage struct {
 	Score          string
 	Lines, Commits int
 	Groups         []group
+	Functions      *functions
 	Trend          *trend
 	People         []person
 	Names          bool // if the report could have any
@@ -78,6 +79,7 @@ func filePageOf(document *format.Document, name string, link func(file string, l
 	return &filePage{
 		Name: name, Link: link(name, 1), Commit: document.Commit[:12], Date: document.Time.UTC().Format(time.DateOnly), Old: now.Sub(document.Time) > oldAfter,
 		Score: text(score.OfFile(problems), true), Lines: files[i].Lines, Commits: files[i].Commits, Groups: grouped(problems, link),
+		Functions: functionsOf(document.Report, name, link),
 	}
 }
 

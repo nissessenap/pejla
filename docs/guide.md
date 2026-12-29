@@ -255,7 +255,7 @@ jobs:
 pejla report --dry-run
 ```
 
-- **It sends** names of files and functions, the types of parameters as they are written, numbers, how many commits touched each file in the last 12 months, which files change together, and the reasons for accepting problems. Never code. [All of it](server.md#privacy).
+- **It sends** names of files and functions, the types of parameters as they are written, numbers, how many commits touched each file and function in the last 12 months, which files change together, and the reasons for accepting problems. Never code. [All of it](server.md#privacy).
 - **It reads the last commit,** and not the files on disk.
 - **It is an error** if any file can't be parsed, or if the clone doesn't have all of git's history. In GitHub's checkout, set `fetch-depth: 0`.
 - **Without `--dry-run`** it only works in GitHub Actions, or with [a server on the same computer](server.md#trying-it-on-one-computer). [The workflow](server.md#what-the-cli-sends-and-when) is in the design.

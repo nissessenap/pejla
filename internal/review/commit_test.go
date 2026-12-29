@@ -117,6 +117,23 @@ func TestCommitHasTogether(t *testing.T) {
 	}
 }
 
+func TestCommitCountsForFunctions(t *testing.T) {
+	inNewRepo(t, map[string]string{"a.go": "package a\n\nfunc one() {}\n\nfunc two() {}\n", "b.go": "package a\n\nfunc three() {}\n"})
+	save(t, "a.go", "package a\n\n// one is new.\nfunc one() {}\n\nfunc two() { one() }\n")
+	commitAll(t)
+	document, err := Commit(t.Context(), ".", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := ""
+	for _, f := range document.Report.Functions {
+		got += fmt.Sprintf("%s %d, ", f.Name, f.Commits)
+	}
+	if got != "one 1, two 2, three 1, " {
+		t.Errorf("got %s", got)
+	}
+}
+
 func TestCommitErrors(t *testing.T) {
 	for name, c := range map[string]struct {
 		files map[string]string

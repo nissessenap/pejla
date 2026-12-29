@@ -79,7 +79,7 @@ func commitSettings(ctx context.Context, commit *git.Commit) (settings.Settings,
 	return settings.Parse(code)
 }
 
-// addHistory adds how often the files with functions or problems changed, who changed them, and which change together.
+// addHistory adds how often the files with functions or problems changed, who changed them, which change together, and which functions changed.
 func addHistory(ctx context.Context, commit *git.Commit, document *format.Document, now time.Time) error {
 	files := slices.Collect(maps.Keys(measuredIn(document.Report)))
 	main, err := commit.Main(ctx, files, now)
@@ -99,6 +99,23 @@ func addHistory(ctx context.Context, commit *git.Commit, document *format.Docume
 		document.People = append(document.People, format.People{File: file, Commits: people[file]})
 	}
 	document.Together = together(main)
+	return addCommits(ctx, commit, document.Report.Functions, now)
+}
+
+// addCommits says how often each function changed.
+func addCommits(ctx context.Context, commit *git.Commit, functions []format.Function, now time.Time) error {
+	lines := map[string][]git.Lines{}
+	for _, f := range functions {
+		lines[f.File] = append(lines[f.File], git.Lines{First: f.FirstLine, Last: f.LastLine})
+	}
+	touched, err := commit.Touched(ctx, lines, now)
+	if err != nil {
+		return err
+	}
+	for i := range functions {
+		f := &functions[i]
+		f.Commits, touched[f.File] = touched[f.File][0], touched[f.File][1:]
+	}
 	return nil
 }
 

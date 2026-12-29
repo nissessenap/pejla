@@ -18,7 +18,7 @@ const reportUsage = `pejla report measures the last commit in the repo and sends
 
 It sends names of files and functions, the types of parameters, numbers, and the reasons for accepting problems. Never code.
 It also sends the names of those who changed each file in the last 12 months, and how many commits they made, but no email addresses.
-And it sends which files often change in the same commit.
+And it sends which files often change in the same commit, and how many commits changed each function.
 It only sends from GitHub Actions, in a job with the permission id-token: write, and needs all of git's history.
 The exception is a server on the same computer, for trying it: PEJLA_SERVER=http://localhost:8080. See pejla serve --help.
 

@@ -50,7 +50,7 @@ These are planned:
 {
   "commit": "2182cfd0c5b0ad5a3c0f1f0c7f3b1f0f9a1d2e3f",
   "time": "2026-12-27T20:43:51Z",
-  "report": {"format": 4, "linters": [], "functions": [], "problems": [], "skipped": []},
+  "report": {"format": 5, "linters": [], "functions": [], "problems": [], "skipped": []},
   "churn": [{"file": "server.go", "commits": {"2026-11": 9, "2026-12": 4}}],
   "people": [{"file": "server.go", "commits": {"Ada Lovelace": 11, "Bo Ek": 3}}],
   "together": [{"files": ["client.go", "server.go"], "commits": 6}]
@@ -58,6 +58,8 @@ These are planned:
 ```
 
 - **`report`** is [the format](format.md), for every function in the repo. It is measured on the commit, not on the files on disk.
+- **`commits`** for a function in `report` is how many commits on main changed any of its lines, in the same months as `churn`. pejla follows the lines back through each commit, also when the file is renamed. A comment above the function doesn't count, and code that was moved is new where it is now.
+  When a commit replaced the first or last lines, it is a guess where the function was before. Of 180 functions in gitlab-org/cli and gitlab-runner, 169 had the same count as `git log -L`, and the rest a lower one, by at most 2. All 10,370 functions in the first took about a second.
 - **`time`** is the commit's committer date.
 - **`churn`** is how many commits on main touched a file, for each of the last 12 months. A merged branch counts once, and a renamed file keeps its count, unless one commit moved and edited more than 10,000 files. It has only files that are in `report`.
   Months are in UTC. A commit dated in the future counts for this month.
@@ -74,6 +76,7 @@ again when main is rewritten. git keeps the history, so we can send more of it t
 `pejla report` sends nothing, and gives an error, when:
 
 - the clone is shallow, as the counts would be too low. In GitHub's checkout, set `fetch-depth: 0`
+- the clone is partial, as from `filter: blob:none` in GitHub's checkout, as old versions of the files are needed
 - there is no code in a language that pejla measures, as an empty report would look healthy
 - a file can't be parsed, or git fails. So one such file keeps the whole repo's numbers old until it is fixed
 - it doesn't run in GitHub Actions with `id-token: write`
@@ -278,6 +281,7 @@ Each file has a page, with its problems, lines, commits and the trend of its sco
 
 - **The score** is [the one for a file](reference/hotspots-and-score.md#the-score-for-one-file): `1 + 9 / (1 + costs / 4)`. The size of the file doesn't matter, so it can't be compared with a repo's score.
 - **The trend** follows the same rules as [that of a repo](#the-trend), but starts with the first report that has the file, and has at most 60 commits, as the server reads the whole report for each. With 37 reports of 10,000 functions the page took about half a second.
+- **Which functions change most** shows at most 5 of them, with how many [commits](#what-the-cli-sends-and-when) changed each. The strong colour is for those with problems that nobody accepted. It needs a report from a newer pejla, and isn't there without one.
 - **Who has changed it** is a list of names and commits. It counts commits and not lines, and only from the last 12 months. So someone who knows a file well, but wrote it earlier, isn't there.
 - **In the trend, a renamed file starts over,** as reports don't say what it was called before.
 
