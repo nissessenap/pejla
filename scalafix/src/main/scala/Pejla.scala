@@ -12,7 +12,7 @@ import scala.meta.tokens.{Token, Tokens}
 import scalafix.v1._
 
 /** The first bad value of each, so 5 arguments is a problem. 0 reports every function. */
-case class Limits(complexity: Int = 9, nesting: Int = 4, arguments: Int = 5, length: Int = 70, conditional: Int = 2)
+case class Limits(complexity: Int = 9, nesting: Int = 4, arguments: Int = 5, length: Int = 70, conditional: Int = 3)
 
 object Limits {
   implicit val surface: Surface[Limits] = deriveSurface

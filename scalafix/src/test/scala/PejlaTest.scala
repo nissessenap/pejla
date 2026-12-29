@@ -99,8 +99,8 @@ class PejlaTest extends munit.FunSuite {
     check("conditional", 1, "def f = a && (if (b || c) d else e)")
     check("conditional", 2, "def f = x match { case y if a && b && c => 1 }")
     check("conditional", 0, "def f = { def g = a && b; g }")
-    val found = run("object A {\n  def f =\n    if (a && b || c) 1 else 2\n}")
-    assertEquals(found.messages, List("conditional 2, limit 2, lines 2-3, longest at line 3: A.f()"))
+    val found = run("object A {\n  def f =\n    if (a && b || c && d) 1 else 2\n}")
+    assertEquals(found.messages, List("conditional 3, limit 3, lines 2-3, longest at line 3: A.f()"))
   }
 
   test("length has only lines with code in the body") {
@@ -172,7 +172,7 @@ class PejlaTest extends munit.FunSuite {
     def arguments(n: Int) = s"def f(${List.tabulate(n)(i => s"a$i: Int").mkString(", ")}) = 1"
     for {
       (metric, limit, code) <- List[(String, Int, Int => String)](
-        ("complexity", 9, n => ifs(n - 1)), ("nesting", 4, nested), ("arguments", 5, arguments), ("length", 70, lines), ("conditional", 2, and))
+        ("complexity", 9, n => ifs(n - 1)), ("nesting", 4, nested), ("arguments", 5, arguments), ("length", 70, lines), ("conditional", 3, and))
     } {
       assertEquals(run(s"object A {\n${code(limit - 1)}\n}"), Result(Set.empty, Nil), metric)
       val at = run(s"object A {\n${code(limit)}\n}")

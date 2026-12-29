@@ -32,10 +32,10 @@ FILE:10 Sample.deep
 FILE:20 complex
   complexity 9, should be below 9
 FILE:42 long_condition
-  conditional 2, should be below 2, see line 43
+  conditional 3, should be below 3, see line 43
 FILE:47 accepted
   arguments 5, should be below 5, accepted: "the callers need all of them"
-  conditional 2, should be below 2, see line 48
+  conditional 3, should be below 3, see line 48
 FILE:51 accepted_for_ruff
   arguments 5, should be below 5`
 	if want = strings.ReplaceAll(want, "FILE", pythonFile); got != want {

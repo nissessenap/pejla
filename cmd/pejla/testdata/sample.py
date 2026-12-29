@@ -40,12 +40,12 @@ def complex(a):
 
 
 def long_condition(a, b):
-    return a > 1 and b > 1 and a != b
+    return a > 1 and b > 1 and a != b and a != 2
 
 
 # pejla:accept arguments; the callers need all of them
 def accepted(a, b, c, d, *e):
-    return a > b and c > d and d > e
+    return a > b and b > c and c > d and d > e
 
 
 def accepted_for_ruff(a, b, c, d, e):  # noqa: PLR0913

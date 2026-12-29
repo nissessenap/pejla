@@ -10,7 +10,7 @@ import (
 
 const tsBefore = `import { a } from "./a";
 
-export const Price = ({ orders }: Props) => <ul>{orders.map((o) => <li>{o.a && o.b && o.c}</li>)}</ul>;
+export const Price = ({ orders }: Props) => <ul>{orders.map((o) => <li>{o.a && o.b && o.c && o.d}</li>)}</ul>;
 
 // pejla:accept arguments; the callers have all of them
 export function total(a: number, b: number, c: number, d: number, e: number) {
@@ -43,7 +43,7 @@ func TestTypeScriptAll(t *testing.T) {
 		t.Fatalf("exit %d: %s", exit, stderr)
 	}
 	for _, want := range []string{
-		"shop.tsx:3 (no name, column 61)\n  conditional 2, should be below 2, see line 3\n",
+		"shop.tsx:3 (no name, column 61)\n  conditional 3, should be below 3, see line 3\n",
 		"shop.tsx:6 total\n  arguments 5, should be below 5, accepted: \"the callers have all of them\"\n",
 		"shop.tsx:11 Shop.open\n  arguments 5, should be below 5\n",
 		"Files skipped: 1 generated, 1 excluded.", "Measured with", "typescript 7.",
@@ -64,7 +64,7 @@ func TestTypeScriptChange(t *testing.T) {
 	reviewed(t, exitProblems, "shop.tsx:11 Shop.open\n  arguments 5, should be below 5\n\nProblems: 1. Functions touched: 1.\n")
 
 	change(t, "shop.tsx", "o.c", "o.d")
-	reviewed(t, exitProblems, "shop.tsx:3 (no name, column 61)\n  conditional 2", "Problems: 2. Functions touched: 3.\n")
+	reviewed(t, exitProblems, "shop.tsx:3 (no name, column 61)\n  conditional 3", "Problems: 2. Functions touched: 3.\n")
 }
 
 func TestTypeScriptNoLongerAccepted(t *testing.T) {

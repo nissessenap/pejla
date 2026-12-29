@@ -62,10 +62,10 @@ FILE:7 Sample.deep
 FILE:16 Sample.complex
   complexity 9, should be below 9
 FILE:28 Sample.longCondition
-  conditional 2, should be below 2, see line 28
+  conditional 3, should be below 3, see line 28
 FILE:31 Sample.accepted
   arguments 5, should be below 5, accepted: "the callers need all of them"
-  conditional 2, should be below 2, see line 31
+  conditional 3, should be below 3, see line 31
 FILE:34 Sample.acceptedForScalafix
   arguments 5, should be below 5`
 	if want = strings.ReplaceAll(want, "FILE", sampleFile); got != want {

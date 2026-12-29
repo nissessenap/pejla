@@ -16,7 +16,7 @@ var Go = []Limit{
 	{format.Nesting, 4},
 	{format.Arguments, 5},
 	{format.Length, 80},
-	{format.Conditional, 2},
+	{format.Conditional, 3},
 	{format.FileLength, 1000},
 }
 
@@ -26,7 +26,7 @@ var TypeScript = []Limit{
 	{format.Nesting, 4},
 	{format.Arguments, 5},
 	{format.Length, 70},
-	{format.Conditional, 2},
+	{format.Conditional, 3},
 	{format.FileLength, 1000},
 }
 
@@ -35,7 +35,7 @@ var Python = []Limit{
 	{format.Nesting, 4},
 	{format.Arguments, 5},
 	{format.Length, 70},
-	{format.Conditional, 2},
+	{format.Conditional, 3},
 	{format.FileLength, 600},
 }
 
@@ -45,5 +45,5 @@ var Scala = []Limit{
 	{format.Nesting, 4},
 	{format.Arguments, 5},
 	{format.Length, 70},
-	{format.Conditional, 2},
+	{format.Conditional, 3},
 }

@@ -225,7 +225,8 @@ score, the total = 1 + 9 / (1 + P / 20)    with the costs of all categories
 **What counts:** all code except tests, also accepted problems ([decision 5](#decisions)). A test is a file ending in `_test.go` in Go. For Scala it is a file under `src/test`, and for Python one in a folder called `test` or `tests`, or called `test_*.py`, `*_test.py` or `conftest.py`. For TypeScript it is one ending in `.test`, `.spec` or `.cy` before `.ts`, or in a folder called `__tests__`. Those are guesses. A copy costs
 once, in the first of its files that isn't a test. A repo without functions gets no score, and neither does a category that pejla doesn't measure in that language, such as file length in Scala.
 
-The numbers from 2026-12-27, before pejla could find copies. With those, on 2026-12-28, the totals were 5.4, 4.5 and 3.9, and the categories the same:
+The numbers from 2026-12-27, before pejla could find copies. With those, on 2026-12-28, the totals were 5.4, 4.5 and 3.9, and the categories the same. Both are also from before the limit for long conditions went from 2 to 3, which
+puts that category at 9.2, 9.2 and 8.7, and raises the totals:
 
 | Repo | Total | Complexity | Nesting | Arguments | Length | Conditional | File length |
 |---|---|---|---|---|---|---|---|

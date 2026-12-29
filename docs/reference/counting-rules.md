@@ -16,7 +16,7 @@ from its rule files downloaded in December 2026. The file for JavaScript stands 
 | Lines in a file | 1,000 | 600 | 600 | 1,000 | not tested |
 | Average complexity in a file | 5 | 4 | 4 | 4 | not tested |
 | Arguments of a constructor | 5 | 5 | 5 | 5 | not tested |
-| Branches in one condition | 2 | 2 | 2 | 2 | not tested |
+| `&&` and `\|\|` in one condition | 2 | 2 | 2 | 2 | not tested, and 3 in pejla |
 | Bumpy road: blocks, with nesting of | 2, 2 | 2, 2 | 2, 2 | 2, 2 | not tested |
 | Copied code: from lines, similar | 10, 75% | 10, 75% | 10, 75% | 10, 75% | By number of tokens instead: `dupl` 150, CPD 75 |
 
@@ -26,12 +26,12 @@ from its rule files downloaded in December 2026. The file for JavaScript stands 
   Copies of 50-75 tokens were mostly argument lists in Scala, so we start at about 75.
 - **Arguments of a constructor:** the same limit as for other functions, so from 5 and not 6, as the linters have one limit for both, and our Scala rule does the same. In Scala the arguments of the class itself are not
   measured, only those of extra constructors (`def this`).
-- **Long conditions:** in any expression, also a `return`. CodeScene [describes it](https://codescene.io/docs/guides/technical/code-health.html) as one inside an `if`, `for` or `while`, with several `&&` or `||`. Its
-  rule files don't say if the 2 means signs or parts. We count signs,
-  and everywhere, as a long condition is as hard to read in a `return`.
+- **Long conditions:** from 3 `&&` and `||`, where CodeScene [says 2 or more](https://codescene.com/cloud-release-notes/release-notes-may-2023). With 2, pejla listed conditions such as `a && b && c`, which most people
+  read without trouble, and a long list hides what matters. In seven public repos (GitLab's cli, prometheus, Django, GitBucket, cromwell, Angular and Excalidraw), 3,508 functions outside tests have 2 or more, and 1,208 have 3 or more. **Decided on 2026-12-29.**
+- **Where a long condition can be:** in any expression, also a `return`, as it is as hard to read there. CodeScene [describes it](https://codescene.io/docs/guides/technical/code-health.html) as one inside an `if`, `for` or `while`.
 - **No rule yet:** average complexity in a file, bumpy road, the second, higher limits, and lines in a file for Scala. Bumpy road gave too many hits in our test. The others are not started.
 
-CodeScene's rule files don't say if a value exactly at the limit counts. Counting it is our choice, except for arguments, where the name says that 4 is the most allowed.
+CodeScene's rule files don't say if a value exactly at the limit counts. Counting it is our choice, except for arguments, where the name says that 4 is the most allowed, and long conditions, where the release notes say 2 or more.
 
 Copied code "75%" means that two functions can differ a little and still count. A token is a word or sign in the code.
 
