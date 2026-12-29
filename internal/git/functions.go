@@ -10,7 +10,6 @@ import (
 	"maps"
 	"os/exec"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -33,12 +32,8 @@ func (c *Commit) Touched(ctx context.Context, files map[string][]Lines, now time
 	}
 	// A commit that --since-as-filter leaves out can have moved the lines of older ones. Then a count can be a little wrong. It
 	// only happens when a commit on main has a much older date than the one before it.
-	args := []string{
-		"-c", "log.showRoot=true", "log", "--first-parent", "--diff-merges=first-parent", "--since-as-filter=" + start(now.UTC()).Format(time.RFC3339),
-		"--format=format:%x00", "--patch", "--unified=0", "--inter-hunk-context=0", "--indent-heuristic", "--text", "--find-renames", "-l10000",
-		"--src-prefix=a/", "--dst-prefix=b/", "--no-show-signature", "--no-color", "--no-notes", "--no-ext-diff", "--no-textconv", "--no-relative",
-		"--ignore-submodules=all", "--end-of-options", c.ID, "--",
-	}
+	args := c.logArgs(now, "--first-parent", "--diff-merges=first-parent", "--format=format:%x00", "--patch", "--unified=0", "--inter-hunk-context=0",
+		"--indent-heuristic", "--text", "--src-prefix=a/", "--dst-prefix=b/")
 	args = append(args, patterns(append(formerly, c.suffixes...))...)
 	err := stream(command(ctx, c.Root, args...), func(out io.Reader) error {
 		return readPatches(out, func(commit []patch) { back(current, commit) })
@@ -215,29 +210,9 @@ func (r *patchReader) header(line string, p *patch) (err error) {
 		name          *string
 	}{{"--- ", "a/", &p.was}, {"+++ ", "b/", &p.name}, {"rename from ", "", &p.was}, {"rename to ", "", &p.name}} {
 		if rest, ok := strings.CutPrefix(line, header.start); ok {
-			*header.name, err = headerName(rest, header.prefix)
+			*header.name, err = nameIn(rest, header.prefix)
 			return err
 		}
 	}
 	return nil
-}
-
-// headerName gives an empty name for /dev/null. Git puts quotes around unusual names, and a tab after those with spaces.
-func headerName(s, prefix string) (string, error) {
-	s = strings.TrimSuffix(s, "\t")
-	if prefix != "" && s == "/dev/null" {
-		return "", nil
-	}
-	if strings.HasPrefix(s, `"`) {
-		unquoted, err := strconv.Unquote(s)
-		if err != nil {
-			return "", fmt.Errorf("git log: can't read the file name %s", s)
-		}
-		s = unquoted
-	}
-	name, ok := strings.CutPrefix(s, prefix)
-	if !ok {
-		return "", fmt.Errorf("git log: unexpected file %q", s)
-	}
-	return name, nil
 }

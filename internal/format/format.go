@@ -73,6 +73,11 @@ type Report struct {
 	Skipped   []Skipped  `json:"skipped"`
 }
 
+// NewReport is empty, but has all its lists, as one that is missing is an error.
+func NewReport() *Report {
+	return &Report{Format: Version, Linters: []Linter{}, Functions: []Function{}, Problems: []Problem{}, Skipped: []Skipped{}}
+}
+
 type Linter struct {
 	Name    string `json:"name"`
 	Version string `json:"version"`

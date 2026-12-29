@@ -170,8 +170,8 @@ func addLines(t *testing.T, all []files.File, ours map[string][]listed) map[stri
 			t.Fatal(err)
 		}
 		_, code[file.Name] = root.Lines()
-		for i, f := range functionsIn(root) {
-			_, lines := f.measure()
+		for i, f := range root.All(isFunction) {
+			_, lines := function{f}.measure()
 			maps.DeleteFunc(lines, func(_ string, line int) bool { return line == 0 })
 			ours[file.Name][i].Lines = lines
 		}

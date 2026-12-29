@@ -384,7 +384,7 @@ func parsePatch(patch []byte, changes map[string]Change) error {
 			return err
 		}
 	}
-	delete(changes, os.DevNull) // where the lines of deleted files went
+	delete(changes, "") // where the lines of deleted files went
 	if h.open() {
 		return errors.New("git diff: the output ends too early")
 	}
@@ -397,7 +397,9 @@ func parseHeader(line, file string, changes map[string]Change) (string, hunk, er
 	var err error
 	switch {
 	case strings.HasPrefix(line, "+++ "):
-		file, err = patchName(line[len("+++ "):], changes)
+		if file, err = nameIn(line[len("+++ "):], "b/"); err == nil {
+			err = checkKnown(file, changes)
+		}
 	case strings.HasPrefix(line, "@@"):
 		h, err = newHunk(line)
 	case strings.HasPrefix(line, "* Unmerged path"):
@@ -406,22 +408,31 @@ func parseHeader(line, file string, changes map[string]Change) (string, hunk, er
 	return file, h, err
 }
 
-// patchName reads the name after +++. Git puts quotes around unusual names, and a tab after those with spaces.
-func patchName(s string, changes map[string]Change) (string, error) {
+// checkKnown gives an error for a file that git didn't list before. A removed one has no name in the patch.
+func checkKnown(file string, changes map[string]Change) error {
+	if _, known := changes[file]; !known && file != "" {
+		return fmt.Errorf("git diff: unexpected file %q", file)
+	}
+	return nil
+}
+
+// nameIn reads a name after a word such as +++ in a patch. It is empty for /dev/null, which only stands where names have a
+// prefix. Git puts quotes around unusual names, and a tab after those with spaces.
+func nameIn(s, prefix string) (string, error) {
 	s = strings.TrimSuffix(s, "\t")
-	if s == "/dev/null" {
-		return s, nil
+	if prefix != "" && s == "/dev/null" {
+		return "", nil
 	}
 	if strings.HasPrefix(s, `"`) {
 		unquoted, err := strconv.Unquote(s)
 		if err != nil {
-			return "", fmt.Errorf("git diff: can't read the file name %s", s)
+			return "", fmt.Errorf("git: can't read the file name %s", s)
 		}
 		s = unquoted
 	}
-	name, ok := strings.CutPrefix(s, "b/")
-	if _, known := changes[name]; !ok || !known {
-		return "", fmt.Errorf("git diff: unexpected file %q", s)
+	name, ok := strings.CutPrefix(s, prefix)
+	if !ok {
+		return "", fmt.Errorf("git: unexpected file %q", s)
 	}
 	return name, nil
 }

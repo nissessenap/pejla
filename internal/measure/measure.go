@@ -2,16 +2,12 @@
 package measure
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"path"
 	"regexp"
 	"runtime"
-	"runtime/debug"
 	"slices"
-	"strings"
 
 	"golang.org/x/sync/errgroup"
 
@@ -19,6 +15,7 @@ import (
 	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/limits"
+	"github.com/NissesSenap/pejla/internal/version"
 )
 
 // Language is what differs between them.
@@ -53,15 +50,12 @@ type Function struct {
 // Measure gives all functions and problems in the files. A file that can't be parsed or measured
 // is not in the report, but in broken, with the reason.
 func (l Language) Measure(ctx context.Context, all []files.File) (report *format.Report, broken map[string]error, err error) {
-	report = &format.Report{
-		Format:  format.Version,
-		Linters: []format.Linter{}, Functions: []format.Function{}, Problems: []format.Problem{}, Skipped: []format.Skipped{},
-	}
+	report = format.NewReport()
 	broken = map[string]error{}
 	if len(all) == 0 {
 		return report, broken, nil
 	}
-	if report.Linters, err = l.version(); err != nil {
+	if report.Linters, err = l.linters(); err != nil {
 		return nil, nil, err
 	}
 	measured, err := l.measureAll(ctx, all)
@@ -82,18 +76,11 @@ func (l Language) Measure(ctx context.Context, all []files.File) (report *format
 	return report, broken, nil
 }
 
-func (l Language) version() ([]format.Linter, error) {
+func (l Language) linters() ([]format.Linter, error) {
 	if l.Version != "" {
 		return []format.Linter{{Name: l.Parser, Version: l.Version}}, nil
 	}
-	if info, ok := debug.ReadBuildInfo(); ok {
-		for _, dep := range info.Deps {
-			if path.Base(dep.Path) == l.Parser {
-				return []format.Linter{{Name: l.Parser, Version: strings.TrimPrefix(dep.Version, "v")}}, nil
-			}
-		}
-	}
-	return nil, errors.New("pejla was built without the version of " + l.Parser)
+	return version.Linter(l.Parser)
 }
 
 // result is what one file gave.
@@ -166,10 +153,7 @@ func (l Language) count(file files.File) ([]format.Function, []format.Problem, e
 // tooLong gives the problem with the length of the file, if it has one. All lines count, as in Go.
 func (l Language) tooLong(file files.File, accepted []acceptedLines) []format.Problem {
 	i := slices.IndexFunc(l.Limits, func(limit limits.Limit) bool { return limit.Rule == format.FileLength })
-	lines := bytes.Count(file.Code, []byte("\n"))
-	if !bytes.HasSuffix(file.Code, []byte("\n")) {
-		lines++
-	}
+	lines := file.Lines()
 	if i < 0 || lines < l.Limits[i].Value {
 		return nil
 	}

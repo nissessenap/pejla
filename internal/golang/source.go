@@ -1,13 +1,13 @@
 package golang
 
 import (
-	"bytes"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"go/types"
 	"slices"
 
+	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
 )
 
@@ -85,7 +85,7 @@ func parse(file string, code []byte) (*source, error) {
 	pos := func(p token.Pos) token.Position { return fset.PositionFor(p, false) }
 
 	s.packageLine, s.lastDeclLine = pos(tree.Package).Line, pos(tree.End()).Line
-	s.whole = &span{firstLine: 1, column: 1, lastLine: lineTotal(code)}
+	s.whole = &span{firstLine: 1, column: 1, lastLine: files.File{Code: code}.Lines()}
 	for _, decl := range tree.Decls {
 		at := lines{pos(decl.Pos()).Line, pos(decl.End()).Line}
 		if d, ok := decl.(*ast.GenDecl); ok && d.Tok == token.IMPORT {
@@ -103,15 +103,6 @@ func parse(file string, code []byte) (*source, error) {
 	s.readComments(tree, pos)
 	s.addOwn(tree, pos)
 	return s, nil
-}
-
-// lineTotal counts as revive does: a last line without a newline is a line too.
-func lineTotal(code []byte) int {
-	n := bytes.Count(code, []byte("\n"))
-	if len(code) > 0 && code[len(code)-1] != '\n' {
-		n++
-	}
-	return n
 }
 
 type position func(token.Pos) token.Position

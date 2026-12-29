@@ -2,13 +2,10 @@ package golang
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"regexp"
-	"runtime/debug"
 	"slices"
 	"strconv"
-	"strings"
 
 	goversion "github.com/hashicorp/go-version"
 	"github.com/mgechev/revive/lint"
@@ -41,18 +38,6 @@ type hit struct {
 	line, endLine int  // what a comment has to cover to accept it
 	last          int  // the last line, as revive's own comments can be further down
 	ours          bool // not from revive, so its own comments say nothing about it
-}
-
-// linters gives the version of revive from go.mod.
-func linters() ([]format.Linter, error) {
-	if info, ok := debug.ReadBuildInfo(); ok {
-		for _, dep := range info.Deps {
-			if dep.Path == "github.com/mgechev/revive" {
-				return []format.Linter{{Name: "revive", Version: strings.TrimPrefix(dep.Version, "v")}}, nil
-			}
-		}
-	}
-	return nil, errors.New("pejla was built without the version of revive")
 }
 
 // addRevive runs revive, and gives the sources with all their values. revive reads copies of the files, in which its own

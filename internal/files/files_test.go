@@ -38,3 +38,11 @@ func TestRead(t *testing.T) {
 		}
 	}
 }
+
+func TestLines(t *testing.T) {
+	for code, want := range map[string]int{"": 0, "\n": 1, "a": 1, "a\n": 1, "a\nb": 2, "a\r\n\n": 2} {
+		if got := (File{Code: []byte(code)}).Lines(); got != want {
+			t.Errorf("%q: %d, want %d", code, got, want)
+		}
+	}
+}

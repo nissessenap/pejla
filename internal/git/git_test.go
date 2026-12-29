@@ -343,3 +343,14 @@ func TestFilterThatStaysOn(t *testing.T) {
 		t.Error("no error")
 	}
 }
+
+// On Windows git writes /dev/null too, and not the name that Windows has for it.
+func TestRemovedFileInPatch(t *testing.T) {
+	changes := map[string]Change{"b": {}}
+	if err := parsePatch([]byte("--- a/a\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n--- a/b\n+++ b/b\n@@ -1 +1 @@\n-x\n+y\n"), changes); err != nil {
+		t.Fatal(err)
+	}
+	if b := changes["b"]; len(changes) != 1 || !b.Touches(1, 1) {
+		t.Errorf("got %+v", changes)
+	}
+}

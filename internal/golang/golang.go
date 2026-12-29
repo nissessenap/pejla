@@ -13,21 +13,19 @@ import (
 	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/limits"
+	"github.com/NissesSenap/pejla/internal/version"
 )
 
 // Measure gives all functions and problems in the files. Generated ones are skipped. A file that can't be parsed or
 // measured is not in the report, but in broken, with the reason.
 func Measure(all []files.File) (report *format.Report, broken map[string]error, err error) {
-	report = &format.Report{
-		Format:  format.Version,
-		Linters: []format.Linter{}, Functions: []format.Function{}, Problems: []format.Problem{}, Skipped: []format.Skipped{},
-	}
+	report = format.NewReport()
 	sources, generated, broken := parseAll(all)
 	report.Skipped = append(report.Skipped, generated...)
 	if len(sources) == 0 {
 		return report, broken, nil
 	}
-	if report.Linters, err = linters(); err != nil {
+	if report.Linters, err = version.Linter("revive"); err != nil {
 		return nil, nil, err
 	}
 	complete, misfits, err := addRevive(sources)
