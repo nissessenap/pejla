@@ -7,13 +7,14 @@ together with the commit, and [how often each file changed, who changed it, and 
 
 ```json
 {
-  "format": 4,
+  "format": 5,
   "linters": [{"name": "revive", "version": "1.18.0"}, {"name": "pejla", "version": "0.1.0"}],
   "functions": [
     {
       "file": "server.go", "name": "(*Server).Start", "parameters": ["context.Context", "string"],
       "first_line": 10, "column": 1, "last_line": 95,
-      "values": {"complexity": 23, "cognitive": 31, "nesting": 4, "arguments": 2, "length": 84, "conditional": 0}
+      "values": {"complexity": 23, "cognitive": 31, "nesting": 4, "arguments": 2, "length": 84, "conditional": 0},
+      "commits": 7
     }
   ],
   "problems": [],
@@ -90,6 +91,7 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 
 - **A report lists all functions,** also healthy ones. Hotspots, the score and a later comparison with main need their values. [A review](#what-a-review-shows) of a change only lists those that
   were touched, so it must not be sent to the server.
+- **`commits`** is how many commits on main touched the function in the last 12 months. Only [`pejla report`](server.md#what-the-cli-sends-and-when) counts them, and it leaves out a 0.
 - **0 means measured, and none.** revive says nothing about a 0, so pejla fills it in when revive covers the function. A value that nothing measured is left out.
 - **Accepted problems are always included.** The CLI and the UI choose if they are shown.
 - **One problem for each rule and function,** with the highest value, also when several blocks or conditions in it are at the limit or over. For copied code, each group of copies is a problem of its own.
@@ -114,7 +116,7 @@ Low Cohesion, functions in the same file that have nothing to do with each other
   A file that can't be opened, or is missing on disk, gives no report at all.
 - **No code and no linter messages,** as a message can contain code. The reason for accepting is the only free text. **Decided:** it is sent to the server too,
   so that the UI can show why.
-- **`format` goes up with every change,** also for a new field or rule name, and for what [`pejla report` sends with it](server.md#what-the-cli-sends-and-when). 2 added `broken`, 3 `people` and 4 `together`. A server reads all older ones, and answers a newer one with "update the server".
+- **`format` goes up with every change,** also for a new field or rule name, and for what [`pejla report` sends with it](server.md#what-the-cli-sends-and-when). 2 added `broken`, 3 `people`, 4 `together`, and 5 `commits` for a function. A server reads all older ones, and answers a newer one with "update the server".
 
 ## What a review shows
 

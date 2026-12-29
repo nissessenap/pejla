@@ -14,7 +14,7 @@ const valid = `{
     "linters": [{"name": "revive", "version": "1.18.0"}],
     "functions": [
       {"file": "a.go", "name": "(*Server).Start", "parameters": ["string"], "first_line": 10, "column": 1, "last_line": 95,
-       "values": {"complexity": 23, "cognitive": 31, "nesting": 4, "arguments": 1, "length": 84, "conditional": 0}},
+       "values": {"complexity": 23, "cognitive": 31, "nesting": 4, "arguments": 1, "length": 84, "conditional": 0}, "commits": 7},
       {"file": "a.go", "name": "", "parameters": [], "first_line": 10, "column": 20, "last_line": 12, "values": {}}
     ],
     "problems": [
@@ -79,7 +79,7 @@ func TestParseErrors(t *testing.T) {
 		{`"2026-11": 9`, `"2026-11": 3000000000`, `"2026-11"`},
 		{`"commit"`, `"code": "x", "commit"`, `unknown field "code"`},
 		{`"rule": "copy"`, `"message": "x", "rule": "copy"`, `unknown field "message"`},
-		{`"format": 2`, `"format": 5, "new": 1`, "Update the server"},
+		{`"format": 2`, `"format": 6, "new": 1`, "Update the server"},
 		{`"format": 2`, `"format": 0`, "format 0"},
 		{`"0123`, `"X123`, "ID of a commit"},
 		{`"0123456789`, `"`, "ID of a commit"},
@@ -90,6 +90,7 @@ func TestParseErrors(t *testing.T) {
 		{`["a.go", "b.go"]`, `["a.go"]`, "not two files in order"},
 		{`["a.go", "b.go"]`, `["a.go", "c/d.go"]`, "twice"},
 		{`["a.go", "b.go"]`, `["a.go", "x.go"]`, "not in the report"},
+		{`"commits": 7}`, `"commits": -1}`, "-1 commits"},
 		{`"commits": 4}`, `"commits": 2}`, "2 commits"},
 		{`"commits": 4}`, `"commits": 4}` + strings.Repeat(`, {"files": ["a.go", "b.go"], "commits": 4}`, MostTogether), "at most 1000"},
 		{`"linters": [{"name": "revive", "version": "1.18.0"}],`, "", "is missing"},

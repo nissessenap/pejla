@@ -142,6 +142,16 @@ summary { padding: .625rem 0; cursor: pointer; color: var(--quiet) }
 .lines .worse .score-line { stroke: var(--warn) }
 .worse .value { color: var(--warn) }
 
+.functions { list-style: none; margin: 0 0 1rem; padding: 0 }
+.functions li { margin-bottom: .75rem }
+.function { display: flex; justify-content: space-between; gap: 1rem }
+.function .value { font-size: .875rem; white-space: nowrap }
+.functions svg { display: block; width: 100% }
+.functions rect { fill: #5a3a80 }
+.functions .bad { fill: var(--warn) }
+.functions text { fill: var(--text); font-weight: 700 }
+.functions ~ h2 { margin-top: 2.5rem }
+
 .together { display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr); gap: 1rem; margin-bottom: .75rem }
 .together ul { min-width: 0; list-style: none; margin: 0; padding: 0; text-align: right }
 .together li { height: 36px; line-height: 36px; font-size: .875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }

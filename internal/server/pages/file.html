@@ -20,7 +20,14 @@
 </section>
 <div class="sides">
 <section>
-<h2>Problems</h2>
+{{with .Functions}}<h2>Which functions change most</h2>
+<p class="intro">How many commits changed each function in the 12 months before the last report. The strong colour is for those with problems. In a large file, start with them.</p>
+<ul class="functions">
+{{range .Top}}<li><span class="function">{{if .Link}}<a href="{{.Link}}"><code>{{.Name}}</code></a>{{else}}<code>{{.Name}}</code>{{end}}{{if .Measured}}<span class="value">complexity {{.Complexity}}</span>{{end}}</span>
+<svg height="24" role="img" aria-label="{{.Commits}} {{if eq .Commits 1}}commit{{else}}commits{{end}}{{if .Bad}}, and it has problems{{end}}"><rect{{if .Bad}} class="bad"{{end}} width="{{.Width}}%" height="24"/><text x="{{.Width}}%" dx="10" y="18">{{.Commits}}</text></svg></li>
+{{end}}</ul>
+{{if .Rest}}<p class="intro">{{if eq .Rest 1}}The other function{{else}}The other {{.Rest}} functions{{end}} changed {{if eq .Most 0}}in no commits{{else if eq .Most 1}}in 1 commit{{if gt .Rest 1}} at most{{end}}{{else}}in {{.Most}} commits{{if gt .Rest 1}} at most{{end}}{{end}}.</p>
+{{end}}{{end}}<h2>Problems</h2>
 {{if .Groups}}{{template "problems" .Groups}}{{else}}<p class="intro">None.</p>{{end}}
 </section>
 <section>

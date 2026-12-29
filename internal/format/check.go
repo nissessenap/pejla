@@ -158,13 +158,20 @@ func (c *checker) function(f Function) error {
 	if err := checkText(append([]string{f.Name}, f.Parameters...)...); err != nil {
 		return err
 	}
+	if f.Commits < 0 || f.Commits > maxCommits {
+		return fmt.Errorf("a function in %q has %d commits", f.File, f.Commits)
+	}
 	start := at{f.File, f.FirstLine, f.Column}
 	if _, found := c.functions[start]; found {
 		return fmt.Errorf("two functions start at %s:%d:%d", f.File, f.FirstLine, f.Column)
 	}
 	c.functions[start] = f.Name
 	c.files[f.File] = true
-	for rule, value := range f.Values {
+	return checkValues(f.Values)
+}
+
+func checkValues(values map[string]int) error {
+	for rule, value := range values {
 		if !slices.Contains(functionRules, rule) {
 			return fmt.Errorf("unknown value %q for a function", rule)
 		}
