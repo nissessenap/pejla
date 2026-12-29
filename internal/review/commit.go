@@ -22,11 +22,11 @@ func Commit(ctx context.Context, dir string, now time.Time) (*format.Document, e
 	if err != nil {
 		return nil, err
 	}
-	read, skipped, err := readCommit(ctx, commit)
+	from, err := readCommit(ctx, commit)
 	if err != nil {
 		return nil, err
 	}
-	report, err := whole(ctx, read, skipped)
+	report, err := whole(ctx, from)
 	if err != nil {
 		return nil, err
 	}
@@ -42,33 +42,32 @@ func Commit(ctx context.Context, dir string, now time.Time) (*format.Document, e
 
 // readCommit gives the files in the commit, and those that are skipped for the same reasons as on disk. The settings are
 // those in the commit.
-func readCommit(ctx context.Context, commit *git.Commit) ([]files.File, []format.Skipped, error) {
+func readCommit(ctx context.Context, commit *git.Commit) (from sources, err error) {
 	chosen, err := commitSettings(ctx, commit)
 	if err != nil {
-		return nil, nil, err
+		return from, err
 	}
-	var read []files.File
-	var skipped []format.Skipped
+	from.limits = chosen.Limits
 	var objects []string
 	for _, f := range commit.Files {
 		if f.Link || isExcluded(f.Name, chosen) {
-			skipped = append(skipped, format.Skipped{File: f.Name, Reason: format.Excluded})
+			from.skipped = append(from.skipped, format.Skipped{File: f.Name, Reason: format.Excluded})
 			continue
 		}
-		read = append(read, files.File{Name: f.Name})
+		from.read = append(from.read, files.File{Name: f.Name})
 		objects = append(objects, f.Object)
 	}
-	if len(read) == 0 {
-		return nil, skipped, nil
+	if len(from.read) == 0 {
+		return from, nil
 	}
 	codes, err := git.Read(ctx, commit.Root, objects)
 	if err != nil {
-		return nil, nil, err
+		return from, err
 	}
-	for i := range read {
-		read[i].Code = codes[i]
+	for i := range from.read {
+		from.read[i].Code = codes[i]
 	}
-	return read, skipped, nil
+	return from, nil
 }
 
 func commitSettings(ctx context.Context, commit *git.Commit) (settings.Settings, error) {

@@ -8,6 +8,7 @@ import (
 	"github.com/NissesSenap/pejla/internal/copies"
 	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
+	"github.com/NissesSenap/pejla/internal/limits"
 )
 
 // AcceptsCopies gives a function that says why lines, which are a copy of others or similar to them, are accepted. It gives nil if they aren't.
@@ -86,7 +87,7 @@ func copyAccepted(all []acceptedLines, first, last int) *format.Accepted {
 			accepted = &format.Accepted{Reason: all[i].Reason}
 		}
 	}
-	if left >= copies.MinLines || 2*left >= last-first+1 {
+	if left >= limits.Of(limits.Copies, format.Copy) || 2*left >= last-first+1 {
 		return nil
 	}
 	return accepted

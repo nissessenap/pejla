@@ -53,13 +53,14 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | Skill for agents | Ships with pejla. Asks what a refactoring should achieve, and if public functions may change. Not for a small fix or one small function, unless the user asks for better code too |
 | Fail or warn | Warn, with a setting in the CLI to fail. Turning pejla on must not break everyone's CI. An error always fails |
 | Limits | Stay close to [CodeScene's](reference/counting-rules.md#limits), for each language. A different limit needs a reason, written down there |
+| Changing limits | **Planned, and built:** [`limits` in `.pejla.yml`](guide.md#change-the-limits), with only those that the repo changes. **Planned, not built:** an organisation can set its own on the server. They go on top of pejla's, and the repo's on top of both |
 | A value at the limit | Is a problem, so complexity 9 is |
 | What people install | As little as possible. Go, Python, Scala and TypeScript need only pejla and git, as revive and the parsers are built in. **Planned:** the same for every other language |
 | Language versions | Those that the language's own project still maintains, plus Scala 2.13. Not Scala 2.12, and only the latest TypeScript. [More about it](#which-versions-of-a-language) |
 | Linter and parser versions | pejla chooses, as they are built in. So people can't pick another one, and we only test one |
 | Accepting a problem | With the linter's own comment for what revive finds in Go, such as `//nolint`. For what pejla finds itself, see the next row. Agents and people may both do it, always with a reason. Agents only when every fix left would make the code worse |
 | Accepting what pejla finds itself | With pejla's own comment, in every language: `pejla:accept copy; reason`. That is copies, similar functions and long conditions in Go, and every rule in Scala and TypeScript. **Planned, and built:** a linter's comment, such as `//nolint`, `scalafix:ok` or `eslint-disable`, does nothing for them |
-| Leaving out files | In a general YAML file in the repo, where other settings can come later. **Planned, and built:** it is `.pejla.yml` in the root, and has [`exclude`](guide.md#leave-out-files), a list of patterns for `review` and `report`. pejla always says how many files were skipped. A setting that it doesn't know is an error |
+| Leaving out files | In a general YAML file in the repo, where other settings can come later. **Planned, and built:** it is `.pejla.yml` in the root, and has [`exclude`](guide.md#leave-out-files), a list of patterns for `review` and `report`, and [`limits`](guide.md#change-the-limits). pejla always says how many files were skipped. A setting that it doesn't know is an error |
 | Showing accepted problems | Two modes: with them, or without. The UI gets a filter for it |
 | What a change touched | Whole functions. The language's parser says where they start and end |
 | New, worse or existing | Not in the first version. Later, by comparing with the numbers that main has stored |

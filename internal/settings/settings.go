@@ -5,12 +5,16 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"slices"
 	"strings"
 
 	"github.com/bmatcuk/doublestar/v4"
 	"go.yaml.in/yaml/v4"
+
+	"github.com/NissesSenap/pejla/internal/format"
+	"github.com/NissesSenap/pejla/internal/limits"
 )
 
 // File is the name, from the root of the repo.
@@ -19,6 +23,8 @@ const File = ".pejla.yml"
 // Settings is what a repo has chosen. The zero value is for a repo without the file.
 type Settings struct {
 	Exclude []string `yaml:"exclude"`
+	// Limits only has those that the repo changes, for all its languages.
+	Limits limits.Changed `yaml:"limits"`
 }
 
 // Read gives the settings as they are on disk.
@@ -59,7 +65,27 @@ func Parse(code []byte) (Settings, error) {
 		}
 		documents[0].Exclude[i] = clean
 	}
+	for _, rule := range slices.Sorted(maps.Keys(documents[0].Limits)) {
+		if err := checkLimit(rule, documents[0].Limits[rule]); err != nil {
+			return Settings{}, fmt.Errorf("%s: can't set the limit %s: %w", File, rule, err)
+		}
+	}
 	return documents[0], nil
+}
+
+// leastSimilar is the lowest limit for similar functions. With less in common they aren't similar, and every function would be compared with most others.
+const leastSimilar = 50
+
+func checkLimit(rule string, value int) error {
+	switch {
+	case !slices.Contains(limits.Rules(), rule):
+		return fmt.Errorf("the rules with a limit are %s", strings.Join(limits.Rules(), ", "))
+	case rule == format.Similar && (value < leastSimilar || value > 100):
+		return fmt.Errorf("%d is not a percentage from %d to 100", value, leastSimilar)
+	case value < 1:
+		return fmt.Errorf("%d is not at least 1, and the limit is the first value that is a problem", value)
+	}
+	return nil
 }
 
 // check finds patterns that would never match anything.

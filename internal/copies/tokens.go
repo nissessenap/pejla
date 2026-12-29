@@ -25,6 +25,9 @@ type corpus struct {
 	tokens []token
 	files  []span // the tokens of each file, without the one that ends it
 	ids    map[string]int
+
+	minLines     int // of a copy, and of similar functions
+	leastSimilar percent
 }
 
 // readAtOnce is how many files have their pieces in memory at the same time, as those take far more room than the tokens.

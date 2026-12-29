@@ -95,7 +95,7 @@ They say what is measured. CodeScene names the problem instead:
 | `copy` | 10 | Lines of copied code, from about 75 tokens (words and signs) | Code Duplication. Theirs also looks at which copies are changed together |
 | `similar` | 75 | How similar functions of at least 10 lines are, in percent | The same as `copy` |
 
-These are limits for Go. The others are in [counting rules](reference/counting-rules.md#limits). Numbers can differ from CodeScene's, as the counting does.
+These are limits for Go. The others are in [counting rules](reference/counting-rules.md#limits), and a repo can [change them](guide.md#change-the-limits). `limit` in a problem is the one that was used. Numbers can differ from CodeScene's, as the counting does.
 
 **Not covered:** Brain Method (long, complex and deeply nested at once) can be worked out from the values. Bumpy Road gave too many hits in our test.
 Low Cohesion, functions in the same file that have nothing to do with each other, has no good open source tool that we found.

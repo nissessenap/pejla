@@ -9,6 +9,7 @@ import (
 
 	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
+	"github.com/NissesSenap/pejla/internal/limits"
 )
 
 // block gives lines of code with tokens on them, so that no two parts of it are equal. Blocks with different names
@@ -39,7 +40,7 @@ func findWith(t *testing.T, functions func([]files.File) map[string][]format.Fun
 	for i, code := range codes {
 		all = append(all, files.File{Name: string(rune('a' + i)), Code: []byte(code)})
 	}
-	problems, broken := Find(Go, all, functions(all))
+	problems, broken := Find(Go, all, functions(all), limits.Copies)
 	if len(broken) > 0 {
 		t.Fatal(broken)
 	}
@@ -120,7 +121,7 @@ func TestManyFiles(t *testing.T) {
 	}
 	same := []byte(block("a", 10, 75))
 	all[0].Code, all[7].Code, all[readAtOnce+1].Code = same, []byte("`"), same
-	problems, broken := Find(Go, all, nil)
+	problems, broken := Find(Go, all, nil, limits.Copies)
 	if len(broken) != 1 || broken["7"] == nil {
 		t.Errorf("broken: %v", broken)
 	}
@@ -241,7 +242,7 @@ func (c *corpus) equal(i, j int) int {
 
 func TestColumn(t *testing.T) {
 	x := block("x", 10, 75)
-	problems, broken := Find(Go, []files.File{{Name: "a", Code: []byte("func a() { " + x)}, {Name: "b", Code: []byte("func b() {\n\t" + x)}}, nil)
+	problems, broken := Find(Go, []files.File{{Name: "a", Code: []byte("func a() { " + x)}, {Name: "b", Code: []byte("func b() {\n\t" + x)}}, nil, limits.Copies)
 	if len(broken) > 0 {
 		t.Fatal(broken)
 	}
@@ -310,7 +311,7 @@ func TestBroken(t *testing.T) {
 	x := block("x", 10, 75)
 	problems, broken := Find(Go, []files.File{
 		{Name: "a.go", Code: []byte("func a() {\n" + x)}, {Name: "b.go", Code: []byte("func b() {\n" + x + "/*\n")}, {Name: "c.go", Code: []byte("func c() {\n" + x)},
-	}, nil)
+	}, nil, limits.Copies)
 	if got, want := fmt.Sprint(broken), "map[b.go:b.go:12: a string or comment that never ends]"; got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}

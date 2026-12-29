@@ -17,8 +17,8 @@ import (
 )
 
 // Measure gives all functions and problems in the files. Generated ones are skipped. A file that can't be parsed or
-// measured is not in the report, but in broken, with the reason.
-func Measure(all []files.File) (report *format.Report, broken map[string]error, err error) {
+// measured is not in the report, but in broken, with the reason. The repo has changed some of the limits.
+func Measure(all []files.File, changed limits.Changed) (report *format.Report, broken map[string]error, err error) {
 	report = format.NewReport()
 	sources, generated, broken := parseAll(all)
 	report.Skipped = append(report.Skipped, generated...)
@@ -40,7 +40,7 @@ func Measure(all []files.File) (report *format.Report, broken map[string]error, 
 			continue
 		}
 		report.Functions = append(report.Functions, functions...)
-		report.Problems = append(report.Problems, m.problems()...)
+		report.Problems = append(report.Problems, m.problems(changed.Over(limits.Go))...)
 	}
 	return report, broken, nil
 }
@@ -116,10 +116,10 @@ func (m *measured) functions() ([]format.Function, error) {
 	return functions, nil
 }
 
-func (m *measured) problems() []format.Problem {
+func (m *measured) problems(chosen []limits.Limit) []format.Problem {
 	var problems []format.Problem
 	for _, sp := range append([]*span{m.whole}, m.spans...) {
-		for _, l := range limits.Go {
+		for _, l := range chosen {
 			value := m.value(sp, l.Rule)
 			if value < l.Value {
 				continue
