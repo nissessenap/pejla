@@ -20,7 +20,7 @@ curl -sSfL "https://github.com/NissesSenap/pejla/releases/latest/download/pejla_
 pejla version
 ```
 
-- **Release 0.1.0 has no programs,** only the ones after it do. A 404 means that there is no newer one yet, so [build it](#build-it-yourself), or that one was just published. It takes about ten minutes until it has its programs.
+- **The first release with programs is v0.2.0.** A 404 means that it isn't out yet, so [build it](#build-it-yourself).
 - **On Windows,** download `pejla_Windows_x86_64.zip` from [the releases](https://github.com/NissesSenap/pejla/releases), and put `pejla.exe` in a folder that is in your `PATH`.
 - **On a Mac, use the command above and not the browser.** The programs are not signed with an Apple account, so macOS stops one that a browser downloaded. If you already did, run `xattr -d com.apple.quarantine pejla`.
 - **To check the download,** get the archive and `checksums.txt` from the same release, and run `sha256sum --check --ignore-missing checksums.txt`, or `shasum -a 256` with the same options on a Mac.
@@ -236,7 +236,7 @@ jobs:
           echo "$SHA256  pejla_Linux_x86_64.tar.gz" | sha256sum -c
           sudo tar -xzf pejla_Linux_x86_64.tar.gz --no-same-owner -C /usr/local/bin pejla
         env:
-          VERSION: '' # the name of a release after 0.1.0
+          VERSION: '' # the name of a release, such as v0.2.0 or later
           SHA256: '' # for pejla_Linux_x86_64.tar.gz, from checksums.txt in that release
       - run: pejla review --base HEAD^1 --github
 ```

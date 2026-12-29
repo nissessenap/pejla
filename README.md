@@ -38,7 +38,7 @@ own server. Auto-update is planned: it will check for new releases, and can be t
 Pre-alpha. `pejla review` works for Go, with [revive](https://github.com/mgechev/revive) built in, and for Python, Scala and TypeScript, with our own rules. [What works in each language](docs/languages.md):
 
 ```sh
-# Linux and Mac, from the first release after 0.1.0
+# Linux and Mac, from v0.2.0
 sudo mkdir -p /usr/local/bin
 curl -sSfL "https://github.com/NissesSenap/pejla/releases/latest/download/pejla_$(uname -s)_$(uname -m).tar.gz" |
   sudo tar -xz --no-same-owner -C /usr/local/bin pejla

@@ -1,9 +1,9 @@
 name: Programs
 
-# The programs that people download, for a release. The container image is in release.yml.
+# A tag such as v0.2.0 makes a release with the programs that people download. The container image is in release.yml.
 on:
-  release:
-    types: [published]
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*'] # such as v0.2.0. Without the v, Go doesn't see it as a version
   pull_request: # the same, but nothing is published. For what can break the build on a platform that CI doesn't have
     paths:
       - .github/workflows/programs.yml
@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  VERSION: ${{ github.event.release.tag_name || '0.0.0-test' }}
+  VERSION: ${{ github.event_name == 'push' && github.ref_name || '0.0.0-test' }}
 
 jobs:
   build:
@@ -37,7 +37,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7.0.1 # the release's tag
+      - uses: actions/checkout@v7.0.1 # the tag
         with:
           persist-credentials: false
       - uses: actions/setup-go@v7.1.0
@@ -122,17 +122,25 @@ jobs:
       - run: '"$RUNNER_TEMP/pejla" review --all | tail -n 5'
 
   publish:
-    if: github.event_name == 'release'
+    if: github.event_name == 'push' # which is only for tags
     needs: [build, try]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       actions: read
-      contents: write # for the files of the release
+      contents: write # for the release and its files
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
       - run: gh run download "$GITHUB_RUN_ID" --pattern 'programs-*' --dir programs
       - run: mkdir dist && mv programs/*/* dist && cd dist && sha256sum pejla_* | tee checksums.txt
-      - run: gh release upload "$VERSION" dist/* --clobber # so that it can be run again
+      # A new release is not shown until it has its files. If someone made it on GitHub's page, or this is run again, it is there already.
+      - run: |
+          if gh release view "$VERSION" > /dev/null; then
+            gh release upload "$VERSION" dist/* --clobber
+            gh release edit "$VERSION" --draft=false # which it still is if the first try stopped halfway
+          else
+            case $VERSION in *-*) prerelease=true ;; *) prerelease=false ;; esac # v0.2.0-rc1 must not be the latest
+            gh release create "$VERSION" dist/* --verify-tag --generate-notes --title "$VERSION" --prerelease=$prerelease
+          fi

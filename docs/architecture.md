@@ -42,7 +42,7 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | CLI, storage, UI | Our own |
 | What leaves the repo | Metrics, and the names of [those who changed each file](server.md#what-the-cli-sends-and-when). Never code |
 | How a repo proves who it is to the server | [GitHub OIDC](server.md#how-a-repo-proves-who-it-is), so no secrets in the repos |
-| Container image | Built with [ko](https://ko.build) and pushed to GitHub's registry, ghcr.io, only when a release is published. **Planned, and built:** [what is in it](server.md#running-it), and C linked into the program, so that the image needs no C library |
+| Container image | Built with [ko](https://ko.build) and pushed to GitHub's registry, ghcr.io, only for a [release](#releases). **Planned, and built:** [what is in it](server.md#running-it), and C linked into the program, so that the image needs no C library |
 | Which repos may send to the server | Every repo in the GitHub organisations that the server lists |
 | How people log in to the server | With GitHub, through [oauth2-proxy](server.md#how-people-log-in) in front of it. It is a ready-made program, and we don't build one. No shared password. In the first version, everyone who gets in sees all repos |
 | Network calls to GitHub | [Two, for OIDC](server.md#how-a-repo-proves-who-it-is): `pejla report` asks for the token, and the server gets the public keys |
@@ -71,9 +71,24 @@ What follows from this:
 - revive must run so that accepted problems are still reported. [How](format.md#where-it-comes-from).
 - The version of pejla decides the answer. New syntax in a language, or a new revive, needs a new release of pejla.
 - **pejla needs a C compiler to be built,** as tree-sitter is written in C. So that nobody else needs it, releases have ready-made programs for Linux and Mac, on Intel and ARM, and for Windows on Intel.
-  **Planned, and built:** [programs.yml](../.github/workflows/programs.yml) builds them when a release is published, and first runs each one on its own kind of computer. A release doesn't wait for the one for Macs with ARM to be run, as GitHub often has no such Mac free. 0.1.0 is older than this, so it has none. They have checksums but no signature yet, which auto-update needs.
+  **Planned, and built:** [programs.yml](../.github/workflows/programs.yml) builds them for each [release](#releases), and first runs each one on its own kind of computer. A release doesn't wait for the one for Macs with ARM to be run, as GitHub often has no such Mac free. 0.1.0 is older than this, so it has none. They have checksums but no signature yet, which auto-update needs.
 - **tree-sitter can't read all valid code.** Such a file is an error, as decided below. In public repos it was 7 of 9,304 files in Scala, and 1 of 9,954 in Python. The Scalafix rule stays in the repo, only to compare with.
 - Near copies are not found. Reviewers missed those most in [our trials](reference/agent-trials.md#scala-three-files-from-gitbucket), so the skill still tells agents to look for them.
+
+## Releases
+
+**Decided on 2026-12-29:** only a git tag that starts with `v` publishes anything. Go doesn't see a tag without it as a version. The first release was called 0.1.0, before this.
+
+**Planned, and built:** a tag such as `v0.2.0` starts two workflows. One makes the release, with notes and programs, and the other pushes the container image.
+
+```sh
+git tag v0.2.0 origin/main
+git push origin v0.2.0
+```
+
+- **It takes about ten minutes,** and the release is not shown before it has its programs.
+- **Publishing a release on GitHub's page works too,** as that makes the tag. It is then shown at once, and gets its programs later, so the install command gives a 404 until then. With a tag without `v`, nothing is built.
+- **A tag with a `-` after the version,** such as `v0.3.0-rc1`, becomes a pre-release, which the install command doesn't choose.
 
 ## Which versions of a language
 
