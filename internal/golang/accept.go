@@ -20,7 +20,7 @@ var sameAs = map[string][]string{
 }
 
 // ownRules are for what pejla finds itself. Only our own comment accepts those.
-var ownRules = []string{format.Copy, format.Conditional}
+var ownRules = []string{format.Copy, format.Similar, format.Conditional}
 
 // area has the lines that a comment covers, and the column where the comments next to it start.
 type area struct{ from, to, column int }

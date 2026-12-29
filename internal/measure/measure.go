@@ -115,11 +115,37 @@ func (l Language) measureFile(file files.File) (m result) {
 	return m
 }
 
-func (l Language) count(file files.File) ([]format.Function, []format.Problem, error) {
+// Functions gives those in a file. They are the same as in the report.
+func (l Language) Functions(file files.File) ([]format.Function, error) {
+	read, err := l.readFile(file)
+	if err != nil {
+		return nil, err
+	}
+	functions := make([]format.Function, len(read.Functions))
+	for i, f := range read.Functions {
+		functions[i] = f.Function
+	}
+	return functions, nil
+}
+
+// readFile also fills in what Read leaves out in the functions.
+func (l Language) readFile(file files.File) (*File, error) {
 	if hasOldNewline.Match(file.Code) {
-		return nil, nil, errors.New("a carriage return without a newline after it, so its lines can't be compared with those in git")
+		return nil, errors.New("a carriage return without a newline after it, so its lines can't be compared with those in git")
 	}
 	read, err := l.Read(file)
+	if err != nil {
+		return nil, err
+	}
+	for i := range read.Functions {
+		f := &read.Functions[i]
+		f.File, f.DocLine = file.Name, read.docLine(f.DocLine)
+	}
+	return read, nil
+}
+
+func (l Language) count(file files.File) ([]format.Function, []format.Problem, error) {
+	read, err := l.readFile(file)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -131,7 +157,6 @@ func (l Language) count(file files.File) ([]format.Function, []format.Problem, e
 	var functions []format.Function
 	problems := l.tooLong(file, accepted)
 	for _, f := range read.Functions {
-		f.File, f.DocLine = file.Name, read.docLine(f.DocLine)
 		functions = append(functions, f.Function)
 		for _, limit := range l.Limits {
 			if f.Values[limit.Rule] < limit.Value { // none for the length of the file

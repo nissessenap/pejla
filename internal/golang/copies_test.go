@@ -1,10 +1,26 @@
 package golang
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/NissesSenap/pejla/internal/files"
+	"github.com/NissesSenap/pejla/internal/format"
 )
+
+// Each rule has its own name in the comment.
+func TestSimilarAccepted(t *testing.T) {
+	const f = "func f() {\n_ = 1\n}\n"
+	for comment, want := range map[string]string{"similar": "&{x false} <nil>", "copy": "<nil> &{x false}", "copy, similar": "&{x false} &{x false}"} {
+		accepted, err := AcceptsCopies(files.File{Name: "a.go", Code: []byte("package a\n//pejla:accept " + comment + "; x\n" + f)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := fmt.Sprint(accepted(format.Similar, 3, 5), accepted(format.Copy, 3, 5)); got != want {
+			t.Errorf("%s: got %s, want %s", comment, got, want)
+		}
+	}
+}
 
 func TestCopyAccepted(t *testing.T) {
 	const f, g = "func f() {\n_ = 1\n}\n", "\nfunc g() {\n_ = 1\n}\n"
@@ -38,7 +54,7 @@ func TestCopyAccepted(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if a := accepted(c.first, c.last); a != nil {
+			if a := accepted(format.Copy, c.first, c.last); a != nil {
 				got = a.Reason
 				if a.General {
 					t.Error("it is general")

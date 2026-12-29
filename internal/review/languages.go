@@ -24,10 +24,12 @@ type language struct {
 	// measure gives the report, and why each broken file is not in it.
 	measure func(ctx context.Context, all []files.File) (*format.Report, map[string]error, error)
 
-	copies    copies.Language
+	copies copies.Language
+	// functions gives all in a file, without their values.
+	functions func(file files.File) ([]format.Function, error)
 	generated func(code []byte) bool
 	// acceptsCopies gives what says why lines in the file are accepted as a copy, or an error if that can't be known.
-	acceptsCopies func(file files.File) (func(first, last int) *format.Accepted, error)
+	acceptsCopies func(file files.File) (func(rule string, first, last int) *format.Accepted, error)
 }
 
 var languages = []language{
@@ -36,22 +38,22 @@ var languages = []language{
 		measure: func(_ context.Context, all []files.File) (*format.Report, map[string]error, error) {
 			return golang.Measure(all)
 		},
-		copies: copies.Go, generated: golang.Generated, acceptsCopies: golang.AcceptsCopies,
+		copies: copies.Go, functions: golang.Functions, generated: golang.Generated, acceptsCopies: golang.AcceptsCopies,
 	},
 	{
 		suffixes: []string{".py"}, excluded: func(string) bool { return false },
 		measure: python.Language.Measure,
-		copies:  copies.Python, generated: func([]byte) bool { return false }, acceptsCopies: python.Language.AcceptsCopies,
+		copies:  copies.Python, functions: python.Language.Functions, generated: func([]byte) bool { return false }, acceptsCopies: python.Language.AcceptsCopies,
 	},
 	{
 		suffixes: []string{".scala"}, excluded: func(string) bool { return false },
 		measure: scala.Language.Measure,
-		copies:  copies.Scala, generated: func([]byte) bool { return false }, acceptsCopies: scala.Language.AcceptsCopies,
+		copies:  copies.Scala, functions: scala.Language.Functions, generated: func([]byte) bool { return false }, acceptsCopies: scala.Language.AcceptsCopies,
 	},
 	{
 		suffixes: typescript.Suffixes, excluded: typescript.Excluded,
 		measure: typescript.Language.Measure,
-		copies:  typescript.Language.Copies, generated: typescript.Generated, acceptsCopies: typescript.Language.AcceptsCopies,
+		copies:  typescript.Language.Copies, functions: typescript.Language.Functions, generated: typescript.Generated, acceptsCopies: typescript.Language.AcceptsCopies,
 	},
 }
 

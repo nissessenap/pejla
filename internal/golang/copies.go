@@ -19,12 +19,12 @@ func Generated(code []byte) bool {
 	return tree != nil && ast.IsGenerated(tree)
 }
 
-// AcceptsCopies gives a function that says why lines, which are a copy of others, are accepted. It gives nil if they aren't.
+// AcceptsCopies gives a function that says why lines, which are a copy of others or similar to them, are accepted. It gives nil if they aren't.
 // When they go through several declarations, there must be a comment for each. That way a comment for one function
 // doesn't hide the next one. Imports before them don't need any.
-func AcceptsCopies(file files.File) (func(first, last int) *format.Accepted, error) {
+func AcceptsCopies(file files.File) (func(rule string, first, last int) *format.Accepted, error) {
 	if !bytes.Contains(file.Code, []byte(accept.Word)) {
-		return func(int, int) *format.Accepted { return nil }, nil
+		return func(string, int, int) *format.Accepted { return nil }, nil
 	}
 	s, err := parse(file.Name, file.Code)
 	if err != nil {
@@ -33,10 +33,10 @@ func AcceptsCopies(file files.File) (func(first, last int) *format.Accepted, err
 	if s.generated {
 		return nil, errors.New("generated")
 	}
-	return func(first, last int) *format.Accepted {
-		parts := copyIn(s.declarations, first, last)
+	return func(rule string, first, last int) *format.Accepted {
+		parts := copyIn(s.declarations, rule, first, last)
 		if len(parts) == 0 {
-			parts = copyIn(s.imports, first, last)
+			parts = copyIn(s.imports, rule, first, last)
 		}
 		return allAccepted(parts, s.acceptedByUs)
 	}, nil
@@ -46,11 +46,11 @@ func AcceptsCopies(file files.File) (func(first, last int) *format.Accepted, err
 type lines struct{ first, last int }
 
 // copyIn gives the part of the copy that is in each of the declarations.
-func copyIn(declarations []lines, first, last int) []hit {
+func copyIn(declarations []lines, rule string, first, last int) []hit {
 	var parts []hit
 	for _, d := range declarations {
 		if d.first <= last && first <= d.last {
-			parts = append(parts, hit{rule: format.Copy, line: max(first, d.first), endLine: min(last, d.last)})
+			parts = append(parts, hit{rule: rule, line: max(first, d.first), endLine: min(last, d.last)})
 		}
 	}
 	return parts

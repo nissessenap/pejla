@@ -1,5 +1,5 @@
-// Package copies finds copied code by comparing words, signs and strings. It knows nearly no grammar, so a new language
-// only needs its own rules for comments, strings and which words start a function.
+// Package copies finds copied code and similar functions by comparing words, signs and strings. It knows nearly no grammar, so a new language
+// only needs its own rules for comments, strings and which words start a function, and to say where its functions are.
 package copies
 
 import (
@@ -25,7 +25,9 @@ const fewTokens = 6
 // same tokens in the same order. Comments, spaces and where the lines break make no difference. No place is accepted
 // yet, as that is up to each language. A file with a string or comment that never ends is not compared with the others, but
 // in broken, with the reason.
-func Find(language Language, all []files.File) (problems []format.Problem, broken map[string]error) {
+//
+// After them come the functions that are similar, but not copies. functions has all in each file, by its name.
+func Find(language Language, all []files.File, functions map[string][]format.Function) (problems []format.Problem, broken map[string]error) {
 	c := &corpus{ids: map[string]int{}}
 	broken = map[string]error{}
 	var added []files.File
@@ -45,7 +47,7 @@ func Find(language Language, all []files.File) (problems []format.Problem, broke
 			problems = append(problems, p)
 		}
 	}
-	return problems, broken
+	return append(problems, c.similar(added, functions, problems)...), broken
 }
 
 // span is the tokens from start up to but not including end.

@@ -68,17 +68,19 @@ func TestScalaPieces(t *testing.T) {
 func TestScalaDeclarations(t *testing.T) {
 	x := block("x", 10, 75)
 	for _, next := range []string{"def", "private def", "@tailrec\n  private[this] final def", "override implicit lazy def", "case class", "@a(\"b\") object"} {
-		var all []files.File
-		for _, name := range []string{"a", "b"} {
-			all = append(all, files.File{Name: name, Code: []byte("def " + name + " = {\n" + x + "}\n\n  " + next + " z" + name + "\n")})
-		}
-		problems, broken := Find(Scala, all)
-		if len(broken) > 0 {
-			t.Fatal(broken)
-		}
-		if len(problems) != 1 || problems[0].Places[0].LastLine != 12 {
-			t.Errorf("%s: got %v", next, problems)
-		}
+		copyEndsAt(t, Scala, 12, func(name string) string { return "def " + name + " = {\n" + x + "}\n\n  " + next + " z" + name + "\n" })
+	}
+}
+
+// copyEndsAt looks for one copy in the code with two names.
+func copyEndsAt(t *testing.T, language Language, line int, code func(name string) string) {
+	t.Helper()
+	problems, broken := Find(language, []files.File{{Name: "a", Code: []byte(code("a"))}, {Name: "b", Code: []byte(code("b"))}}, nil)
+	if len(broken) > 0 {
+		t.Fatal(broken)
+	}
+	if len(problems) != 1 || problems[0].Places[0].LastLine != line {
+		t.Errorf("%s: got %v", code("a"), problems)
 	}
 }
 
@@ -88,7 +90,7 @@ func TestScalaLocalFunction(t *testing.T) {
 	for _, name := range []string{"a", "b"} {
 		all = append(all, files.File{Name: name, Code: []byte("def " + name + " = {\n" + block("y", 5, 40) + "  def local = {\n" + block("x", 10, 75) + "  }\n}\n")})
 	}
-	problems, broken := Find(Scala, all)
+	problems, broken := Find(Scala, all, nil)
 	if len(broken) > 0 {
 		t.Fatal(broken)
 	}

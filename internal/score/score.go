@@ -15,7 +15,7 @@ import (
 )
 
 // Version goes up when the same report gives other numbers. The server then works them out again.
-const Version = 1
+const Version = 2
 
 // These say how fast a score falls. They are guesses, see docs/server.md.
 const (
@@ -26,7 +26,7 @@ const (
 
 // Categories are in the order that they are shown.
 var Categories = []string{
-	format.Complexity, format.Cognitive, format.Nesting, format.Arguments, format.Length, format.Conditional, format.FileLength, format.Copy,
+	format.Complexity, format.Cognitive, format.Nesting, format.Arguments, format.Length, format.Conditional, format.FileLength, format.Copy, format.Similar,
 }
 
 // Health is what the score comes from. Tests are left out, and accepted problems are not.
@@ -44,6 +44,7 @@ func Of(report *format.Report) Health {
 		}
 		h.Functions++
 		h.Costs[format.Copy] += 0
+		h.Costs[format.Similar] += 0
 		if path.Ext(f.File) != ".scala" {
 			h.Costs[format.FileLength] += 0 // measured in the other languages
 		}

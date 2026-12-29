@@ -10,7 +10,7 @@ import (
 const valid = `{
   "commit": "0123456789012345678901234567890123456789", "time": "2026-12-27T20:43:51Z",
   "report": {
-    "format": 5,
+    "format": 6,
     "linters": [{"name": "revive", "version": "1.18.0"}],
     "functions": [
       {"file": "a.go", "name": "(*Server).Start", "parameters": ["string"], "first_line": 10, "column": 1, "last_line": 95,
@@ -76,8 +76,8 @@ func TestParseErrors(t *testing.T) {
 		{`"2026-11": 9`, `"2026-11": 3000000000`, `"2026-11"`},
 		{`"commit"`, `"code": "x", "commit"`, `unknown field "code"`},
 		{`"rule": "copy"`, `"message": "x", "rule": "copy"`, `unknown field "message"`},
-		{`"format": 5`, `"format": 6, "new": 1`, "Use the same version"},
-		{`"format": 5`, `"format": 4`, "Use the same version"},
+		{`"format": 6`, `"format": 7, "new": 1`, "Use the same version"},
+		{`"format": 6`, `"format": 5`, "Use the same version"},
 		{`"0123`, `"X123`, "ID of a commit"},
 		{`"0123456789`, `"`, "ID of a commit"},
 		{`"time": "2026-12-27T20:43:51Z",`, "", "time is missing"},
@@ -115,6 +115,7 @@ func TestParseErrors(t *testing.T) {
 		{`"rule": "copy"`, `"rule": "ugly"`, "unknown rule"},
 		{`"rule": "copy"`, `"rule": "length"`, "2 places"},
 		{`"rule": "nesting"`, `"rule": "copy"`, "1 places"},
+		{`"rule": "nesting"`, `"rule": "similar"`, "1 places"},
 		{`"value": 4,`, `"value": 3,`, "value 3 and limit 4"},
 		{`"value": 4, "limit": 4`, `"value": 4, "limit": 0`, "limit 0"},
 		{`"line": 61`, `"line": 96`, "outside the place"},

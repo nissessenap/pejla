@@ -1,0 +1,189 @@
+package copies
+
+import (
+	"fmt"
+	"maps"
+	"math/rand/v2"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/NissesSenap/pejla/internal/files"
+	"github.com/NissesSenap/pejla/internal/format"
+)
+
+// words gives lines with ten words each, from w0 or from another number. The words in odd have an x instead of the w.
+func words(from, to int, odd ...int) string {
+	var b strings.Builder
+	for i := from; i < to; i++ {
+		letter := "w"
+		if slices.Contains(odd, i) {
+			letter = "x"
+		}
+		fmt.Fprintf(&b, "%s%d", letter, i)
+		if i%10 == 9 || i == to-1 {
+			b.WriteString("\n")
+		} else {
+			b.WriteString(" ")
+		}
+	}
+	return b.String()
+}
+
+// every gives the numbers with the same distance between them, so that no copy is long enough to be listed.
+func every(distance, count int) []int {
+	var all []int
+	for i := range count {
+		all = append(all, i*distance)
+	}
+	return all
+}
+
+// fifths gives so many of every five numbers.
+func fifths(n int) []int {
+	var all []int
+	for i := range 200 {
+		if i%5 < n {
+			all = append(all, i)
+		}
+	}
+	return all
+}
+
+// whole says that each file is one function.
+func whole(all []files.File) map[string][]format.Function {
+	functions := map[string][]format.Function{}
+	for _, f := range all {
+		functions[f.Name] = []format.Function{{File: f.Name, Name: "F", FirstLine: 1, Column: 1, LastLine: f.Lines(), DocLine: 1}}
+	}
+	return functions
+}
+
+func TestSimilar(t *testing.T) {
+	code := words(0, 200)
+	backwards := strings.Split(strings.TrimSpace(code), "\n")
+	slices.Reverse(backwards)
+	for name, c := range map[string]struct {
+		codes []string
+		want  []string
+	}{
+		"at the limit":            {[]string{code, words(0, 200, every(4, 50)...)}, []string{"75: aF1-20 bF1-20"}},
+		"just below it":           {[]string{code, words(0, 200, append(every(4, 50), 199)...)}, nil},
+		"rounded down":            {[]string{code, words(0, 200, every(5, 39)...)}, []string{"80: aF1-20 bF1-20"}},
+		"a longer one":            {[]string{words(0, 150, every(50, 3)...), words(0, 196)}, []string{"75: aF1-15 bF1-20"}},
+		"too much longer":         {[]string{words(0, 150, every(50, 3)...), words(0, 197)}, nil},
+		"in another order":        {[]string{code, strings.Join(backwards, "\n")}, nil},
+		"comments and spaces":     {[]string{code, "// why\n" + strings.ReplaceAll(words(0, 200, every(5, 40)...), " ", "\t /* x */ ")}, []string{"80: aF1-20 bF1-21"}},
+		"too few lines":           {[]string{words(0, 90, 45), words(0, 90)}, nil},
+		"too few words and signs": {[]string{strings.ReplaceAll(words(0, 74), " ", "\n"), strings.ReplaceAll(words(0, 74, 40), " ", "\n")}, nil},
+		"enough of both":          {[]string{strings.ReplaceAll(words(0, 75), " ", "\n"), strings.ReplaceAll(words(0, 75, 40), " ", "\n")}, []string{"98: aF1-75 bF1-75"}},
+		"a copy of most of it":    {[]string{code, words(0, 200, 0)}, []string{"20: a1-20 b1-20"}},
+		"a copy of a small part":  {[]string{words(0, 300), words(0, 300, every(4, 45)...)}, []string{"13: a18-30 b18-30", "85: aF1-30 bF1-30"}},
+		"nothing":                 {[]string{"", ""}, nil},
+		// Each is only like the ones next to it.
+		"a row": {[]string{code, words(0, 200, fifths(1)...), words(0, 200, fifths(2)...), words(0, 200, fifths(3)...)}, []string{"80: aF1-20 bF1-20 cF1-20", "80: cF1-20 dF1-20"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := findWith(t, whole, c.codes...); !slices.Equal(got, c.want) {
+				t.Errorf("got  %q\nwant %q", got, c.want)
+			}
+		})
+	}
+}
+
+// A function inside another one is only listed when the ones around it aren't similar.
+func TestSimilarInside(t *testing.T) {
+	inner, other := words(0, 200), words(0, 200, every(4, 40)...)
+	inside := func(all []files.File) map[string][]format.Function {
+		functions := map[string][]format.Function{}
+		for _, f := range all {
+			functions[f.Name] = []format.Function{
+				{File: f.Name, Name: "Outer", FirstLine: 1, Column: 1, LastLine: f.Lines()},
+				{File: f.Name, Name: "Inner", FirstLine: 2, Column: 1, LastLine: 21},
+			}
+		}
+		return functions
+	}
+	for name, c := range map[string]struct {
+		codes []string
+		want  []string
+	}{
+		"in similar ones":   {[]string{"f(\n" + inner + ")\n", "f(\n" + other + ")\n"}, []string{"80: aOuter1-22 bOuter1-22"}},
+		"in different ones": {[]string{"f(\n" + inner + words(1000, 1400) + ")\n", "f(\n" + other + words(2000, 2400) + ")\n"}, []string{"80: aInner2-21 bInner2-21"}},
+		"in only one":       {[]string{"f(\n" + inner + ")\n"}, nil},
+	} {
+		if got := findWith(t, inside, c.codes...); !slices.Equal(got, c.want) {
+			t.Errorf("%s: got %q, want %q", name, got, c.want)
+		}
+	}
+}
+
+// The fast way finds the same as comparing every two functions with the simplest way.
+func TestSimilarAsSimple(t *testing.T) {
+	all := someFunctions()
+	rank(all, 50)
+	want := map[pair]int{}
+	for j := range all {
+		for i := range j {
+			percent := 100 * simple(all[i].tokens, all[j].tokens) / max(len(all[i].tokens), len(all[j].tokens))
+			if percent >= leastSimilar {
+				want[pair{i, j}] = percent
+			}
+		}
+	}
+	if got := pairsIn(all); !maps.Equal(got, want) || len(want) < 100 {
+		t.Errorf("got %d pairs, want %d:\n%v\n%v", len(got), len(want), got, want)
+	}
+}
+
+// someFunctions gives groups of ten, where all are edited versions of the first.
+func someFunctions() []*function {
+	random := rand.New(rand.NewPCG(1, 2))
+	var all []*function
+	for range 30 {
+		tokens := make([]int, 1+random.IntN(200))
+		for i := range tokens {
+			tokens[i] = random.IntN(1 + random.IntN(50)) // some are far more common than others
+		}
+		all = append(all, &function{tokens: tokens})
+		for range 9 {
+			all = append(all, &function{tokens: edited(random, tokens, random.IntN(len(tokens)/3+1))})
+		}
+	}
+	return all
+}
+
+// edited changes, adds or takes away so many tokens.
+func edited(random *rand.Rand, tokens []int, edits int) []int {
+	tokens = slices.Clone(tokens)
+	for range edits {
+		at := random.IntN(len(tokens))
+		switch random.IntN(3) {
+		case 0:
+			tokens[at] = random.IntN(50)
+		case 1:
+			tokens = slices.Insert(tokens, at, random.IntN(50))
+		case 2:
+			if len(tokens) > 1 {
+				tokens = slices.Delete(tokens, at, at+1)
+			}
+		}
+	}
+	return tokens
+}
+
+// simple is the longest common subsequence as in textbooks.
+func simple(a, b []int) int {
+	above := make([]int, len(b)+1)
+	for _, x := range a {
+		row := make([]int, len(b)+1)
+		for j, y := range b {
+			row[j+1] = max(above[j+1], row[j])
+			if x == y {
+				row[j+1] = above[j] + 1
+			}
+		}
+		above = row
+	}
+	return above[len(b)]
+}

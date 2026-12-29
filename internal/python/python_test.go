@@ -218,7 +218,7 @@ func TestAcceptsCopies(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := accepted(2, 1+strings.Count(code, "\n")) != nil; got != want {
+		if got := accepted(format.Copy, 2, 1+strings.Count(code, "\n")) != nil; got != want {
 			t.Errorf("%s: got %v", code, got)
 		}
 	}

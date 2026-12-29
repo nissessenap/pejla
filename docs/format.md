@@ -7,7 +7,7 @@ together with the commit, and [how often each file changed, who changed it, and 
 
 ```json
 {
-  "format": 5,
+  "format": 6,
   "linters": [{"name": "revive", "version": "1.18.0"}, {"name": "pejla", "version": "0.1.0"}],
   "functions": [
     {
@@ -67,6 +67,18 @@ while `value` is still the highest of all:
 }
 ```
 
+**Similar functions.** Two or more places, and each is a whole function. The value is how similar the two most similar ones are, in percent:
+
+```json
+{
+  "rule": "similar", "value": 86, "limit": 75, "linter": "pejla",
+  "places": [
+    {"file": "a.go", "function": "shipping", "first_line": 3, "column": 1, "last_line": 21},
+    {"file": "b.go", "function": "returning", "first_line": 40, "column": 1, "last_line": 57}
+  ]
+}
+```
+
 ## Rule names
 
 They say what is measured. CodeScene names the problem instead:
@@ -81,6 +93,7 @@ They say what is measured. CodeScene names the problem instead:
 | `conditional` | 3 | Most `&&` and `\|\|` in one expression | Complex Conditional |
 | `file-length` | 1000 | Lines in a file | Lines of Code in a File |
 | `copy` | 10 | Lines of copied code, from about 75 tokens (words and signs) | Code Duplication. Theirs also looks at which copies are changed together |
+| `similar` | 75 | How similar functions of at least 10 lines are, in percent | The same as `copy` |
 
 These are limits for Go. The others are in [counting rules](reference/counting-rules.md#limits). Numbers can differ from CodeScene's, as the counting does.
 
@@ -94,14 +107,15 @@ Low Cohesion, functions in the same file that have nothing to do with each other
 - **`commits`** is how many commits on main touched the function in the last 12 months. Only [`pejla report`](server.md#what-the-cli-sends-and-when) counts them, and it leaves out a 0.
 - **0 means measured, and none.** revive says nothing about a 0, so pejla fills it in when revive covers the function. A value that nothing measured is left out.
 - **Accepted problems are always included.** The CLI and the UI choose if they are shown.
-- **One problem for each rule and function,** with the highest value, also when several blocks or conditions in it are at the limit or over. For copied code, each group of copies is a problem of its own.
-- **A problem is accepted when all its places are.** For copied code, that means every copy. For several blocks or conditions in one function, all that are at the limit or over.
+- **One problem for each rule and function,** with the highest value, also when several blocks or conditions in it are at the limit or over. For copied code and similar functions, each group is a problem of its own.
+- **A problem is accepted when all its places are.** For copied code and similar functions, that means every one of them. For several blocks or conditions in one function, all that are at the limit or over.
 - **`general`** means that the comment didn't name what it accepts, such as `//nolint`. It still counts as accepted, but may be about something else, so
   the CLI and the UI show how many there are.
 - **A value at the limit is a problem.** So limits are written as the first bad value: arguments 5, not "at most 4".
 - **Lines and columns start at 1,** and `last_line` is included. Paths are from the root of the repo, with `/`.
 - **A place points to its function** with file, first line and column. Two functions can start on the same line. A function starts after its decorators or annotations,
   and where the function itself does: not at the variable it's kept in, and not at a `=>` further in.
+- **In a review of a change, a place in `similar` can point to a function that isn't in `functions`,** as the change didn't touch it.
 - **A problem outside every function** has a place without `function`, for any rule. Python, TypeScript and Scala can have code directly in a file or class.
   Which lines the place has in Go is [below](#where-it-comes-from). For the other languages it's open.
 - **`name`** has what is around the function, such as `Session.send` for a method in a class, `outer.inner` for a function inside another, or `(*Server).Start` in Go. In TypeScript,
@@ -116,7 +130,7 @@ Low Cohesion, functions in the same file that have nothing to do with each other
   A file that can't be opened, or is missing on disk, gives no report at all.
 - **No code and no linter messages,** as a message can contain code. The reason for accepting is the only free text. **Decided:** it is sent to the server too,
   so that the UI can show why.
-- **`format` goes up with every change,** also for a new field or rule name, and for what [`pejla report` sends with it](server.md#what-the-cli-sends-and-when). 2 added `broken`, 3 `people`, 4 `together`, and 5 `commits` for a function. A server takes only its own, and [answers all others with an error](server.md#what-the-cli-sends-and-when).
+- **`format` goes up with every change,** also for a new field or rule name, and for what [`pejla report` sends with it](server.md#what-the-cli-sends-and-when). 2 added `broken`, 3 `people`, 4 `together`, 5 `commits` for a function, and 6 `similar`. A server takes only its own, and [answers all others with an error](server.md#what-the-cli-sends-and-when).
 
 ## What a review shows
 
@@ -131,9 +145,9 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 
 - Problems in the functions that a change touched.
 - Problems for a whole file, or outside any function, in the files it touched.
-- Copied code, when a changed line is in one of the places, or when a change means that one of them is no longer accepted. The places that the change touched come first.
+- Copied code and similar functions, when a changed line is in one of the places, or when a change means that one of them is no longer accepted. The places that the change touched come first.
   A shorter copy that is mostly inside a longer one isn't listed by itself, so then the changed line can be just outside the lines of the place. In Scala it can also be in equal code right before or after it. pejla reads all files in the repo for this, so
-  one that is missing is an error, also if the change didn't touch it. One with a string or comment that never ends is `broken`.
+  one that is missing is an error, also if the change didn't touch it. One that can't be parsed is `broken`.
 
 ## Where it comes from
 
@@ -144,7 +158,7 @@ If git doesn't have the old version of a changed file, as in a partial clone, th
 | Python | pejla, from the tree that tree-sitter-python gives. Not `cognitive` yet | The same tree | pejla's own comment, for all rules |
 | TypeScript | pejla, from the tree that Microsoft's own parser gives. Not `cognitive` yet | The same tree | pejla's own comment, for all rules |
 
-- **`copy`** comes from pejla's own check. The rules are in [counting rules](reference/counting-rules.md#copied-code).
+- **`copy` and `similar`** come from pejla's own check. The rules are in [counting rules](reference/counting-rules.md#copied-code).
 - **`length` 1, and `arguments` without names,** come from Go's parser. revive can't give a length of 1, and counts `func f(int, string)` as 0 arguments.
 - **`nesting`** in Go also covers functions in the first line of a statement, such as `if err := retry(func() error {...}); err != nil`. revive skips those, so pejla runs revive's rule on them.
 - **`conditional`** is every `&&` and `||` in a whole condition, also in parentheses and in the arguments of a call. A function inside the condition is counted on its own. In Go,
@@ -171,7 +185,7 @@ What to think of for TypeScript is in [the check on real projects](reference/for
 
 ## Accepted problems in Go
 
-What pejla finds itself, `copy` and `conditional`, is accepted with pejla's own comment: `//pejla:accept copy; reason`, or `//pejla:accept copy, conditional; reason` for both. Nothing else accepts those two, and it accepts
+What pejla finds itself, `copy`, `similar` and `conditional`, is accepted with pejla's own comment: `//pejla:accept copy; reason`, or `//pejla:accept copy, conditional; reason` for two of them. Nothing else accepts those three, and it accepts
 nothing else. It can also have a space after `//`, but then Go shows it in the documentation of the function. Without the semicolon before the reason it does nothing.
 
 For the others, `//nolint` works as in golangci-lint:

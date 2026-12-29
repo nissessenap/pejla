@@ -33,7 +33,7 @@ In both, look at the accepted problems too, such as those with `//nolint` or `pe
 1. **Look.** Run the check on the files you will change and write down the result. Read the bad functions.
 2. **Protect the behaviour.** A good result from the check says nothing about it. Where tests are missing, add them first, in a commit of their own. Leave what looks like a bug, and report it.
 3. **Take one step.** Worst function first, one kind of change. Run the tests and the check. Keep the step if the code got better, not only the number, and commit it. Otherwise undo it.
-4. **Read for what the check misses:** near copies, files that mix subjects, names that say nothing.
+4. **Read for what the check misses:** near copies inside functions, files that mix subjects, names that say nothing.
 5. **Finish** when the goal is met on every file you touched. Run the check on the whole change against the base. List each problem that is left, also those you accepted, with the reason.
 
 ## Large refactorings: keep a playbook
@@ -63,7 +63,7 @@ The check is a signal, not the goal. These satisfy it and make the code worse:
 - joining lines, or hiding branches in clever expressions
 - turning a check off, leaving files out of it, changing its limits, or accepting a problem that has a good fix
 
-When every fix left would make the code worse, leave the code and accept the problem in the linter's own way, such as `//nolint:gocyclo // flat list of cases, easy to read`. With pejla, copied code is accepted with `//pejla:accept copy; reason` above each copy, a long condition in Go with `//pejla:accept conditional; reason`, and every problem in Python, Scala and TypeScript in the same way, such as `# pejla:accept nesting; reason` in Python. Accept only that problem, and always give the reason. It is still a problem that is left, so list it when you finish.
+When every fix left would make the code worse, leave the code and accept the problem in the linter's own way, such as `//nolint:gocyclo // flat list of cases, easy to read`. With pejla, copied code is accepted with `//pejla:accept copy; reason` above each copy, similar functions with `//pejla:accept similar; reason` above each of them, a long condition in Go with `//pejla:accept conditional; reason`, and every problem in Python, Scala and TypeScript in the same way, such as `# pejla:accept nesting; reason` in Python. Accept only that problem, and always give the reason. It is still a problem that is left, so list it when you finish.
 
 Don't accept it, and only leave it in the list, when:
 

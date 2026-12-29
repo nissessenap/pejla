@@ -20,13 +20,13 @@ func show(r *format.Report, accepted bool) []format.Problem {
 	return shown
 }
 
-// text writes the problems, together for each function or group of copies, and then what was left out.
+// text writes the problems, together for each function or group of copies or similar functions, and then what was left out.
 func text(r *format.Report, shown []format.Problem, all bool) string {
 	var b strings.Builder
 	last := ""
 	for _, p := range shown {
 		w, d := where(p.Places[0]), details(p.Places[0])
-		if p.Rule == format.Copy {
+		if format.ComparesPlaces(p.Rule) {
 			w, d = places(p.Places), ""
 		}
 		if w != last {
@@ -59,7 +59,7 @@ func where(p format.Place) string {
 	return s
 }
 
-// places gives a line for each place of a copy, as some of them can be accepted and others not.
+// places gives a line for each place of a problem that has several, as some of them can be accepted and others not.
 func places(all []format.Place) string {
 	var lines []string
 	for _, p := range all {
@@ -69,7 +69,11 @@ func places(all []format.Place) string {
 }
 
 func linesOf(p format.Place) string {
-	return fmt.Sprintf("%s:%d-%d", escape(p.File), p.FirstLine, p.LastLine)
+	s := fmt.Sprintf("%s:%d-%d", escape(p.File), p.FirstLine, p.LastLine)
+	if name := p.FunctionName(); name != "" {
+		s += " " + escape(name)
+	}
+	return s
 }
 
 func details(p format.Place) string {

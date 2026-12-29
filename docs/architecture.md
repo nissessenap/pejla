@@ -37,7 +37,7 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | Parser for Scala | [tree-sitter](https://github.com/tree-sitter/tree-sitter-scala), so developers need neither Java nor Scalafix |
 | Parser for TypeScript | Microsoft's own, which is written in Go since TypeScript 7. It is a dependency, through a [small module in this repo](../internal/typescript/bridge/README.md) that Go lets import it. So `go install` of pejla doesn't work, and people [download it or build it from a clone](guide.md#install) |
 | Our own rules | Each language is compared with an established linter in end-to-end tests, such as Scalafix for Scala. [Languages](languages.md) says what each one supports and what is missing, with links to upstream issues |
-| Copied code | A small check of our own in pejla, the same for all languages. It finds exact copies |
+| Copied code | A small check of our own in pejla, the same for all languages. It finds exact copies, and functions that are [at least 75% similar](reference/counting-rules.md#similar-functions). It is on for everyone, and people opt out with [a comment](guide.md#accept-a-problem) |
 | Long conditions | pejla counts them, with the parser of each language. A problem from 3 `&&` and `\|\|`, and not from 2 as in CodeScene. [Why](reference/counting-rules.md#limits) |
 | CLI, storage, UI | Our own |
 | What leaves the repo | Metrics, and the names of [those who changed each file](server.md#what-the-cli-sends-and-when). Never code |
@@ -58,7 +58,7 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | Language versions | Those that the language's own project still maintains, plus Scala 2.13. Not Scala 2.12, and only the latest TypeScript. [More about it](#which-versions-of-a-language) |
 | Linter and parser versions | pejla chooses, as they are built in. So people can't pick another one, and we only test one |
 | Accepting a problem | With the linter's own comment for what revive finds in Go, such as `//nolint`. For what pejla finds itself, see the next row. Agents and people may both do it, always with a reason. Agents only when every fix left would make the code worse |
-| Accepting what pejla finds itself | With pejla's own comment, in every language: `pejla:accept copy; reason`. That is copies and long conditions in Go, and every rule in Scala and TypeScript. **Planned, and built:** a linter's comment, such as `//nolint`, `scalafix:ok` or `eslint-disable`, does nothing for them |
+| Accepting what pejla finds itself | With pejla's own comment, in every language: `pejla:accept copy; reason`. That is copies, similar functions and long conditions in Go, and every rule in Scala and TypeScript. **Planned, and built:** a linter's comment, such as `//nolint`, `scalafix:ok` or `eslint-disable`, does nothing for them |
 | Leaving out files | In a general YAML file in the repo, where other settings can come later. **Planned, and built:** it is `.pejla.yml` in the root, and has [`exclude`](guide.md#leave-out-files), a list of patterns for `review` and `report`. pejla always says how many files were skipped. A setting that it doesn't know is an error |
 | Showing accepted problems | Two modes: with them, or without. The UI gets a filter for it |
 | What a change touched | Whole functions. The language's parser says where they start and end |
@@ -75,7 +75,7 @@ What follows from this:
 - **pejla needs a C compiler to be built,** as tree-sitter is written in C. So that nobody else needs it, releases have ready-made programs for Linux and Mac, on Intel and ARM, and for Windows on Intel.
   **Planned, and built:** [programs.yml](../.github/workflows/programs.yml) builds them for each [release](#releases), and first runs each one on its own kind of computer. A release doesn't wait for the one for Macs with ARM to be run, as GitHub often has no such Mac free. 0.1.0 is older than this, so it has none. They have checksums but no signature yet, which auto-update needs.
 - **tree-sitter can't read all valid code.** Such a file is an error, as decided below. In public repos it was 7 of 9,304 files in Scala, and 1 of 9,954 in Python. The Scalafix rule stays in the repo, only to compare with.
-- Near copies are not found. Reviewers missed those most in [our trials](reference/agent-trials.md#scala-three-files-from-gitbucket), so the skill still tells agents to look for them.
+- Near copies are only found when whole functions are similar. Reviewers missed near copies most in [our trials](reference/agent-trials.md#scala-three-files-from-gitbucket), so the skill still tells agents to look for the others.
 
 ## Releases
 

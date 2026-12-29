@@ -88,7 +88,12 @@ func TestTypeScriptCopies(t *testing.T) {
 	git(t, "commit", "-qm", "one")
 
 	write(t, "b.mts", code("b"))
-	reviewed(t, exitProblems, "b.mts:3-16\na.ts:3-16\n  copy 14, should be below 10\n\nProblems: 1.")
+	const copies = "b.mts:3-16\na.ts:3-16\n  copy 14, should be below 10\n\nProblems: 1."
+	reviewed(t, exitError, copies, "because of an error: broken.ts\n") // its functions could be like those in b.mts
+	if err := os.Remove("broken.ts"); err != nil {
+		t.Fatal(err)
+	}
+	reviewed(t, exitProblems, copies)
 
 	write(t, "a.ts", strings.Replace(code("a"), "export function", "// pejla:accept copy; twins\nexport function", 1))
 	write(t, "b.mts", strings.Replace(code("b"), "export function", "// pejla:accept copy; twins\nexport function", 1))
