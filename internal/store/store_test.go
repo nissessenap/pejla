@@ -121,7 +121,7 @@ func TestOpen(t *testing.T) {
 		})
 	}
 	all.Wait()
-	check(t, address, "SELECT number::text FROM migrations ORDER BY number", "1", "2", "3", "4")
+	check(t, address, "SELECT number::text FROM migrations ORDER BY number", "1", "2", "3", "4", "5")
 
 	pgtest.Exec(t, address, "INSERT INTO migrations VALUES (1000)")
 	if _, err := Open(t.Context(), address, false); err == nil || !strings.Contains(err.Error(), "Update the server") {
@@ -144,7 +144,7 @@ func TestOpenRefusesTheOtherKind(t *testing.T) {
 		save(t, s, run, sent("a", "x"))
 		// As from an older version, which must still start after the wrong kind was refused.
 		pgtest.Exec(t, address, "DELETE FROM migrations WHERE number >= 3")
-		pgtest.Exec(t, address, "DROP TABLE people; ALTER TABLE reports DROP computed, DROP functions, DROP costs, DROP linters")
+		pgtest.Exec(t, address, "DROP TABLE people; ALTER TABLE reports DROP computed, DROP functions, DROP costs, DROP linters, DROP limits; ALTER TABLE repos DROP limits")
 		if _, err := Open(t.Context(), address, !isLocal); err == nil || !strings.Contains(err.Error(), "one of its own") {
 			t.Errorf("local %v: %v", !isLocal, err)
 		}

@@ -14,4 +14,4 @@
 {{end}}</tbody>
 </table></div>
 </details>{{end}}
-{{define "mixed"}}{{if .Mixed}} The first and the last commit here were measured with different versions of pejla or its linters, so some of the change can come from that.{{end}}{{end}}
+{{define "mixed"}}{{if or .Mixed .OtherLimits}} The first and the last commit here were measured with different {{if .Mixed}}versions of pejla or its linters{{if .OtherLimits}}, and different limits{{end}}{{else}}limits{{end}}, so some of the change can come from that.{{end}}{{end}}

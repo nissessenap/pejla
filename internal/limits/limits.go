@@ -73,6 +73,15 @@ func (c Changed) Over(limits []Limit) []Limit {
 	return limits
 }
 
+// Used gives the limits of a language with those that are changed, next to the defaults.
+func (c Changed) Used(defaults []Limit, language string) []format.Limit {
+	var all []format.Limit
+	for i, l := range c.Over(defaults) {
+		all = append(all, format.Limit{Rule: l.Rule, Language: language, Value: l.Value, Default: defaults[i].Value})
+	}
+	return all
+}
+
 // Of gives the limit for a rule, or 0 if it has none.
 func Of(limits []Limit, rule string) int {
 	for _, l := range limits {

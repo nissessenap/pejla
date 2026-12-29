@@ -1,7 +1,7 @@
 {{define "overview"}}<div class="map all">
 <svg viewBox="0 {{.Top}} {{.Width}} {{.Height}}" role="group" aria-label="Map of the repos. The list of repos has the same scores.">
 {{range .Owners}}<circle class="folder" cx="{{.X}}" cy="{{.Y}}" r="{{.R}}"><title>{{.Name}}</title></circle>
-{{end}}{{range .Repos}}<a href="{{.To}}" tabindex="-1"><circle class="file level-{{.Level}}" cx="{{.X}}" cy="{{.Y}}" r="{{.R}}"><title>{{.Name}}: score {{.Score}}, {{.Functions}} {{if eq .Functions 1}}function{{else}}functions{{end}}</title></circle></a>
+{{end}}{{range .Repos}}<a href="{{.To}}" tabindex="-1"><circle class="file level-{{.Level}}" cx="{{.X}}" cy="{{.Y}}" r="{{.R}}"><title>{{.Name}}: score {{.Score}}, {{.Functions}} {{if eq .Functions 1}}function{{else}}functions{{end}}{{if .OwnLimits}}, own limits{{end}}</title></circle></a>
 {{end}}{{range .Owners}}{{template "name" .}}{{end}}{{range .Repos}}{{template "name" .}}{{end}}</svg>
 <ul class="legend" aria-label="Score for each colour">{{range $level, $text := .Legend}}<li><span class="swatch level-{{$level}}"></span>{{$text}}</li>{{end}}</ul>
 <p class="intro">Each circle is a repo. A larger one has more functions, and a stronger colour is a lower score.{{if .Hidden}} There was no room for {{.Hidden}} more, which are last in the list.{{end}}</p>

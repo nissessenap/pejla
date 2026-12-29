@@ -10,7 +10,7 @@ import (
 const valid = `{
   "commit": "0123456789012345678901234567890123456789", "time": "2026-12-27T20:43:51Z",
   "report": {
-    "format": 6,
+    "format": 7,
     "linters": [{"name": "revive", "version": "1.18.0"}],
     "functions": [
       {"file": "a.go", "name": "(*Server).Start", "parameters": ["string"], "first_line": 10, "column": 1, "last_line": 95,
@@ -27,7 +27,12 @@ const valid = `{
       {"rule": "arguments", "value": 5, "limit": 5, "linter": "pejla",
        "places": [{"file": "a.go", "function": "", "first_line": 10, "column": 20, "last_line": 12}]}
     ],
-    "skipped": [{"file": "api.pb.go", "reason": "generated"}]
+    "skipped": [{"file": "api.pb.go", "reason": "generated"}],
+    "limits": [
+      {"rule": "length", "language": "Go", "value": 100, "default": 80},
+      {"rule": "length", "language": "Python", "value": 100, "default": 70},
+      {"rule": "copy", "value": 20, "default": 10}
+    ]
   },
   "people": [{"file": "a.go", "commits": {"Ada": 3}}, {"file": "c/d.go", "commits": {"Bo": 1}}],
   "together": [{"files": ["a.go", "b.go"], "commits": 4}, {"files": ["a.go", "c/d.go"], "commits": 3}],
@@ -76,8 +81,8 @@ func TestParseErrors(t *testing.T) {
 		{`"2026-11": 9`, `"2026-11": 3000000000`, `"2026-11"`},
 		{`"commit"`, `"code": "x", "commit"`, `unknown field "code"`},
 		{`"rule": "copy"`, `"message": "x", "rule": "copy"`, `unknown field "message"`},
-		{`"format": 6`, `"format": 7, "new": 1`, "Use the same version"},
-		{`"format": 6`, `"format": 5`, "Use the same version"},
+		{`"format": 7`, `"format": 8, "new": 1`, "Use the same version"},
+		{`"format": 7`, `"format": 6`, "Use the same version"},
 		{`"0123`, `"X123`, "ID of a commit"},
 		{`"0123456789`, `"`, "ID of a commit"},
 		{`"time": "2026-12-27T20:43:51Z",`, "", "time is missing"},
@@ -149,5 +154,30 @@ func TestParseErrors(t *testing.T) {
 	document.Churn = nil
 	if document.Check() == nil {
 		t.Error("no error without churn")
+	}
+}
+
+func TestParseLimitErrors(t *testing.T) {
+	for _, c := range []struct{ old, new, want string }{
+		{`"value": 100, "default": 80}`, `"value": 0, "default": 80}`, "is 0, and the default 80"},
+		{`"value": 100, "default": 80}`, `"value": 100}`, "the default 0"},
+		{`"rule": "length", "language": "Go"`, `"rule": "x := 1", "language": "Go"`, "unknown rule"},
+		{`"rule": "length", "language": "Go"`, `"rule": "length"`, "can't be for the language"},
+		{`"rule": "length", "language": "Go"`, `"rule": "length", "language": "Pascal"`, "can't be for the language"},
+		{`"rule": "length", "language": "Go"`, `"rule": "length", "language": "Python"`, "length twice"},
+		{`{"rule": "copy", "value": 20`, `{"rule": "copy", "language": "Go", "value": 20`, "can't be for the language"},
+	} {
+		text := strings.Replace(valid, c.old, c.new, 1)
+		if _, err := Parse([]byte(text)); text == valid || err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want %q", c.new, err, c.want)
+		}
+	}
+	document, err := Parse([]byte(valid))
+	if err != nil {
+		t.Fatal(err)
+	}
+	document.Report.Limits = nil
+	if err := document.Check(); err == nil || !strings.Contains(err.Error(), "is missing") {
+		t.Errorf("no limits: got %v", err)
 	}
 }

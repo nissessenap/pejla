@@ -20,6 +20,15 @@ func TestOver(t *testing.T) {
 	}
 }
 
+func TestUsed(t *testing.T) {
+	defaults := []Limit{{format.Nesting, 4}, {format.Length, 80}}
+	changed := Changed{format.Length: 100, format.FileLength: 500} // one isn't measured
+	want := []format.Limit{{Rule: format.Nesting, Language: "Go", Value: 4, Default: 4}, {Rule: format.Length, Language: "Go", Value: 100, Default: 80}}
+	if got := changed.Used(defaults, "Go"); !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
 func TestRules(t *testing.T) {
 	want := []string{format.Complexity, format.Nesting, format.Arguments, format.Length, format.Conditional, format.FileLength, format.Copy, format.Similar}
 	if got := Rules(); !slices.Equal(got, want) {

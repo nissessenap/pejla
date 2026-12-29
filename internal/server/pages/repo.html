@@ -15,7 +15,18 @@
 {{range .Categories}}<div><dt>{{label .Rule}}</dt><dd{{if .Low}} class="low"{{end}}>{{.Score}}</dd>{{with .Change}}<dd class="change">{{.}}</dd>{{end}}</div>
 {{end}}</dl>
 
-<div class="sides">
+{{with .Limits}}<section class="own-limits">
+<h2>Its own limits</h2>
+<p class="intro">This repo has changed {{if eq (len .) 1}}a limit{{else}}some limits{{end}} in <code>.pejla.yml</code>. A higher limit gives fewer problems and a better score, and a lower one the opposite. So compare its score with other repos with care.</p>
+<div class="wide"><table>
+<thead><tr><th scope="col">Limit</th><th scope="col" class="number">This repo</th><th scope="col">pejla’s default</th></tr></thead>
+<tbody>
+{{range .}}<tr><td>{{label .Rule}}</td><td class="number">{{.Value}}</td><td>{{.Defaults}}</td></tr>
+{{end}}</tbody>
+</table></div>
+</section>
+
+{{end}}<div class="sides">
 {{with .Map}}<section>{{template "map" .}}</section>
 {{end}}<section>
 <h2 id="fix">What to fix first</h2>

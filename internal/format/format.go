@@ -9,7 +9,7 @@ import (
 )
 
 // Version goes up with every change to the types here, also a new field or rule name.
-const Version = 6
+const Version = 7
 
 const (
 	Complexity  = "complexity"
@@ -67,8 +67,10 @@ type People struct {
 }
 
 type Report struct {
-	Format    int        `json:"format"`
-	Linters   []Linter   `json:"linters"`
+	Format  int      `json:"format"`
+	Linters []Linter `json:"linters"`
+	// Limits is what was used, also those that the repo hasn't changed, for each language that it has files in.
+	Limits    []Limit    `json:"limits"`
 	Functions []Function `json:"functions"`
 	Problems  []Problem  `json:"problems"`
 	Skipped   []Skipped  `json:"skipped"`
@@ -76,12 +78,31 @@ type Report struct {
 
 // NewReport is empty, but has all its lists, as one that is missing is an error.
 func NewReport() *Report {
-	return &Report{Format: Version, Linters: []Linter{}, Functions: []Function{}, Problems: []Problem{}, Skipped: []Skipped{}}
+	return &Report{Format: Version, Linters: []Linter{}, Limits: []Limit{}, Functions: []Function{}, Problems: []Problem{}, Skipped: []Skipped{}}
 }
 
 type Linter struct {
 	Name    string `json:"name"`
 	Version string `json:"version"`
+}
+
+// Languages are the names in Limit.
+var Languages = []string{Go, Python, Scala, TypeScript}
+
+const (
+	Go         = "Go"
+	Python     = "Python"
+	Scala      = "Scala"
+	TypeScript = "TypeScript"
+)
+
+// Limit is the first value that is a problem. Default is pejla's own, which differs from Value if the repo has changed it.
+type Limit struct {
+	Rule string `json:"rule"`
+	// Language is empty for a rule that compares places, as those have the same limit in every language.
+	Language string `json:"language,omitempty"`
+	Value    int    `json:"value"`
+	Default  int    `json:"default"`
 }
 
 type Function struct {

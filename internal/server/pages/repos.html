@@ -12,7 +12,8 @@
 <div>
 <h2><a href="/repos/{{.ID}}">{{.Name}}</a></h2>
 <p class="value">{{if .Worst}}Worst in {{label .Worst}} <strong>{{.WorstHas}}</strong>{{else if eq .Score "–"}}No functions outside tests{{else}}No problems{{end}}</p>
-{{if .Start}}<p class="value">Start with</p>
+{{with .Limits}}<p class="value"><strong class="own">Own limits</strong> {{range $i, $l := .}}{{if $i}}, {{end}}{{.Rule | label | lower}} {{.Value}} instead of {{.Defaults}}{{end}}</p>
+{{end}}{{if .Start}}<p class="value">Start with</p>
 <ol>{{range .Start}}<li><code>{{.}}</code></li>{{end}}</ol>{{else}}<p class="value">Nothing to fix that changed in the last year</p>{{end}}
 <p class="value">Measured commit from {{.Date}}{{if .Old}} <strong class="old">Old numbers</strong>{{end}}</p>
 </div>

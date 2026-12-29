@@ -130,13 +130,16 @@ type checker struct {
 
 func (c *checker) report(r *Report) error {
 	// A missing list could be a mistake that looks healthy.
-	if slices.Contains([]bool{r.Linters == nil, r.Functions == nil, r.Problems == nil, r.Skipped == nil}, true) {
-		return errors.New("linters, functions, problems or skipped is missing")
+	if slices.Contains([]bool{r.Linters == nil, r.Limits == nil, r.Functions == nil, r.Problems == nil, r.Skipped == nil}, true) {
+		return errors.New("linters, limits, functions, problems or skipped is missing")
 	}
 	for _, l := range r.Linters {
 		if !linter.MatchString(l.Name) || !linter.MatchString(l.Version) {
 			return fmt.Errorf("%q %q is not a linter and its version", l.Name, l.Version)
 		}
+	}
+	if err := checkLimits(r.Limits); err != nil {
+		return err
 	}
 	return errors.Join(first(r.Functions, c.function), first(r.Problems, c.problem), first(r.Skipped, checkSkipped))
 }
@@ -147,6 +150,38 @@ func first[T any](all []T, check func(T) error) error {
 		if err := check(v); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+func checkLimits(all []Limit) error {
+	type key struct{ rule, language string }
+	seen := map[key]bool{}
+	for _, l := range all {
+		if err := checkLimit(l); err != nil {
+			return err
+		}
+		if seen[key{l.Rule, l.Language}] {
+			return fmt.Errorf("limits has %s twice for the language %q", l.Rule, l.Language)
+		}
+		seen[key{l.Rule, l.Language}] = true
+	}
+	return nil
+}
+
+func checkLimit(l Limit) error {
+	if !slices.Contains(rules, l.Rule) {
+		return fmt.Errorf("unknown rule %q for a limit", l.Rule)
+	}
+	known := slices.Contains(Languages, l.Language)
+	if ComparesPlaces(l.Rule) {
+		known = l.Language == ""
+	}
+	if !known {
+		return fmt.Errorf("the limit for %s can't be for the language %q", l.Rule, l.Language)
+	}
+	if min(l.Value, l.Default) < 1 {
+		return fmt.Errorf("the limit for %s is %d, and the default %d", l.Rule, l.Value, l.Default)
 	}
 	return nil
 }
