@@ -93,4 +93,12 @@ func TestAcceptWithLimit(t *testing.T) {
 	ran(t, "review --all", exitOK, "Accepted problems not shown: 2.") // the other one is in a.go
 	write(t, ".pejla.yml", "limits: {copy: 7}")
 	ran(t, "review --all", exitOK, "copy 20, should be below 7")
+
+	// It isn't new when the change is elsewhere in the file, as the old version has the same limit.
+	write(t, "a.py", comment+one+two+"def other():\n    return 1\n")
+	git(t, "add", ".")
+	git(t, "commit", "-qm", "before")
+	git(t, "checkout", "-qb", "work")
+	write(t, "a.py", comment+one+two+"def other():\n    return 2\n")
+	reviewed(t, exitOK, "Problems: 0. Functions touched: 1.")
 }
