@@ -93,36 +93,29 @@ func TestSimilar(t *testing.T) {
 
 // Two similar functions after each other are copied to another file, together. They are not copies of each other.
 func TestSimilarInTheSameCopy(t *testing.T) {
-	code := words(0, 200) + words(0, 200, every(4, 40)...)
-	two := func(all []files.File) map[string][]format.Function {
-		functions := map[string][]format.Function{}
-		for _, f := range all {
-			functions[f.Name] = []format.Function{{File: f.Name, Name: "F", FirstLine: 1, Column: 1, LastLine: 20}, {File: f.Name, Name: "G", FirstLine: 21, Column: 1, LastLine: 40}}
+	first, second := words(0, 200), words(0, 200, every(4, 40)...)
+	// Twice as many lines, so its last ones are where the second function is in the other file.
+	longer := strings.NewReplacer("4 w", "4\nw").Replace(first)
+	for name, c := range map[string]struct {
+		first string // the first function in the other file
+		lines int
+		want  []string
+	}{
+		"the same lines": {first, 20, []string{"40: a1-40 b1-40", "80: aF1-20 aG21-40 bG21-40", "80: aG21-40 bF1-20 bG21-40"}},
+		"other lines":    {longer, 40, []string{"60: a1-40 b1-60", "80: aF1-20 aG21-40 bG41-60", "80: aG21-40 bF1-40 bG41-60"}},
+	} {
+		two := func([]files.File) map[string][]format.Function {
+			return map[string][]format.Function{"a": twoFunctions("a", 20), "b": twoFunctions("b", c.lines)}
 		}
-		return functions
-	}
-	want := []string{"40: a1-40 b1-40", "80: aF1-20 aG21-40 bG21-40", "80: aG21-40 bF1-20 bG21-40"}
-	if got := findWith(t, two, code, code); !slices.Equal(got, want) {
-		t.Errorf("got %q, want %q", got, want)
+		if got := findWith(t, two, first+second, c.first+second); !slices.Equal(got, c.want) {
+			t.Errorf("%s: got %q, want %q", name, got, c.want)
+		}
 	}
 }
 
-// The same, but the other file has twice as many lines for the first function. So its last lines are where the second one is in the first file.
-func TestSimilarInTheSameCopyWithOtherLines(t *testing.T) {
-	first, second := words(0, 200), words(0, 200, every(4, 40)...)
-	longer := strings.NewReplacer("4 w", "4\nw").Replace(first)
-	two := func(all []files.File) map[string][]format.Function {
-		functions := map[string][]format.Function{}
-		for i, f := range all {
-			last := 20 * (i + 1)
-			functions[f.Name] = []format.Function{{File: f.Name, Name: "F", FirstLine: 1, Column: 1, LastLine: last}, {File: f.Name, Name: "G", FirstLine: last + 1, Column: 1, LastLine: last + 20}}
-		}
-		return functions
-	}
-	want := []string{"60: a1-40 b1-60", "80: aF1-20 aG21-40 bG41-60", "80: aG21-40 bF1-40 bG41-60"}
-	if got := findWith(t, two, first+second, longer+second); !slices.Equal(got, want) {
-		t.Errorf("got %q, want %q", got, want)
-	}
+// twoFunctions gives F with so many lines, and G with the 20 after it.
+func twoFunctions(file string, lines int) []format.Function {
+	return []format.Function{{File: file, Name: "F", FirstLine: 1, Column: 1, LastLine: lines}, {File: file, Name: "G", FirstLine: lines + 1, Column: 1, LastLine: lines + 20}}
 }
 
 // Comparing each function with each place of the copy, for every two functions, would take minutes here.
