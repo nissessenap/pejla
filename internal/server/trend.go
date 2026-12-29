@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
@@ -30,6 +31,7 @@ type trend struct {
 	Few         bool
 	SizeName    string
 	Mixed       bool // the first and the last were measured with different versions
+	OtherLimits bool // or with different limits
 
 	Width, Height int
 }
@@ -52,6 +54,7 @@ type measured struct {
 	Score   float64
 	Size    int // for people to see if the score changed because this did
 	Linters []format.Linter
+	Limits  []format.Limit
 }
 
 // repoTrend gives nil if there is nothing to compare: fewer than two scores, or none for the last report.
@@ -59,7 +62,7 @@ func repoTrend(history []store.Point) *trend {
 	var all []measured
 	for _, p := range scored(history) {
 		total, _ := p.Health.Total()
-		all = append(all, measured{p.Commit, p.Time, total, p.Health.Functions, p.Linters})
+		all = append(all, measured{p.Commit, p.Time, total, p.Health.Functions, p.Linters, p.Limits})
 	}
 	if len(all) == 0 || all[len(all)-1].Commit != history[len(history)-1].Commit {
 		return nil
@@ -80,7 +83,7 @@ func trendOf(history []measured, sizeName string) *trend {
 		layout = "2006-01-02 15:04 UTC"
 	}
 	t := &trend{
-		Ticks: ticks, Few: len(history) <= fewPoints, Mixed: otherVersion(first.Linters, last.Linters),
+		Ticks: ticks, Few: len(history) <= fewPoints, Mixed: otherVersion(first.Linters, last.Linters), OtherLimits: otherLimits(first.Limits, last.Limits),
 		SizeName: sizeName, Change: change(scoreText(first.Score, true), scoreText(last.Score, true)), Width: trendWidth, Height: trendHeight,
 	}
 	var line strings.Builder
@@ -107,6 +110,18 @@ func otherVersion(before, after []format.Linter) bool {
 	return slices.ContainsFunc(before, func(b format.Linter) bool {
 		return slices.ContainsFunc(after, func(a format.Linter) bool { return a.Name == b.Name && a.Version != b.Version })
 	})
+}
+
+// otherLimits doesn't care about languages, as a repo has one value for all. So a new language isn't a change.
+func otherLimits(before, after []format.Limit) bool {
+	byRule := func(all []format.Limit) map[string]int {
+		values := map[string]int{}
+		for _, l := range all {
+			values[l.Rule] = l.Value
+		}
+		return values
+	}
+	return !maps.Equal(byRule(before), byRule(after))
 }
 
 func scored(history []store.Point) []store.Point {

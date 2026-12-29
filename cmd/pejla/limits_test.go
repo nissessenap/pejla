@@ -1,8 +1,12 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/NissesSenap/pejla/internal/format"
 )
 
 // A repo changes some of the limits, and the others stay as they are.
@@ -38,7 +42,11 @@ func TestChangedLimits(t *testing.T) {
 	git(t, "commit", "-qm", "limits")
 	write(t, ".pejla.yml", "")
 	report := ran(t, "report --dry-run", exitOK, `"limit": 2`)
-	if strings.Contains(report, `"rule": "arguments"`) {
+	if got, want := sentLimits(t, report), "Go arguments 6 5, Go conditional 2 3, Python arguments 6 5, Python conditional 2 3, "+
+		"Scala arguments 6 5, Scala conditional 2 3, TypeScript arguments 6 5, TypeScript conditional 2 3"; got != want {
+		t.Errorf("sent the limits %s", got)
+	}
+	if strings.Contains(report, `"limit": 5`) {
 		t.Errorf("the report has the old limit:\n%s", report)
 	}
 }
@@ -80,6 +88,32 @@ func TestLimitForCopies(t *testing.T) {
 	reviewed(t, exitProblems, "copy 17, should be below 11")
 	write(t, ".pejla.yml", "limits: {copy: 18}")
 	reviewed(t, exitOK, "Problems: 0.")
+}
+
+// sentLimits gives the language, rule, value and default of each.
+func sentLimits(t *testing.T, report string) string {
+	t.Helper()
+	var document format.Document
+	if err := json.Unmarshal([]byte(report), &document); err != nil {
+		t.Fatal(err)
+	}
+	var sent []string
+	for _, l := range document.Report.Limits {
+		sent = append(sent, strings.TrimSpace(fmt.Sprintf("%s %s %d %d", l.Language, l.Rule, l.Value, l.Default)))
+	}
+	return strings.Join(sent, ", ")
+}
+
+// Only languages that the repo has files in are listed, and copies have no language.
+func TestSentLimits(t *testing.T) {
+	inRepo(t)
+	write(t, "a.go", "package a\n\nfunc a() {}\n")
+	write(t, ".pejla.yml", "limits: {length: 80, copy: 20, file-length: 500}")
+	git(t, "add", ".")
+	git(t, "commit", "-qm", "limits")
+	if got := sentLimits(t, ran(t, "report --dry-run", exitOK)); got != "Go file-length 500 1000, copy 20 10" {
+		t.Errorf("sent the limits %s", got)
+	}
 }
 
 // What has no comment must be too short to be a copy, with the limit that the repo has.

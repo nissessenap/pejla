@@ -50,7 +50,7 @@ These are planned:
 {
   "commit": "2182cfd0c5b0ad5a3c0f1f0c7f3b1f0f9a1d2e3f",
   "time": "2026-12-27T20:43:51Z",
-  "report": {"format": 6, "linters": [], "functions": [], "problems": [], "skipped": []},
+  "report": {"format": 7, "linters": [], "limits": [], "functions": [], "problems": [], "skipped": []},
   "churn": [{"file": "server.go", "commits": {"2026-11": 9, "2026-12": 4}}],
   "people": [{"file": "server.go", "commits": {"Ada Lovelace": 11, "Bo Ek": 3}}],
   "together": [{"files": ["client.go", "server.go"], "commits": 6}]
@@ -182,8 +182,8 @@ A guess: a GitHub App that may only read metadata is enough. pejla would then ca
 
 | Table | One row for | Has |
 |---|---|---|
-| `repos` | Each repo | GitHub's ID, and the name. If two have the same name, the one that sent last has it. Also the number of functions and the [cost](#the-score) for each category, from the latest report |
-| `reports` | Each repo and commit | `run_id` and `run_attempt`, time, and the whole document as `jsonb`. Also the number of functions, the cost for each category, and the versions of the linters, for [the trend](#the-trend) |
+| `repos` | Each repo | GitHub's ID, and the name. If two have the same name, the one that sent last has it. Also the number of functions and the [cost](#the-score) for each category, and the limits that the repo has changed, from the latest report |
+| `reports` | Each repo and commit | `run_id` and `run_attempt`, time, and the whole document as `jsonb`. Also the number of functions, the cost for each category, the versions of the linters, and the limits that the repo had changed, for [the trend](#the-trend) |
 | `people` | Each person and file in a repo's latest report | The name, and the number of commits |
 | `files` | Each file with something to fix in a repo's latest report, without tests | The cost of the problems that nobody accepted, and commits for each month. A copy is in [one of its files](#how-the-answer-is-shown) |
 
@@ -255,6 +255,7 @@ One page for each level, made on the server without JavaScript. They are always 
   A guess: our hotspot test used the complexity of the whole file, and not only of its problems.
 - **Organisation:** the repos, each with the three files to start with. One list of files for all repos doesn't work: prometheus takes 15 of the first 20 places.
 - **Repo:** its files with something to fix, with commits and number of problems that nobody accepted, and the problem that is furthest over its limit, so that people see why. The first 5 are next to the map. Each opens to show its functions and problems, as an agent would see them from `pejla review --all`, with links to the code on GitHub. The server doesn't go there itself.
+- **Own limits:** a repo that has [changed its limits](guide.md#change-the-limits) says so on both pages, with its own values and pejla's, as higher limits give a better score. The score is still counted with the repo's own limits.
 - **[The map](#the-map)** on a repo's page shows where its code changes.
 - **[The trend](#the-trend)** of the score is on both pages.
 - **[Five graphs](#the-graphs)** on a repo's page show how it is going.
@@ -295,7 +296,7 @@ Both pages show how the total score has changed in the last 12 months: a small l
 - **It goes by the commits' dates,** and not by when the reports came. A commit with a later date than that of the latest report is left out, as main has been rewritten since. A date in the future counts as now.
 - **The scale of a line fits the scores,** but always covers at least two steps. So a line that falls a lot on one page can be a smaller change than one on another. Read the numbers next to it.
 - **With many reports, only some are shown:** at most 200 for a repo, and 60 on the first page. They are the first one, and then the last ones from equal parts of the time.
-- **Another version of pejla or a linter can give other numbers** for the same code. The repo's page says so if the first and the last report have different versions. Formulas don't matter, as all scores come from the newest.
+- **Another version of pejla or a linter can give other numbers** for the same code. The repo's page says so if the first and the last report have different versions. It also says if the repo had other limits then. Formulas don't matter, as all scores come from the newest.
 
 With 50 repos that have 5,000 reports each, getting the numbers for the first page took 0.6 seconds, and for one repo 0.02.
 
@@ -306,7 +307,7 @@ They are on a repo's page, below the map.
 - **Problems that came and went** compares the last report of each month with the last one before it. The first report is what the first month is compared with.
   - A problem is the same if it has the same rule in the same function. It can have got better or worse. A function or file that gets a new name counts as both new and gone.
   - A problem that comes and goes within a month isn't seen. A month without a report has no bars, and the next one has its changes.
-  - Accepted problems count, as they do in the score, and tests don't. A new version of pejla can find other problems, which then look new.
+  - Accepted problems count, as they do in the score, and tests don't. A new version of pejla, or other limits, can find other problems, which then look new.
 - **Bad and busy files** has each file by its [score](#one-file) and its commits in 12 months. The marked corner is for a score below 4 and at least 26 commits, or one every other week. Those are guesses. At most 1,000 other files are shown, and those that change least are left out.
 - **How much of the work is in bad files** compares how many files have a low score with how many of the changes they get. A commit counts once for each file in it.
 - **The score in each category** has one line for each, all with the same scale. A category that wasn't measured in the first report has no line.

@@ -73,6 +73,17 @@ func (c Changed) Over(limits []Limit) []Limit {
 	return limits
 }
 
+// From gives those that differ from the defaults of a language. A rule that has no limit there is left out, as in Over.
+func (c Changed) From(defaults []Limit, language string) []format.Limit {
+	var all []format.Limit
+	for i, l := range c.Over(defaults) {
+		if l != defaults[i] {
+			all = append(all, format.Limit{Rule: l.Rule, Language: language, Value: l.Value, Default: defaults[i].Value})
+		}
+	}
+	return all
+}
+
 // Of gives the limit for a rule, or 0 if it has none.
 func Of(limits []Limit, rule string) int {
 	for _, l := range limits {

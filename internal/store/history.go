@@ -15,8 +15,8 @@ import (
 // summarize stores what the trends show about one report.
 func summarize(ctx context.Context, tx pgx.Tx, repo int64, document *format.Document) error {
 	health := score.Of(document.Report)
-	_, err := tx.Exec(ctx, "UPDATE reports SET computed = $3, functions = $4, costs = $5, linters = $6 WHERE repo_id = $1 AND commit = $2",
-		repo, document.Commit, score.Version, health.Functions, health.Costs, document.Report.Linters)
+	_, err := tx.Exec(ctx, "UPDATE reports SET computed = $3, functions = $4, costs = $5, linters = $6, limits = $7 WHERE repo_id = $1 AND commit = $2",
+		repo, document.Commit, score.Version, health.Functions, health.Costs, document.Report.Linters, document.Report.Limits)
 	return err
 }
 
@@ -58,6 +58,7 @@ type Point struct {
 	Time    time.Time // of the commit
 	Health  score.Health
 	Linters []format.Linter
+	Limits  []format.Limit // those that the repo had changed
 }
 
 // AllRepos is for History.
@@ -81,7 +82,7 @@ type span struct{ since, now time.Time }
 func (s *Store) between(ctx context.Context, repo int64, during span, most int) (map[int64][]Point, error) {
 	rows, err := s.db.Query(ctx, `
 		WITH shown AS (
-			SELECT repo_id, commit, run_id, run_attempt, least(r.time, $4) AS time, r.functions, r.costs, linters
+			SELECT repo_id, commit, run_id, run_attempt, least(r.time, $4) AS time, r.functions, r.costs, linters, r.limits
 			FROM reports r JOIN repos ON id = repo_id
 			WHERE r.computed IS NOT NULL AND r.time >= $1 AND r.time <= repos.time AND ($2::bigint = 0 OR repo_id = $2)
 		), placed AS (
@@ -90,7 +91,7 @@ func (s *Store) between(ctx context.Context, repo int64, during span, most int) 
 		), split AS (
 			SELECT *, CASE WHEN after = 0 THEN 0 ELSE 1 + floor(after * ($3::int - 2) / whole) END AS part FROM placed
 		)
-		SELECT DISTINCT ON (repo_id, part) repo_id, commit, time, functions, costs, linters
+		SELECT DISTINCT ON (repo_id, part) repo_id, commit, time, functions, costs, linters, limits
 		FROM split ORDER BY repo_id, part, time DESC, run_id DESC, run_attempt DESC`, during.since, repo, most, during.now)
 	if err != nil {
 		return nil, err
@@ -98,7 +99,7 @@ func (s *Store) between(ctx context.Context, repo int64, during span, most int) 
 	history := map[int64][]Point{}
 	var id int64
 	var p Point
-	_, err = pgx.ForEachRow(rows, []any{&id, &p.Commit, &p.Time, &p.Health.Functions, &p.Health.Costs, &p.Linters}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&id, &p.Commit, &p.Time, &p.Health.Functions, &p.Health.Costs, &p.Linters, &p.Limits}, func() error {
 		history[id] = append(history[id], p)
 		p = Point{} // so that the next one gets a map of its own
 		return nil
@@ -111,6 +112,7 @@ type FilePoint struct {
 	Commit   string
 	Time     time.Time // of the commit
 	Linters  []format.Linter
+	Limits   []format.Limit
 	Lines    int              // to the end of the last function or problem
 	Problems []format.Problem // that have a place in the file
 }
@@ -143,7 +145,7 @@ func (s *Store) FileHistory(ctx context.Context, repo int64, file string, now ti
 	var points []FilePoint
 	for _, h := range history[repo] {
 		if p := found[h.Commit]; p.Lines > 0 {
-			p.Time, p.Linters = h.Time, h.Linters
+			p.Time, p.Linters, p.Limits = h.Time, h.Linters, h.Limits
 			points = append(points, p)
 		}
 	}

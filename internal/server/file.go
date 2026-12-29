@@ -98,7 +98,7 @@ func fileTrend(history []store.FilePoint, latest string) *trend {
 	}
 	var all []measured
 	for _, p := range history {
-		all = append(all, measured{p.Commit, p.Time, score.OfFile(p.Problems), p.Lines, p.Linters})
+		all = append(all, measured{p.Commit, p.Time, score.OfFile(p.Problems), p.Lines, p.Linters, p.Limits})
 	}
 	t := trendOf(all, "Lines")
 	if t != nil {

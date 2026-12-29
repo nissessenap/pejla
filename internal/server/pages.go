@@ -26,7 +26,7 @@ import (
 var pages embed.FS
 
 // html/template shows names and reasons as text, as a repo could put HTML in them.
-var templates = template.Must(template.New("").Funcs(template.FuncMap{"label": label}).ParseFS(pages, "pages/*.html"))
+var templates = template.Must(template.New("").Funcs(template.FuncMap{"label": label, "lower": strings.ToLower}).ParseFS(pages, "pages/*.html"))
 
 const (
 	pageTimeout = 20 * time.Second
@@ -41,6 +41,7 @@ type listed struct {
 	Old, Low               bool
 	Score, Worst, WorstHas string
 	Start                  []string
+	Limits                 []ownLimit
 	Trend                  *trend
 }
 
@@ -64,7 +65,7 @@ func (s *Server) repos(w http.ResponseWriter, r *http.Request) {
 		total, ok := r.Health.Total()
 		all = append(all, listed{
 			ID: r.ID, Name: nameOf(r.ID, r.Name), Date: r.Time.UTC().Format(time.DateOnly), Old: now.Sub(r.Time) > oldAfter,
-			Score: scoreText(total, ok), Low: ok && low(total), Worst: worst, WorstHas: scoreText(r.Health.Category(worst)), Start: r.Start, Trend: repoTrend(history[r.ID]),
+			Score: scoreText(total, ok), Low: ok && low(total), Worst: worst, WorstHas: scoreText(r.Health.Category(worst)), Start: r.Start, Limits: ownLimitsOf(r.Limits), Trend: repoTrend(history[r.ID]),
 		})
 	}
 	s.show(w, "repos.html", struct {
@@ -79,6 +80,7 @@ type details struct {
 	Old                bool
 	Score              string
 	Functions          string // such as 4,523 functions
+	Limits             []ownLimit
 	Categories         []category
 	First, Rest        []file // what to fix
 	RestFrom           int    // the place in the list of the first of Rest
@@ -197,7 +199,7 @@ func detailsOf(id int64, name string, document *format.Document, now time.Time) 
 	health := score.Of(document.Report)
 	d := details{
 		Name: nameOf(id, name), Commit: document.Commit[:12], Date: document.Time.UTC().Format(time.DateOnly), Old: now.Sub(document.Time) > oldAfter,
-		Score: scoreText(health.Total()), Functions: countOf(health.Functions, "function"), Accepted: accepted(document.Report),
+		Score: scoreText(health.Total()), Functions: countOf(health.Functions, "function"), Accepted: accepted(document.Report), Limits: ownLimitsOf(document.Report.Limits),
 	}
 	for _, rule := range score.Categories {
 		if s, ok := health.Category(rule); ok {

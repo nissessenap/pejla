@@ -14,8 +14,8 @@ import (
 // compute stores what the first page shows about a repo.
 func compute(ctx context.Context, tx pgx.Tx, repo int64, document *format.Document) error {
 	health := score.Of(document.Report)
-	if _, err := tx.Exec(ctx, "UPDATE repos SET computed = $2, time = $3, functions = $4, costs = $5 WHERE id = $1",
-		repo, score.Version, document.Time, health.Functions, health.Costs); err != nil {
+	if _, err := tx.Exec(ctx, "UPDATE repos SET computed = $2, time = $3, functions = $4, costs = $5, limits = $6 WHERE id = $1",
+		repo, score.Version, document.Time, health.Functions, health.Costs, document.Report.Limits); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, "DELETE FROM files WHERE repo_id = $1", repo); err != nil {
@@ -84,7 +84,8 @@ type Repo struct {
 	Name   string // empty if another repo has it now
 	Time   time.Time
 	Health score.Health
-	Start  []string // the files to start with, at most three
+	Limits []format.Limit // those that it has changed
+	Start  []string       // the files to start with, at most three
 }
 
 // Repos gives all of them, and first those where bad code changes most.
@@ -98,7 +99,7 @@ func (s *Store) Repos(ctx context.Context, now time.Time) ([]Repo, error) {
 		), summed AS (
 			SELECT repo_id, sum(weight) AS weight, array_agg(name ORDER BY place) FILTER (WHERE place <= 3) AS start FROM ranked GROUP BY repo_id
 		)
-		SELECT id, coalesce(name, ''), time, functions, costs, coalesce(start, '{}')
+		SELECT id, coalesce(name, ''), time, functions, costs, limits, coalesce(start, '{}')
 		FROM repos LEFT JOIN summed ON repo_id = id
 		WHERE computed IS NOT NULL -- as when an older server took the first report
 		ORDER BY coalesce(weight, 0) DESC, name, id`, score.Since(now))
@@ -107,7 +108,7 @@ func (s *Store) Repos(ctx context.Context, now time.Time) ([]Repo, error) {
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Repo, error) {
 		var r Repo
-		err := row.Scan(&r.ID, &r.Name, &r.Time, &r.Health.Functions, &r.Health.Costs, &r.Start)
+		err := row.Scan(&r.ID, &r.Name, &r.Time, &r.Health.Functions, &r.Health.Costs, &r.Limits, &r.Start)
 		return r, err
 	})
 }

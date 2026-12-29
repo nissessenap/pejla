@@ -31,6 +31,8 @@ a:hover { text-decoration-color: currentColor }
 code { font: .875em ui-monospace, monospace; overflow-wrap: anywhere }
 .intro { color: var(--quiet); max-width: 44rem; margin: 0 0 1.25rem }
 .old { color: var(--warn) }
+.own { color: var(--violet) }
+.own-limits { max-width: 44rem; margin-bottom: 2.5rem }
 
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); gap: 1.5rem 3.5rem; margin-bottom: 2.5rem }
 .score-now { font: 700 clamp(6rem, 11vw, 9rem)/1 var(--title); letter-spacing: -.05em; margin: 0 0 1rem }
