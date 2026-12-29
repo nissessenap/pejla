@@ -22,8 +22,9 @@ from its rule files downloaded in December 2026. The file for JavaScript stands 
 
 **Where pejla's plan differs from CodeScene's limits:**
 
-- **Copied code:** exact copies only, of at least 10 lines and about 75 tokens. CodeScene also counts functions that are 75% similar. Near copies take far more code to find.
-  Copies of 50-75 tokens were mostly argument lists in Scala, so we start at about 75.
+- **Copied code:** pejla has two rules, `copy` for code that is exactly the same and `similar` for [functions that are at least 75% similar](#similar-functions). CodeScene has the same 10 lines and 75%, but doesn't say how
+  it works out the percentage, so other functions can be on the list. Its docs say that it looks for copies that are [changed together](https://codescene.io/docs/guides/technical/code-health.html), and pejla doesn't look at that.
+- **Short copies:** both rules also need 75 tokens. Copies of 50-75 tokens were mostly argument lists in Scala. Similar functions with fewer were often only a call to another function with its many arguments.
 - **Arguments of a constructor:** the same limit as for other functions, so from 5 and not 6, as the linters have one limit for both, and our Scala rule does the same. In Scala the arguments of the class itself are not
   measured, only those of extra constructors (`def this`).
 - **Long conditions:** from 3 `&&` and `||`, where CodeScene [says 2 or more](https://codescene.com/cloud-release-notes/release-notes-may-2023). With 2, pejla listed conditions such as `a && b && c`, which most people
@@ -105,6 +106,34 @@ The same for every language, apart from what a comment and a string look like, a
 - **One problem for all places with the same code.** If a third place has only a part of a long copy, it's listed with the long copy, with its own lines. If two long copies share a part, they are still
   two problems, and other places with that part go with one of them.
 - **In code that repeats itself,** such as a table with many equal lines, one part is a copy of another. The places can overlap, but none has more than half of its code in another one.
+
+## Similar functions
+
+The same for every language, with the tokens that the check for copies uses:
+
+- **How similar two functions are** is how many percent of the tokens in the longer one are also in the other, in the same order, with anything in between. It is rounded down. From 75 it is a problem.
+- **Both have at least 10 lines and 75 tokens,** from the first to the last line. The comments above don't count.
+- **Names and strings must be the same to count.** But most tokens are signs and words that every function has, so two functions that do the same with other names are often at 75% or more. So are functions that only have the
+  same shape, such as those that set up a command with its flags.
+- **A problem has one function and all that are similar to it.** The others don't have to be similar to each other. A function can be in several problems, and each one with a similar function is in at least one. The value is that of the two most similar.
+- **Not listed again:** two functions where most of both is the same part of a `copy`, and functions inside two others that are similar. A change anywhere in the first two lists the copy, also outside its lines.
+- **Thousands of nearly equal functions take time and memory:** 4,000 of them took 6 seconds and 700 MB. That is mostly generated code, which is best [left out](../guide.md#leave-out-files).
+- **It finds all of them.** No pair is skipped to save time. pejla sorts out most pairs early as they have too few rare words in common, and a test compares the result with the simplest way to do it.
+
+What it found on 2026-12-29, outside tests:
+
+| Repo | Similar functions, problems | Largest problem, functions | Copies, problems | `review --all` before | After |
+|---|---|---|---|---|---|
+| [cli](https://gitlab.com/gitlab-org/cli) `2aa6d7483ba8` | 120 | 47 | 119 | 2.2 s | 2.4 s |
+| [prometheus](https://github.com/prometheus/prometheus) `af9983c9b63d` | 204 | 25 | 211 | 2.9 s | 3.1 s |
+| [Django](https://github.com/django/django) `e93b008b14dc` | 71 | 10 | 22 | 5.5 s | 5.5 s |
+| [GitBucket](https://github.com/gitbucket/gitbucket) `3413a51a9f64` | 31 | 5 | 23 | 0.7 s | 0.7 s |
+| [cromwell](https://github.com/broadinstitute/cromwell) `a7bc23e0b7ae` | 76 | 11 | 78 | 1.9 s | 2.1 s |
+| [Excalidraw](https://github.com/excalidraw/excalidraw) `65d0ecd9010e` | 61 | 10 | 48 | 1.7 s | 2.0 s |
+| [Angular](https://github.com/angular/angular) `712a14a9a12f` | 330 | 15 | 318 | 6.7 s | 8.8 s |
+
+The times are the best of three, with 4 cores. In a random sample of 13 pairs, 11 were code that someone had copied and changed, or the same thing done for two types. The other two were commands in cli that only have the same shape: a
+function that makes the command, with its texts and flags. So are the largest problems there. Tests have many more, such as 500 in cli.
 
 ## Generated and skipped files
 

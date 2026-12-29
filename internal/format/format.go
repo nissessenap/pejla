@@ -9,7 +9,7 @@ import (
 )
 
 // Version goes up with every change to the types here, also a new field or rule name.
-const Version = 5
+const Version = 6
 
 const (
 	Complexity  = "complexity"
@@ -20,6 +20,7 @@ const (
 	Conditional = "conditional"
 	FileLength  = "file-length"
 	Copy        = "copy"
+	Similar     = "similar"
 )
 
 // The reasons in Skipped.
@@ -116,11 +117,14 @@ type Place struct {
 	Line      int       `json:"line,omitempty"`
 	Accepted  *Accepted `json:"accepted,omitempty"`
 
-	// NearFirst and NearLast are for a copy. They are its lines, together with shorter copies that have most of their
+	// NearFirst and NearLast are for a copy or a similar function. For a function they start with its doc comment. For a copy they are its lines, together with shorter copies that have most of their
 	// lines there and so aren't listed. They are not part of the format.
 	NearFirst int `json:"-"`
 	NearLast  int `json:"-"`
 }
+
+// ComparesPlaces is for the rules about code that is like other code, so that a problem always has several places.
+func ComparesPlaces(rule string) bool { return rule == Copy || rule == Similar }
 
 // FunctionName is what to call the function that the place is in, or "" if there is none. One without a name has its column, as
 // several can start on the same line.

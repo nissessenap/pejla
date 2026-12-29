@@ -4,8 +4,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/NissesSenap/pejla/internal/files"
 )
 
 func TestPythonTokens(t *testing.T) {
@@ -63,16 +61,6 @@ func TestPythonTokens(t *testing.T) {
 func TestPythonDeclarations(t *testing.T) {
 	x := block("x", 10, 75)
 	for _, next := range []string{"def", "async def", "class", "@a.b\ndef", "@a(\"b\")\n@c\nasync  def"} {
-		var all []files.File
-		for _, name := range []string{"a", "b"} {
-			all = append(all, files.File{Name: name, Code: []byte("def " + name + "():\n" + x + "\n\n" + next + " z" + name + "\n")})
-		}
-		problems, broken := Find(Python, all)
-		if len(broken) > 0 {
-			t.Fatal(broken)
-		}
-		if len(problems) != 1 || problems[0].Places[0].LastLine != 11 {
-			t.Errorf("%s: got %v", next, problems)
-		}
+		copyEndsAt(t, Python, 11, func(name string) string { return "def " + name + "():\n" + x + "\n\n" + next + " z" + name + "\n" })
 	}
 }

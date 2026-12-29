@@ -50,7 +50,7 @@ These are planned:
 {
   "commit": "2182cfd0c5b0ad5a3c0f1f0c7f3b1f0f9a1d2e3f",
   "time": "2026-12-27T20:43:51Z",
-  "report": {"format": 5, "linters": [], "functions": [], "problems": [], "skipped": []},
+  "report": {"format": 6, "linters": [], "functions": [], "problems": [], "skipped": []},
   "churn": [{"file": "server.go", "commits": {"2026-11": 9, "2026-12": 4}}],
   "people": [{"file": "server.go", "commits": {"Ada Lovelace": 11, "Bo Ek": 3}}],
   "together": [{"files": ["client.go", "server.go"], "commits": 6}]
@@ -222,7 +222,7 @@ score            = 1 + 9 / (1 + P / 10)    for one category, with its own costs
 score, the total = 1 + 9 / (1 + P / 20)    with the costs of all categories
 ```
 
-**What counts:** all code except tests, also accepted problems ([decision 5](#decisions)). A test is a file ending in `_test.go` in Go. For Scala it is a file under `src/test`, and for Python one in a folder called `test` or `tests`, or called `test_*.py`, `*_test.py` or `conftest.py`. For TypeScript it is one ending in `.test`, `.spec` or `.cy` before `.ts`, or in a folder called `__tests__`. Those are guesses. A copy costs
+**What counts:** all code except tests, also accepted problems ([decision 5](#decisions)). A test is a file ending in `_test.go` in Go. For Scala it is a file under `src/test`, and for Python one in a folder called `test` or `tests`, or called `test_*.py`, `*_test.py` or `conftest.py`. For TypeScript it is one ending in `.test`, `.spec` or `.cy` before `.ts`, or in a folder called `__tests__`. Those are guesses. A copy, or a group of similar functions, costs
 once, in the first of its files that isn't a test. A repo without functions gets no score, and neither does a category that pejla doesn't measure in that language, such as file length in Scala.
 
 The numbers from 2026-12-27, before pejla could find copies. With those, on 2026-12-28, the totals were 5.4, 4.5 and 3.9, and the categories the same. Both are also from before the limit for long conditions went from 2 to 3, which

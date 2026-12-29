@@ -103,10 +103,29 @@ Problems: 1. Functions touched: 1.
 
 - **The number** is the lines of the longest place. A place can have only a part of the longest one, so look at the lines of each.
 - **A copy can start or end in the middle of a line,** or in the middle of a function.
-- **pejla reads all files in the same language in the repo for this,** also those you didn't change. So it is an error if one of them is missing, as in a sparse checkout, or has a string or comment that never ends.
-  In the last case the other files are still compared.
+- **pejla reads all files in the same language in the repo for this,** also those you didn't change. So it is an error if one of them is missing, as in a sparse checkout, or can't be parsed.
+  In the last case the other files are still compared. If a file is meant to be broken, [leave it out](#leave-out-files).
 
 What counts as a copy is in [counting rules](reference/counting-rules.md#copied-code).
+
+### Similar functions
+
+pejla also lists functions that are nearly the same, from 10 lines, 75 words and signs, and 75% similar. Most of them were copied once and then changed a bit:
+
+```console
+$ pejla review --base origin/main
+returning.go:3-18 returning
+shipping.go:3-18 shipping
+  similar 93, should be below 75
+
+Problems: 1. Functions touched: 1.
+```
+
+- **The number** is how many percent of the words and signs in the longer function are also in the other one, in the same order. With more than two functions, it's for the two that are most similar.
+- **Look at what differs.** If it is only a value or a type, one function can often do both. If they only look the same today and will change for different reasons, [accept it](#accept-a-problem) above each of them.
+- **Functions that are mostly the same copy** are only listed as `copy`, and not here too.
+
+How it is counted is in [counting rules](reference/counting-rules.md#similar-functions).
 
 ## Review the whole repo
 
@@ -131,7 +150,7 @@ Problems are only a warning, unless you add `--fail`:
 
 If a file that pejla looks at can't be parsed, such as one with a syntax error, the others are still reviewed. The report then has a line with `NOT CHECKED` and the name of the file,
 the error says what is wrong in it, and the exit code is 2. So a short list is not a good result when that line is there.
-With `--base`, most syntax errors in files that you didn't change are not noticed, only a string or comment that never ends.
+With `--base`, that also goes for files that you didn't change, if they are in the same language as one that you did change. pejla compares your code with all of them.
 
 ## Accept a problem
 
@@ -163,11 +182,12 @@ Measured with revive 1.18.0 and pejla 0.0.0-20261227204606-2182cfd75427.
 | `arguments` | `//revive:disable-next-line:argument-limit reason`, on the line just above `func` |
 | `conditional` | `//pejla:accept conditional; reason`, above the function or the statement with the condition, or at the end of the line for an `else if` |
 | `copy` | `//pejla:accept copy; reason`, above each of the copies |
+| `similar` | `//pejla:accept similar; reason`, above each of the functions |
 | `file-length` | `//nolint:revive // reason`, on the line just above `package`. This accepts every rule in the whole file |
 
-- **A copy is accepted when all its places are,** as it's one problem. If a place goes through several functions, each of them needs the comment.
+- **A copy is accepted when all its places are,** as it's one problem. So are similar functions. If a place goes through several functions, each of them needs the comment.
 - **Several problems in one function:** put the names in one comment, such as `//nolint:gocyclo,nestif // reason`. Of several `//nolint` comments above each other, only the first counts.
-- **`pejla:accept` is for what pejla finds itself,** and in Go works only for those two. `//nolint` is for what a linter finds, and does nothing for them, also without a name. So if you run golangci-lint with `dupl` too, that needs a `//nolint:dupl` as well.
+- **`pejla:accept` is for what pejla finds itself,** and in Go works only for those three. `//nolint` is for what a linter finds, and does nothing for them, also without a name. So if you run golangci-lint with `dupl` too, that needs a `//nolint:dupl` as well.
 - **`//nolint:revive` accepts all the other rules** for the code it covers, as `file-length` has no name of its own. pejla then adds a line that says "Accepted by a comment that doesn't name what it accepts".
 
 `//nolint` without a name accepts everything from a linter, so avoid it. There is more in [accepted problems in Go](format.md#accepted-problems-in-go).
@@ -181,7 +201,7 @@ pejla does all the counting itself, so every rule has pejla's own comment. It go
 def price(a: Int, b: Int, c: Int, d: Int, e: Int): Int = a + b + c + d + e
 ```
 
-- **The names** are the rules in the output: `complexity`, `nesting`, `arguments`, `length`, `conditional`, `copy` and, in Python and TypeScript, `file-length`. Put a comma between several.
+- **The names** are the rules in the output: `complexity`, `nesting`, `arguments`, `length`, `conditional`, `copy`, `similar` and, in Python and TypeScript, `file-length`. Put a comma between several.
 - **Don't forget the semicolon.** Without it the comment does nothing if there is a reason.
 - **It covers the function, class or object below it,** and everything in that. Annotations and other comments can be between them. At the end of a line with code it does nothing.
 - **For `file-length`** the comment is above all code in the file, in Python also above the docstring.

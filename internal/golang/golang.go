@@ -45,6 +45,28 @@ func Measure(all []files.File) (report *format.Report, broken map[string]error, 
 	return report, broken, nil
 }
 
+// Functions gives those in a file, without their values. They are the same as in the report.
+func Functions(file files.File) ([]format.Function, error) {
+	s, err := parse(file.Name, file.Code)
+	if err != nil {
+		return nil, err
+	}
+	var functions []format.Function
+	for _, sp := range s.spans {
+		if sp.name != "" {
+			functions = append(functions, s.function(sp))
+		}
+	}
+	return functions, nil
+}
+
+func (s *source) function(sp *span) format.Function {
+	return format.Function{
+		File: s.file, Name: sp.name, Parameters: sp.parameters,
+		FirstLine: sp.firstLine, Column: sp.column, LastLine: sp.lastLine, DocLine: sp.docLine,
+	}
+}
+
 func parseAll(all []files.File) (sources []*source, generated []format.Skipped, broken map[string]error) {
 	broken = map[string]error{}
 	for _, file := range all {
@@ -87,11 +109,9 @@ func (m *measured) functions() ([]format.Function, error) {
 				return nil, fmt.Errorf("%s:%d %s: %w", m.file, sp.firstLine, sp.name, errNoValue)
 			}
 		}
-		functions = append(functions, format.Function{
-			File: m.file, Name: sp.name, Parameters: sp.parameters,
-			FirstLine: sp.firstLine, Column: sp.column, LastLine: sp.lastLine,
-			Values: values, DocLine: sp.docLine,
-		})
+		f := m.function(sp)
+		f.Values = values
+		functions = append(functions, f)
 	}
 	return functions, nil
 }

@@ -10,14 +10,19 @@ import (
 	"github.com/NissesSenap/pejla/internal/format"
 )
 
-// AcceptsCopies gives a function that says why lines, which are a copy of others, are accepted. It gives nil if they aren't.
-func (l Language) AcceptsCopies(file files.File) (func(first, last int) *format.Accepted, error) {
+// AcceptsCopies gives a function that says why lines, which are a copy of others or similar to them, are accepted. It gives nil if they aren't.
+func (l Language) AcceptsCopies(file files.File) (func(rule string, first, last int) *format.Accepted, error) {
 	all, err := l.acceptedIn(file)
 	if err != nil {
 		return nil, err
 	}
-	all = slices.DeleteFunc(all, func(a acceptedLines) bool { return !slices.Contains(a.Rules, format.Copy) })
-	return func(first, last int) *format.Accepted { return copyAccepted(all, first, last) }, nil
+	return func(rule string, first, last int) *format.Accepted {
+		if rule == format.Similar { // the lines are a whole function
+			return acceptedBy(all, rule, first)
+		}
+		ours := slices.DeleteFunc(slices.Clone(all), func(a acceptedLines) bool { return !slices.Contains(a.Rules, rule) })
+		return copyAccepted(ours, first, last)
+	}, nil
 }
 
 // acceptedLines are those from a comment to the end of the definition below it.

@@ -116,16 +116,16 @@ func TestScalaNoLongerAccepted(t *testing.T) {
 func TestScalaNotListedBefore(t *testing.T) {
 	sampleApp(t)
 	const f = "\n  def f(a: Int, b: Int, c: Int, d: Int, e: Int) = 1\n\n"
-	copied := func(n string) string {
-		return "\n  def g = {\n" + strings.Repeat("    println("+n+", 2, 3)\n", 12) + "  }\n"
+	copied := func(line string) string {
+		return "\n  def g = {\n" + strings.Repeat("    "+line+"\n", 12) + "  }\n"
 	}
 	for name, code := range map[string]string{
 		"Accepted.scala": "object Old {\n  // pejla:accept arguments\n" + f + "}\n",
 		"Broken.scala":   "object Broken {\n  val = 1\n" + f + "}\n",
-		"Copy.scala":     "object Copy {\n  val = 1\n" + copied("1") + "}\n",
-		"Twin.scala":     "object Twin {\n" + copied("1") + "}\n",
-		"Same.scala":     "object Old {\n" + f + copied("4") + "}\n",
-		"Other.scala":    "object Other {\n" + copied("4") + "}\n",
+		"Copy.scala":     "object Copy {\n  val = 1\n" + copied("println(1, 2, 3)") + "}\n",
+		"Twin.scala":     "object Twin {\n" + copied("println(1, 2, 3)") + "}\n",
+		"Same.scala":     "object Old {\n" + f + copied("save(a.b - c)") + "}\n",
+		"Other.scala":    "object Other {\n" + copied("save(a.b - c)") + "}\n",
 	} {
 		write(t, name, code)
 	}

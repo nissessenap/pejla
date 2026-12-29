@@ -1,5 +1,5 @@
-// Package copies finds copied code by comparing words, signs and strings. It knows nearly no grammar, so a new language
-// only needs its own rules for comments, strings and which words start a function.
+// Package copies finds copied code and similar functions by comparing words, signs and strings. It knows nearly no grammar, so a new language
+// only needs its own rules for comments, strings and which words start a function, and to say where its functions are.
 package copies
 
 import (
@@ -25,7 +25,9 @@ const fewTokens = 6
 // same tokens in the same order. Comments, spaces and where the lines break make no difference. No place is accepted
 // yet, as that is up to each language. A file with a string or comment that never ends is not compared with the others, but
 // in broken, with the reason.
-func Find(language Language, all []files.File) (problems []format.Problem, broken map[string]error) {
+//
+// After them come the functions that are similar, but not copies. functions has all in each file, by its name.
+func Find(language Language, all []files.File, functions map[string][]format.Function) (problems []format.Problem, broken map[string]error) {
 	c := &corpus{ids: map[string]int{}}
 	broken = map[string]error{}
 	var added []files.File
@@ -39,13 +41,13 @@ func Find(language Language, all []files.File) (problems []format.Problem, broke
 			added = append(added, some[i])
 		}
 	}
-	for _, members := range c.group(c.repeats()) {
-		// addTo can leave out the only place that had enough lines.
-		if p := c.problem(added, members); p.Value >= MinLines && len(p.Places) > 1 {
-			problems = append(problems, p)
-		}
+	// addTo can leave out the only place that had enough lines.
+	groups := slices.DeleteFunc(c.group(c.repeats()), func(places []*member) bool { return c.longest(places) < MinLines || len(places) < 2 })
+	similar := c.similar(added, functions, groups) // first, as it can make what is near the copies larger
+	for _, places := range groups {
+		problems = append(problems, c.problem(added, places))
 	}
-	return problems, broken
+	return append(problems, similar...), broken
 }
 
 // span is the tokens from start up to but not including end.
@@ -268,7 +270,7 @@ type grouping struct {
 type member struct {
 	span
 	group int
-	near  span // the place, shorter copies that have most of their code in it, and what was left out next to it. They are not listed
+	near  span // the place, what was left out next to it, and shorter copies and similar functions that have most of their code in it. They are not listed
 }
 
 // add makes near bigger.
@@ -347,12 +349,20 @@ func (c *corpus) file(at int) int {
 	return i
 }
 
+// longest gives the lines of the longest place.
+func (c *corpus) longest(places []*member) int {
+	longest := 0
+	for _, place := range places {
+		longest = max(longest, c.lines(place.span))
+	}
+	return longest
+}
+
 func (c *corpus) problem(all []files.File, places []*member) format.Problem {
 	slices.SortFunc(places, func(a, b *member) int { return cmp.Compare(a.start, b.start) })
-	p := format.Problem{Rule: format.Copy, Limit: MinLines, Linter: "pejla"}
+	p := format.Problem{Rule: format.Copy, Value: c.longest(places), Limit: MinLines, Linter: "pejla"}
 	for _, place := range places {
 		first, last := c.tokens[place.start], c.tokens[place.end-1]
-		p.Value = max(p.Value, c.lines(place.span))
 		p.Places = append(p.Places, format.Place{
 			File: all[c.file(place.start)].Name, FirstLine: first.firstLine, Column: first.column, LastLine: last.lastLine,
 			NearFirst: c.tokens[place.near.start].firstLine, NearLast: c.tokens[place.near.end-1].lastLine,

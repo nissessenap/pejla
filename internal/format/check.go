@@ -26,7 +26,7 @@ func FirstMonth(now time.Time) time.Time {
 // functionRules are those that a function can have a value for.
 var functionRules = []string{Complexity, Cognitive, Nesting, Arguments, Length, Conditional}
 
-var rules = append([]string{FileLength, Copy}, functionRules...)
+var rules = append([]string{FileLength, Copy, Similar}, functionRules...)
 
 // These are far more than any repo has, as prometheus has about 30,000 objects and 600,000 tokens.
 const (
@@ -195,7 +195,7 @@ func (c *checker) problem(p Problem) error {
 	if p.Limit < 1 || p.Value < p.Limit {
 		return fmt.Errorf("a problem with %s in %s has value %d and limit %d", p.Rule, p.Places[0].File, p.Value, p.Limit)
 	}
-	if one := len(p.Places) == 1; one == (p.Rule == Copy) {
+	if one := len(p.Places) == 1; one == ComparesPlaces(p.Rule) {
 		return fmt.Errorf("a problem with %s can't have %d places", p.Rule, len(p.Places))
 	}
 	if !linter.MatchString(p.Linter) {

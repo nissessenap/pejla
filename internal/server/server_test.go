@@ -17,7 +17,7 @@ import (
 )
 
 // valid is for the commit in githubtest's claims.
-const valid = `{"commit": "0123456789012345678901234567890123456789", "time": "2026-12-27T20:43:51Z", "report": {"format": 5, "linters": [],
+const valid = `{"commit": "0123456789012345678901234567890123456789", "time": "2026-12-27T20:43:51Z", "report": {"format": 6, "linters": [],
 "functions": [{"file": "a.go", "name": "secretName", "parameters": [], "first_line": 1, "column": 1, "last_line": 2, "values": {}}],
 "problems": [], "skipped": []}, "churn": []}`
 

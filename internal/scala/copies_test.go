@@ -10,7 +10,7 @@ import (
 	"github.com/NissesSenap/pejla/internal/format"
 )
 
-func acceptsCopies(t *testing.T, code string) func(first, last int) *format.Accepted {
+func acceptsCopies(t *testing.T, code string) func(rule string, first, last int) *format.Accepted {
 	t.Helper()
 	accepted, err := Language.AcceptsCopies(files.File{Name: "a.scala", Code: []byte(code)})
 	if err != nil {
@@ -41,7 +41,7 @@ func TestAcceptsCopies(t *testing.T) {
 		"in a string":       {"val a = \"\"\"\n// pejla:accept copy; twin\n\"\"\"\n" + f, "<nil>"},
 		"for Scalafix":      {"\n\n// scalafix:off Pejla.copy; twin\n" + f, "<nil>"},
 	} {
-		if got := fmt.Sprint(acceptsCopies(t, c.code)(4, 6)); got != c.want {
+		if got := fmt.Sprint(acceptsCopies(t, c.code)(format.Copy, 4, 6)); got != c.want {
 			t.Errorf("%s: got %s, want %s", name, got, c.want)
 		}
 	}
@@ -84,7 +84,7 @@ func TestAcceptsTheDefinitionBelow(t *testing.T) {
 		accepted := acceptsCopies(t, code)
 		for line := 1; line <= next; line++ {
 			blank := strings.TrimSpace(strings.Split(code, "\n")[line-1]) == ""
-			if is := accepted(line, line) != nil; !blank && is != (line < next) {
+			if is := accepted(format.Copy, line, line) != nil; !blank && is != (line < next) {
 				t.Errorf("%s: line %d: accepted is %v", name, line, is)
 			}
 		}
@@ -94,7 +94,7 @@ func TestAcceptsTheDefinitionBelow(t *testing.T) {
 // The first one says why.
 func TestAcceptsSeveralDefinitions(t *testing.T) {
 	accepted := acceptsCopies(t, "// pejla:accept copy; one\ndef f =\n  1\n// pejla:accept copy; two\ndef g =\n  2\n")
-	if got := fmt.Sprint(accepted(2, 6), accepted(5, 6)); got != "&{one false} &{two false}" {
+	if got := fmt.Sprint(accepted(format.Copy, 2, 6), accepted(format.Copy, 5, 6)); got != "&{one false} &{two false}" {
 		t.Errorf("got %s", got)
 	}
 }
@@ -103,7 +103,7 @@ func TestAcceptsSeveralDefinitions(t *testing.T) {
 func TestAcceptsLongCopies(t *testing.T) {
 	accepted := acceptsCopies(t, "// pejla:accept copy; twin\ndef f = {"+strings.Repeat("\n", 50)+"}\n") // until line 52
 	for last, want := range map[int]string{61: "&{twin false}", 62: "<nil>"} {
-		if got := fmt.Sprint(accepted(2, last)); got != want {
+		if got := fmt.Sprint(accepted(format.Copy, 2, last)); got != want {
 			t.Errorf("until %d: got %s, want %s", last, got, want)
 		}
 	}

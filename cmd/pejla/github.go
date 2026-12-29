@@ -97,16 +97,20 @@ func warning(p format.Problem) string {
 		line = at.FirstLine
 	}
 	in := escape(cmp.Or(at.FunctionName(), at.File))
-	if p.Rule == format.Copy {
-		in = sameAs(slices.Concat(p.Places[:i], p.Places[i+1:]))
+	others := slices.Concat(p.Places[:i], p.Places[i+1:])
+	switch p.Rule {
+	case format.Copy:
+		in = "the same as " + andMore(others)
+	case format.Similar:
+		in = escape(at.FunctionName()) + " is like " + andMore(others)
 	}
 	return fmt.Sprintf("::warning file=%s,line=%d,title=pejla::%s\n",
 		propertyEscaper.Replace(at.File), line, messageEscaper.Replace(measured(p)+": "+in))
 }
 
-// sameAs says where the other places of a copy are. The report has all of them.
-func sameAs(others []format.Place) string {
-	s := "the same as " + linesOf(others[0])
+// andMore says where the other places are. The report has all of them.
+func andMore(others []format.Place) string {
+	s := linesOf(others[0])
 	if more := len(others) - 1; more > 0 {
 		s += fmt.Sprintf(" and %d more", more)
 	}

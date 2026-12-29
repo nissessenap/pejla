@@ -2,9 +2,14 @@ package review
 
 import (
 	"context"
+	"fmt"
+	"iter"
 	"maps"
 	"os"
+	"runtime"
 	"slices"
+
+	"golang.org/x/sync/errgroup"
 
 	"github.com/NissesSenap/pejla/internal/copies"
 	"github.com/NissesSenap/pejla/internal/files"
@@ -13,19 +18,22 @@ import (
 	"github.com/NissesSenap/pejla/internal/settings"
 )
 
-// copied has the copied code in some files, and by name those that it is in.
+// copied has the copied code and similar functions in some files, and by name those that they are in.
 type copied struct {
 	problems []format.Problem
 	files    map[string]*copyFile
 	broken   map[string]error // why some files could not be compared with the others
 }
 
-// findCopies looks in the files. Those in one language are never a copy of those in another. Generated files don't count.
-func findCopies(read []files.File) *copied {
+// findCopies looks in the files. Those in one language are never a copy of those in another. Generated files don't count. known has the
+// functions of files that were already measured, so that they aren't parsed again.
+func findCopies(read []files.File, known map[string][]format.Function) *copied {
 	found := &copied{files: map[string]*copyFile{}, broken: map[string]error{}}
 	for _, l := range languages {
 		ours := slices.DeleteFunc(l.filesOf(read), func(f files.File) bool { return l.generated(f.Code) })
-		problems, broken := copies.Find(l.copies, ours)
+		functions, broken := l.functionsIn(ours, known)
+		maps.Copy(found.broken, broken)
+		problems, broken := copies.Find(l.copies, ours, functions)
 		maps.Copy(found.broken, broken)
 		found.add(problems, ours)
 	}
@@ -43,10 +51,37 @@ func (c *copied) add(problems []format.Problem, all []files.File) {
 			if c.files[at.File] == nil {
 				c.files[at.File] = newCopyFile(code[at.File])
 			}
-			p.Places[i].Accepted = c.files[at.File].accepted(at.FirstLine, at.LastLine)
+			p.Places[i].Accepted = c.files[at.File].accepted(p.Rule, at.FirstLine, at.LastLine)
 		}
 	}
 	c.problems = append(c.problems, problems...)
+}
+
+// functionsIn gives them by file. A file that can't be parsed is in broken.
+func (l language) functionsIn(all []files.File, known map[string][]format.Function) (functions map[string][]format.Function, broken map[string]error) {
+	parsed, errs := make([][]format.Function, len(all)), make([]error, len(all))
+	var work errgroup.Group
+	work.SetLimit(runtime.GOMAXPROCS(0))
+	for i, f := range all {
+		if functions, ok := known[f.Name]; ok {
+			parsed[i] = functions
+			continue
+		}
+		work.Go(func() error {
+			parsed[i], errs[i] = l.functions(f)
+			return nil
+		})
+	}
+	_ = work.Wait() // each file has its own error
+	functions, broken = map[string][]format.Function{}, map[string]error{}
+	for i, f := range all {
+		if errs[i] != nil {
+			broken[f.Name] = fmt.Errorf("%s: %w", f.Name, errs[i])
+		} else {
+			functions[f.Name] = parsed[i]
+		}
+	}
+	return functions, broken
 }
 
 // checkedLanguages gives the suffixes of the languages with changed files that were not skipped.
@@ -61,12 +96,29 @@ func checkedLanguages(changes map[string]git.Change, skipped []format.Skipped) [
 	return slices.Compact(found)
 }
 
-// addCopies adds all copies in the files to the report.
+// addCopies adds all copies and similar functions in the files to the report.
 func addCopies(report *format.Report, read []files.File) {
 	broken := knownBroken(report)
-	found := findCopies(slices.DeleteFunc(slices.Clone(read), func(f files.File) bool { return broken[f.Name] }))
+	read = slices.DeleteFunc(slices.Clone(read), func(f files.File) bool { return broken[f.Name] })
+	names := make([]string, len(read))
+	for i, f := range read {
+		names[i] = f.Name
+	}
+	found := findCopies(read, functionsOf(report, slices.Values(names)))
 	report.Problems = append(report.Problems, found.problems...)
 	addBroken(report, found.broken)
+}
+
+// functionsOf gives those in the files that were measured, which can have none.
+func functionsOf(report *format.Report, measured iter.Seq[string]) map[string][]format.Function {
+	functions := map[string][]format.Function{}
+	for name := range measured {
+		functions[name] = nil
+	}
+	for _, f := range report.Functions {
+		functions[f.File] = append(functions[f.File], f)
+	}
+	return functions
 }
 
 // changedCopies looks for copies in the languages that the change touched. Any file in the repo can have the other places,
@@ -86,7 +138,7 @@ func changedCopies(ctx context.Context, report *format.Report, dir string, chang
 	if err != nil {
 		return nil, err
 	}
-	return findCopies(read), nil
+	return findCopies(read, functionsOf(report, maps.Keys(changes))), nil
 }
 
 func touches(changes map[string]git.Change, at format.Place) bool {
@@ -113,16 +165,16 @@ func (c *copied) touched(changes map[string]git.Change, was earlier) []format.Pr
 		old[file.Name] = newCopyFile(file)
 		old[file.Name].unknown = old[file.Name].unknown || was.unknown[file.Name]
 	}
-	touched := func(at format.Place) bool {
+	touched := func(rule string, at format.Place) bool {
 		if touches(changes, at) {
 			return true
 		}
 		before, ok := old[at.File]
-		return ok && before.hid(at, changes[at.File])
+		return ok && before.hid(rule, at, changes[at.File])
 	}
 	var problems []format.Problem
 	for _, p := range c.problems {
-		ours, others := split(p.Places, touched)
+		ours, others := split(p.Places, func(at format.Place) bool { return touched(p.Rule, at) })
 		if len(ours) > 0 {
 			p.Places = append(ours, others...)
 			problems = append(problems, p)
@@ -169,22 +221,22 @@ func readFiles(rootDir string, names []string) ([]files.File, []format.Skipped, 
 
 // copyFile answers questions about the copies in a file, and is only parsed once.
 type copyFile struct {
-	accepted func(first, last int) *format.Accepted
+	accepted func(rule string, first, last int) *format.Accepted
 	unknown  bool // it doesn't parse, or it's generated, so nothing is accepted
 }
 
 func newCopyFile(file files.File) *copyFile {
 	accepted, err := languageOf(file.Name).acceptsCopies(file)
 	if err != nil {
-		accepted = func(int, int) *format.Accepted { return nil }
+		accepted = func(string, int, int) *format.Accepted { return nil }
 	}
 	return &copyFile{accepted, err != nil}
 }
 
-// hid says if the file, which is an old version, kept a copy from being listed. No line in the copy has changed since.
-func (f *copyFile) hid(at format.Place, change git.Change) bool {
+// hid says if the file, which is an old version, kept a place from being listed. No line in it has changed since.
+func (f *copyFile) hid(rule string, at format.Place, change git.Change) bool {
 	if f.unknown {
 		return true
 	}
-	return at.Accepted == nil && f.accepted(change.LineBefore(at.FirstLine), change.LineBefore(at.LastLine)) != nil
+	return at.Accepted == nil && f.accepted(rule, change.LineBefore(at.FirstLine), change.LineBefore(at.LastLine)) != nil
 }

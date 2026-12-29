@@ -111,7 +111,7 @@ type file struct {
 // worst is the problem that is furthest over its limit.
 type worst struct{ Function, Text string }
 
-// group is a function with its problems, or the places of one copy.
+// group is a function with its problems, or the places of one copy, or some similar functions.
 type group struct {
 	Places   []place
 	Problems []format.Problem
@@ -225,7 +225,7 @@ func worstOf(problems []format.Problem) *worst {
 	over := func(p format.Problem) float64 { return float64(p.Value) / float64(p.Limit) }
 	p := slices.MaxFunc(problems, func(a, b format.Problem) int { return cmp.Compare(over(a), over(b)) })
 	w := &worst{Text: fmt.Sprintf("%s %d", strings.ToLower(label(p.Rule)), p.Value)}
-	if p.Rule != format.Copy {
+	if !format.ComparesPlaces(p.Rule) {
 		w.Function = p.Places[0].FunctionName()
 	}
 	if w.Function == "" {
@@ -255,7 +255,7 @@ func placesOf(p format.Problem, link func(file string, line int) string) []place
 	var places []place
 	for _, at := range p.Places {
 		name := fmt.Sprintf("%s:%d-%d", at.File, at.FirstLine, at.LastLine)
-		if p.Rule != format.Copy {
+		if !format.ComparesPlaces(p.Rule) {
 			name = strings.TrimSpace(fmt.Sprintf("line %d %s", at.FirstLine, at.FunctionName()))
 		}
 		places = append(places, place{name, link(at.File, at.FirstLine), at.Accepted})

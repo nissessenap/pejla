@@ -31,7 +31,7 @@ pejla serve is that server. See pejla serve --help.
 pejla version writes which version this is.
 
 Both kinds of review read the files on disk, also those not yet added to git. --base compares them with the commit where HEAD left <ref>.
-Copied code is listed with --base if the change touched one of the copies.
+Copied code and similar functions are listed with --base if the change touched one of them.
 
 Exit code: 0, or 1 for problems with --fail, or 2 when something could not be checked.
 If a file that it looks at can't be parsed, the others are still reviewed, but the exit code is then always 2.
