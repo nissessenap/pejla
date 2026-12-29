@@ -60,8 +60,9 @@ func overviewOf(repos []store.Repo) *overview {
 			continue
 		}
 		r := byName[b.Path]
-		s.To, s.Functions, s.Score = fmt.Sprintf("/repos/%d", r.ID), r.Health.Functions, text(r.Health.Total())
-		s.Level = band(r.Health.Total())
+		s.To, s.Functions = fmt.Sprintf("/repos/%d", r.ID), r.Health.Functions
+		total, ok := r.Health.Total()
+		s.Score, s.Level = scoreText(total, ok), band(total)
 		s.label(b.Y, largeLetter)
 		o.Repos = append(o.Repos, s)
 	}
@@ -69,7 +70,7 @@ func overviewOf(repos []store.Repo) *overview {
 }
 
 // band goes by the score as it is shown, so that the colour fits the number.
-func band(score float64, _ bool) int {
+func band(score float64) int {
 	if score == 10 {
 		return 0
 	}

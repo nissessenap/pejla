@@ -165,13 +165,13 @@ func TestPageErrors(t *testing.T) {
 	}
 }
 
-func TestText(t *testing.T) {
+func TestScoreText(t *testing.T) {
 	for score, want := range map[float64]string{10: "10", 9.99: "9.9", 5.54: "5.5", 1.04: "1.0"} {
-		if got := text(score, true); got != want {
+		if got := scoreText(score, true); got != want {
 			t.Errorf("%v: %s", score, got)
 		}
 	}
-	if got := text(3, false); got != "–" {
+	if got := scoreText(3, false); got != "–" {
 		t.Error(got)
 	}
 }

@@ -15,6 +15,9 @@ import (
 // maxWarnings is how many warnings GitHub shows from one step. It drops the rest without saying so.
 const maxWarnings = 10
 
+// maxSummary is in bytes. GitHub takes 1 MiB from a step, and other commands in it can write there too.
+const maxSummary = 1_000_000
+
 // The characters that end a workflow command, or a property such as the file name in one.
 var (
 	messageEscaper  = strings.NewReplacer("%", "%25", "\r", "%0D", "\n", "%0A")
@@ -48,7 +51,7 @@ func addToSummary(path, report string) error {
 	if err != nil {
 		return fmt.Errorf("job summary: %w", err)
 	}
-	_, err = fmt.Fprintf(f, "```\n%s```\n", report)
+	_, err = fmt.Fprintf(f, "```\n%s```\n", forSummary(report))
 	if closeErr := f.Close(); err == nil {
 		err = closeErr
 	}
@@ -56,6 +59,18 @@ func addToSummary(path, report string) error {
 		return fmt.Errorf("job summary: %w", err)
 	}
 	return nil
+}
+
+// forSummary leaves out the middle of a very long report, as GitHub shows nothing at all of a summary over 1 MiB. The end says
+// how many problems there are and what was not checked, unless that list is very long too.
+func forSummary(report string) string {
+	if len(report) <= maxSummary {
+		return report
+	}
+	start, end := report[:maxSummary*9/10], report[len(report)-maxSummary/10:]
+	return start[:strings.LastIndexByte(start, '\n')+1] +
+		"\nThe report is too long to show here, so lines are missing. The log of the job has all of them.\n\n" +
+		end[strings.IndexByte(end, '\n')+1:]
 }
 
 func warnings(problems []format.Problem) string {

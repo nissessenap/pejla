@@ -157,7 +157,7 @@ A weekly job opens an issue when a language has a new version, or drops one. [Ho
 The arrows are explained in [the design](server.md#the-picture).
 
 - **What is sent:** commit and time; the entries above, for every function; for each file with functions or problems, how many commits
-  touched it in each of the last 12 months. No code and no author names.
+  touched it in each of the last 12 months. The names of those who changed each file, which files change together, and how many commits changed each function. No code and no email addresses.
 - **First run:** the counts come from git's history, so hotspots work from day one. GitHub's checkout only gets the last commit unless
   told otherwise, so `pejla report` gives an error when history is missing. Trends for problems start that day.
 - **Access:** each repo can only write its own data. Unknown fields are rejected, so that code isn't sent by mistake. The one free text is the
@@ -213,6 +213,3 @@ Steps 4 and 5 are done at the same time, and have started. Steps 2 and 3 are bui
 ## Later
 
 - **Backfill:** measuring old commits, to get trends from before a repo started.
-- **Change coupling:** files that are often changed together though they are in different places. It points at hidden
-  dependencies, and comes from git history.
-- **Ownership:** who knows a file, and what happens if they leave. Also from git history, but it means storing names.
