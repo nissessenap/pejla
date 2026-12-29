@@ -22,7 +22,9 @@ func enough(tokens int) int { return (leastSimilar*tokens + 99) / 100 }
 // function is one that is long enough to compare.
 type function struct {
 	format.Function
+	at     span // its tokens in the corpus
 	tokens []int
+	copies []copiedPart
 	// ranks are the same tokens, but with the rarest in the repo first. One that is there twice has two different ranks.
 	ranks []int
 }
@@ -66,12 +68,12 @@ func (m matches) without(leaveOut func(a, b int) bool) matches {
 
 // similar gives a problem for each group of functions that are similar to one of them. Those that are copies of each other
 // already have a problem, so they are left out, and a change in them counts as a change in the copy. The functions are by the name of their file.
-func (c *corpus) similar(all []files.File, functions map[string][]format.Function, copied []format.Problem) []format.Problem {
+func (c *corpus) similar(all []files.File, functions map[string][]format.Function, copied [][]*member) []format.Problem {
 	long := c.longFunctions(all, functions)
 	rank(long, len(c.ids))
-	same := newPlaces(copied)
+	c.addCopies(long, copied)
 	found := matchesIn(long).without(func(a, b int) bool {
-		return long[a].contains(long[b]) || long[b].contains(long[a]) || same.have(long[a], long[b])
+		return long[a].contains(long[b]) || long[b].contains(long[a]) || c.areCopies(long[a], long[b])
 	})
 	outer := around(long)
 	return problemsOf(long, found.without(func(a, b int) bool { return found.inOthers(outer, a, b) }))
@@ -87,9 +89,16 @@ func (c *corpus) longFunctions(all []files.File, functions map[string][]format.F
 			if f.LastLine-f.FirstLine+1 < MinLines {
 				continue
 			}
-			if ids := idsIn(tokens, f); len(ids) >= minTokens {
-				long = append(long, &function{Function: f, tokens: ids})
+			at := spanOf(tokens, f)
+			if at.length() < minTokens {
+				continue
 			}
+			ids := make([]int, 0, at.length())
+			for _, t := range tokens[at.start:at.end] {
+				ids = append(ids, t.id)
+			}
+			start := c.files[i].start
+			long = append(long, &function{Function: f, at: span{start + at.start, start + at.end}, tokens: ids})
 		}
 		slices.SortStableFunc(long[first:], func(a, b *function) int {
 			return cmp.Or(cmp.Compare(a.FirstLine, b.FirstLine), cmp.Compare(a.Column, b.Column))
@@ -98,19 +107,13 @@ func (c *corpus) longFunctions(all []files.File, functions map[string][]format.F
 	return long
 }
 
-// idsIn gives the tokens from the start of the function until its last line ends.
-func idsIn(tokens []token, f format.Function) []int {
+// spanOf goes from the start of the function until its last line ends.
+func spanOf(tokens []token, f format.Function) span {
 	start, _ := slices.BinarySearchFunc(tokens, f, func(t token, f format.Function) int {
 		return cmp.Or(cmp.Compare(t.firstLine, f.FirstLine), cmp.Compare(t.column, f.Column))
 	})
-	var ids []int
-	for _, t := range tokens[start:] {
-		if t.firstLine > f.LastLine {
-			break
-		}
-		ids = append(ids, t.id)
-	}
-	return ids
+	end, _ := slices.BinarySearchFunc(tokens, f.LastLine+1, func(t token, line int) int { return cmp.Compare(t.firstLine, line) })
+	return span{start, max(start, end)}
 }
 
 // rank sets the ranks of all functions. ids is how many different tokens there are.
@@ -290,45 +293,52 @@ func inOrder(where map[int][]uint64, length int, tokens []int) int {
 	return common
 }
 
-// places knows which copies are in a file.
-type places map[string][]copyPlace
-
-type copyPlace struct {
-	problem int
-	*format.Place
+// copiedPart is the part of a function that is in a place of a copy.
+type copiedPart struct {
+	span
+	in *member
 }
 
-func newPlaces(copied []format.Problem) places {
-	all := places{}
-	for i, p := range copied {
-		for j := range p.Places {
-			at := &p.Places[j]
-			all[at.File] = append(all[at.File], copyPlace{i, at})
+// addCopies finds the copies that at least half of each function is in.
+func (c *corpus) addCopies(all []*function, copied [][]*member) {
+	byFile := map[int][]*member{}
+	for _, places := range copied {
+		for _, m := range places {
+			byFile[c.file(m.start)] = append(byFile[c.file(m.start)], m)
 		}
 	}
-	return all
+	for _, f := range all {
+		for _, m := range byFile[c.file(f.at.start)] {
+			if f.at.mostlyIn(m.span) {
+				f.copies = append(f.copies, copiedPart{span{max(f.at.start, m.start), min(f.at.end, m.end)}, m})
+			}
+		}
+	}
 }
 
-// have says if at least half of each function is the same part of a copy. Then a change anywhere in them must list the copy, so what is near it gets
-// larger.
-func (p places) have(a, b *function) bool {
-	for _, x := range p[a.File] {
-		for _, y := range p[b.File] {
-			if x.problem != y.problem || x.Place == y.Place || !samePart(a, b, x, y) {
+// areCopies says if at least half of each function is the same part of a copy. Then a change anywhere in them must list the copy, so what is
+// near it gets larger.
+func (c *corpus) areCopies(a, b *function) bool {
+	for _, x := range a.copies {
+		for _, y := range b.copies {
+			if x.in.group != y.in.group || x.in == y.in || 2*c.equalFrom(x.span, y.span) < max(a.at.length(), b.at.length()) {
 				continue
 			}
-			x.NearFirst, x.NearLast = min(x.NearFirst, a.FirstLine), max(x.NearLast, a.LastLine)
-			y.NearFirst, y.NearLast = min(y.NearFirst, b.FirstLine), max(y.NearLast, b.LastLine)
+			x.in.add(a.at)
+			y.in.add(b.at)
 			return true
 		}
 	}
 	return false
 }
 
-func samePart(a, b *function, inA, inB copyPlace) bool {
-	first := max(a.FirstLine-inA.FirstLine, b.FirstLine-inB.FirstLine, 0) // counted from the start of the copy
-	last := min(min(a.LastLine, inA.LastLine)-inA.FirstLine, min(b.LastLine, inB.LastLine)-inB.FirstLine)
-	return 2*(last-first+1) >= max(a.LastLine-a.FirstLine, b.LastLine-b.FirstLine)+1
+// equalFrom is how many tokens at the start of the two are equal.
+func (c *corpus) equalFrom(a, b span) int {
+	n := 0
+	for n < min(a.length(), b.length()) && c.tokens[a.start+n].id == c.tokens[b.start+n].id {
+		n++
+	}
+	return n
 }
 
 // nested has, for each function, the closest one around it, or less than 0 if there is none.

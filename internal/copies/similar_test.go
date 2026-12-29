@@ -107,6 +107,40 @@ func TestSimilarInTheSameCopy(t *testing.T) {
 	}
 }
 
+// The same, but the other file has twice as many lines for the first function. So its last lines are where the second one is in the first file.
+func TestSimilarInTheSameCopyWithOtherLines(t *testing.T) {
+	first, second := words(0, 200), words(0, 200, every(4, 40)...)
+	longer := strings.NewReplacer("4 w", "4\nw").Replace(first)
+	two := func(all []files.File) map[string][]format.Function {
+		functions := map[string][]format.Function{}
+		for i, f := range all {
+			last := 20 * (i + 1)
+			functions[f.Name] = []format.Function{{File: f.Name, Name: "F", FirstLine: 1, Column: 1, LastLine: last}, {File: f.Name, Name: "G", FirstLine: last + 1, Column: 1, LastLine: last + 20}}
+		}
+		return functions
+	}
+	want := []string{"60: a1-40 b1-60", "80: aF1-20 aG21-40 bG41-60", "80: aG21-40 bF1-40 bG41-60"}
+	if got := findWith(t, two, first+second, longer+second); !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// Comparing each function with each place of the copy, for every two functions, would take minutes here.
+func TestManyInTheSameCopy(t *testing.T) {
+	const count = 600
+	var code strings.Builder
+	var functions []format.Function
+	for i := range count {
+		code.WriteString(words(0, 150) + words(1000*(i+1), 1000*(i+1)+50))
+		functions = append(functions, format.Function{File: "a", Name: "F", FirstLine: 20*i + 1, Column: 1, LastLine: 20*i + 20})
+	}
+	all := func([]files.File) map[string][]format.Function { return map[string][]format.Function{"a": functions} }
+	got := findWith(t, all, code.String())
+	if len(got) != 1 || !strings.HasPrefix(got[0], "15: a1-15 a21-35 ") || len(strings.Fields(got[0])) != count+1 {
+		t.Errorf("got %d problems, want only the copy: %.200q", len(got), got)
+	}
+}
+
 // A function inside another one is only listed when the ones around it aren't similar.
 func TestSimilarInside(t *testing.T) {
 	inner, other := words(0, 200), words(0, 200, every(4, 40)...)

@@ -124,13 +124,13 @@ What it found on 2026-12-29, outside tests:
 
 | Repo | Similar functions, problems | Largest problem, functions | Copies, problems | `review --all` before | After |
 |---|---|---|---|---|---|
-| [cli](https://gitlab.com/gitlab-org/cli) `2aa6d7483ba8` | 119 | 47 | 119 | 2.2 s | 2.4 s |
-| [prometheus](https://github.com/prometheus/prometheus) `af9983c9b63d` | 208 | 25 | 211 | 2.9 s | 3.1 s |
+| [cli](https://gitlab.com/gitlab-org/cli) `2aa6d7483ba8` | 120 | 47 | 119 | 2.2 s | 2.4 s |
+| [prometheus](https://github.com/prometheus/prometheus) `af9983c9b63d` | 206 | 25 | 211 | 2.9 s | 3.1 s |
 | [Django](https://github.com/django/django) `e93b008b14dc` | 71 | 10 | 22 | 5.5 s | 5.5 s |
 | [GitBucket](https://github.com/gitbucket/gitbucket) `3413a51a9f64` | 31 | 5 | 23 | 0.7 s | 0.7 s |
-| [cromwell](https://github.com/broadinstitute/cromwell) `a7bc23e0b7ae` | 78 | 11 | 78 | 1.9 s | 2.1 s |
-| [Excalidraw](https://github.com/excalidraw/excalidraw) `65d0ecd9010e` | 62 | 10 | 48 | 1.7 s | 2.0 s |
-| [Angular](https://github.com/angular/angular) `712a14a9a12f` | 338 | 15 | 318 | 6.7 s | 8.8 s |
+| [cromwell](https://github.com/broadinstitute/cromwell) `a7bc23e0b7ae` | 82 | 11 | 78 | 1.9 s | 2.1 s |
+| [Excalidraw](https://github.com/excalidraw/excalidraw) `65d0ecd9010e` | 61 | 10 | 48 | 1.7 s | 2.0 s |
+| [Angular](https://github.com/angular/angular) `712a14a9a12f` | 337 | 15 | 318 | 6.7 s | 8.8 s |
 
 The times are the best of three, with 4 cores. In a random sample of 13 pairs, 11 were code that someone had copied and changed, or the same thing done for two types. The other two were commands in cli that only have the same shape: a
 function that makes the command, with its texts and flags. So are the largest problems there. Tests have many more, such as 500 in cli.
