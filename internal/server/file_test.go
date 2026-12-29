@@ -18,7 +18,7 @@ func TestFilePage(t *testing.T) {
 	f.saveCommit(t, identity.Run{RepoID: 7, Repo: "acme/shop", ID: 1, Attempt: 1}, strings.Repeat("a", 40), now.Add(-time.Hour))
 	f.look(t, page, []string{
 		"<h1><code>shop/a#b?.go</code></h1>", `<a href="/repos/7">acme/shop</a>`, "A trend needs at least two commits",
-		"Complexity 18</strong>, should be below 9", "line 10 &lt;script&gt;", "<dd>7</dd>", "<dd>6.8</dd>", "<dd>90</dd>", "/shop/a%23b%3F.go#L1\"",
+		"Complexity 18</strong>, should be below 9", "line 10 &lt;script&gt;", "<dd>7</dd>", `<p class="score-now">6.8</p>`, "<dd>90</dd>", "/shop/a%23b%3F.go#L1\"",
 	}, []string{"<svg", "Old numbers"})
 
 	f.saveCommit(t, identity.Run{RepoID: 7, Repo: "acme/shop", ID: 2, Attempt: 1}, strings.Repeat("b", 40), now)

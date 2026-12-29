@@ -27,7 +27,7 @@ func TestLevels(t *testing.T) {
 func describe(m *fileMap) string {
 	text := m.by
 	for _, f := range m.Files {
-		text += fmt.Sprintf("\n%s level %d, %d problems, first %t, to %q", f.Name, f.Level, f.Problems, f.First, f.To)
+		text += fmt.Sprintf("\n%s level %d, %d problems, number %d, to %q", f.Name, f.Level, f.Problems, f.Number, f.To)
 	}
 	return text
 }
@@ -38,12 +38,12 @@ func TestMapOf(t *testing.T) {
 	for _, c := range []struct{ folder, by, want string }{
 		// Nobody changes quiet.go, so it isn't one to start with.
 		{"", "unknown", `commits
-a/busy.go level 4, 1 problems, first false, to "/repos/7/file?path=a%2Fbusy.go"
-a/b/bad.go level 1, 6 problems, first true, to "/repos/7/file?path=a%2Fb%2Fbad.go"
-ab/quiet.go level 0, 1 problems, first false, to "/repos/7/file?path=ab%2Fquiet.go"`},
+a/busy.go level 4, 1 problems, number 0, to "/repos/7/file?path=a%2Fbusy.go"
+a/b/bad.go level 1, 6 problems, number 1, to "/repos/7/file?path=a%2Fb%2Fbad.go"
+ab/quiet.go level 0, 1 problems, number 0, to "/repos/7/file?path=ab%2Fquiet.go"`},
 		{"a", "problems", `problems
-a/busy.go level 1, 1 problems, first false, to "/repos/7/file?path=a%2Fbusy.go"
-a/b/bad.go level 3, 6 problems, first true, to "/repos/7/file?path=a%2Fb%2Fbad.go"`},
+a/busy.go level 1, 1 problems, number 0, to "/repos/7/file?path=a%2Fbusy.go"
+a/b/bad.go level 3, 6 problems, number 1, to "/repos/7/file?path=a%2Fb%2Fbad.go"`},
 	} {
 		if got := describe(mapOf(files, toFix, view{Repo: 7, Folder: c.folder, By: c.by})); got != c.want {
 			t.Errorf("%q: got %s", c.folder, got)
@@ -134,7 +134,7 @@ func TestMapOnPage(t *testing.T) {
 	f.save(t, identity.Run{RepoID: 7, Repo: "acme/shop", ID: 1, Attempt: 1}, time.Now())
 	f.look(t, "/repos/7", []string{
 		`<title>shop/a#b?.go: 3 problems, 7 commits in 12 months, 90 lines, changed by 2 people</title>`, `class="file level-2 first"`, `href="/repos/7/file?path=shop%2Fa%23b%3F.go"`,
-		`href="?by=commits&amp;in=shop#map"`, `<strong aria-current="true">Commits</strong>`, "<title>b.go: 1 problem, 0 commits",
+		`<circle class="disc"`, `<span class="nr on-map">1</span>`, `href="?by=commits&amp;in=shop#map"`, `<strong aria-current="true">Commits</strong>`, "<title>b.go: 1 problem, 0 commits",
 	}, []string{`aria-label="Folder"`, `style="`})
 	f.look(t, "/repos/7?in=shop&by=problems", []string{`class="file level-2 first"`, `<strong aria-current="true">shop</strong>`}, []string{"<title>b.go"})
 	if status, _ := f.ask("GET", "/repos/7?in=%3Cscript%3E", "", nil); status != 404 {

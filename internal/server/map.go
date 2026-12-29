@@ -16,7 +16,7 @@ import (
 const (
 	mapSize    = 1000 // the width and height that the map is drawn in. The browser makes it fit
 	mostOnMap  = 1000 // files. More are too small to see, and make the page slow
-	outlined   = 5    // how many of the files to fix first stand out on the map
+	numbered   = 5    // how many of the files to fix first have their number on the map
 	labelFrom  = 75   // the radius of the smallest folder or file with its name on the map
 	labelWidth = 13   // of one letter, about
 	edge       = 20   // above and below the circles, with room for a name
@@ -90,9 +90,9 @@ type spot struct {
 	To                       string
 	Label                    string // for the large ones
 	LabelY                   float64
-	Level                    int  // of the colour
-	First                    bool // one of those to fix first
-	Lines, Commits, Problems int  // of a file
+	Level                    int // of the colour
+	Number                   int // among those to fix first, from 1, or 0 for the rest
+	Lines, Commits, Problems int // of a file
 	People                   int
 	value                    int // what the colour shows
 }
@@ -169,7 +169,7 @@ func (m *fileMap) hide(folder string) {
 }
 
 func first(s spot) int {
-	if s.First {
+	if s.Number > 0 {
 		return 1
 	}
 	return 0
@@ -188,15 +188,23 @@ func within(files []score.Measured, folder string) []score.Measured {
 	return in
 }
 
+// numberOnMap is for the file in that place in the list of what to fix. Nobody changes some of them, so it isn't there to start.
+func numberOnMap(place int, f score.File) int {
+	if place >= numbered || f.Commits == 0 {
+		return 0
+	}
+	return place + 1
+}
+
 // spotsOf gives the files, without their places on the map.
 func spotsOf(files []score.Measured, toFix []score.File) []spot {
-	most := map[string]bool{}
-	for _, f := range toFix[:min(outlined, len(toFix))] {
-		most[f.Name] = f.Commits > 0
+	numbers := map[string]int{}
+	for i, f := range toFix {
+		numbers[f.Name] = numberOnMap(i, f)
 	}
 	spots := make([]spot, 0, len(files))
 	for _, f := range files {
-		s := spot{Name: f.Name, First: most[f.Name], Lines: f.Lines, Commits: f.Commits, Problems: f.Problems}
+		s := spot{Name: f.Name, Number: numbers[f.Name], Lines: f.Lines, Commits: f.Commits, Problems: f.Problems}
 		spots = append(spots, s)
 	}
 	return spots
@@ -216,6 +224,9 @@ func (m *fileMap) draw() {
 			f := byName[b.Path]
 			f.Circle = rounded(b.Circle)
 			f.label(b.Y, labelWidth)
+			if f.Number > 0 {
+				f.LabelY = tenth(b.Y + labelDown) // for the number
+			}
 			continue
 		}
 		s := spot{Circle: rounded(b.Circle), Name: b.Path, To: mapLink(b.Path, m.by)}

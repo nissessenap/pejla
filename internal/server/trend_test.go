@@ -50,7 +50,7 @@ func TestTrend(t *testing.T) {
 func TestCategoryChanges(t *testing.T) {
 	d := details{Categories: []category{{Rule: format.Complexity}, {Rule: format.Nesting}}}
 	d.addTrend([]store.Point{at(0, 10), at(time.Hour, 0)})
-	if d.Categories[0].Change != "+4.5" || d.Categories[1].Change != "" || len(d.Trend.Dots) != 2 {
+	if d.Categories[0].Change != "+4.5" || d.Categories[1].Change != "" || len(d.Growth.Points) != 2 {
 		t.Errorf("got %+v", d)
 	}
 }
@@ -95,11 +95,11 @@ func TestTrendOnPages(t *testing.T) {
 	now := time.Now()
 	f.saveCommit(t, identity.Run{RepoID: id, Repo: "acme/shop", ID: 1, Attempt: 1}, strings.Repeat("a", 40), now.Add(-time.Hour))
 	f.look(t, "/", []string{"No trend yet"}, []string{"<svg"})
-	f.look(t, "/repos/1099511627776", []string{"A trend needs scores for at least two commits"}, []string{`class="line`, `class="change"`})
+	f.look(t, "/repos/1099511627776", []string{"A trend needs scores for at least two commits"}, []string{"<svg height", `class="change"`})
 
 	f.saveCommit(t, identity.Run{RepoID: id, Repo: "acme/shop", ID: 2, Attempt: 1}, strings.Repeat("b", 40), now)
 	f.look(t, "/", []string{"<svg", "No change"}, []string{"No trend yet", "<title>2", `style="`})
 	f.look(t, "/repos/1099511627776", []string{
-		"<svg", "The changes above are since", "commit aaaaaaaaaaaa</title>", "<td><code>bbbbbbbbbbbb</code></td>", `<dd class="change">No change</dd>`,
+		"<svg", "No change since ", "From 2 functions to 2 functions", "commit aaaaaaaaaaaa</title>", "<td><code>bbbbbbbbbbbb</code></td>", `<dd class="change">No change</dd>`,
 	}, []string{"A trend needs", "different versions", `style="`}) // the policy stops styles in the page
 }
