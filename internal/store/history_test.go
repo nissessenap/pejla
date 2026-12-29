@@ -2,6 +2,7 @@ package store
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -184,5 +185,37 @@ func TestFileHistoryWithoutFunctions(t *testing.T) {
 	}
 	if got := points[0].Lines; got != 1200 {
 		t.Errorf("%d lines", got)
+	}
+}
+
+func TestMonths(t *testing.T) {
+	s, _ := open(t) // now is 2026-12-28
+	saveAt(t, s, 1, 1, "too-old", 400, "old.go")
+	saveAt(t, s, 1, 2, "first", 70, "oct-a.go")
+	saveAt(t, s, 1, 3, "middle", 65, "oct-b.go")
+	saveAt(t, s, 1, 4, "october", 60, "oct-c.go")
+	saveAt(t, s, 1, 5, "earlier", 10, "dec-a.go")
+	saveAt(t, s, 1, 6, "december", 1, "dec-b.go", "dec-c.go")
+	saveAt(t, s, 2, 7, "alone", 1, "a.go")
+	for repo, want := range map[int64]string{
+		1: "2026-10-19 [oct-a.go] 2026-10-29 [oct-c.go] 2026-12-27 [dec-b.go dec-c.go] ",
+		2: "2026-12-27 [a.go] ", 3: "",
+	} {
+		months, err := s.Months(t.Context(), repo, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ""
+		for _, m := range months {
+			var files []string
+			for _, p := range m.Problems {
+				files = append(files, p.Places[0].File)
+			}
+			slices.Sort(files)
+			got += fmt.Sprintf("%s %v ", m.Time.UTC().Format(time.DateOnly), files)
+		}
+		if got != want {
+			t.Errorf("repo %d: got %s", repo, got)
+		}
 	}
 }

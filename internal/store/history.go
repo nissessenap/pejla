@@ -206,3 +206,39 @@ func (s *Store) hasFile(ctx context.Context, repo int64, commit, file string) (f
 		FROM reports, jsonb_build_object('file', $3::text) name WHERE repo_id = $1 AND commit = $2`, repo, commit, file).Scan(&found)
 	return found, err
 }
+
+// Month is a report with its problems.
+type Month struct {
+	Time     time.Time // of the commit
+	Problems []format.Problem
+}
+
+// Months gives the last report from each of the months that History has, and before them the first report of all, to compare
+// with. That one is left out if it is also the last from its month.
+func (s *Store) Months(ctx context.Context, repo int64, now time.Time) ([]Month, error) {
+	history, err := s.History(ctx, repo, now, all)
+	if err != nil {
+		return nil, err
+	}
+	var commits []string
+	reports := history[repo]
+	for i, p := range reports {
+		lastOfMonth := i == len(reports)-1 || monthOf(p) != monthOf(reports[i+1])
+		if i == 0 || lastOfMonth {
+			commits = append(commits, p.Commit)
+		}
+	}
+	rows, err := s.db.Query(ctx, `
+		SELECT least(time, $3), document->'report'->'problems' FROM reports
+		WHERE repo_id = $1 AND commit = ANY($2) ORDER BY array_position($2, commit)`, repo, commits, now)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Month, error) {
+		var m Month
+		err := row.Scan(&m.Time, &m.Problems)
+		return m, err
+	})
+}
+
+func monthOf(p Point) string { return p.Time.UTC().Format(format.Month) }

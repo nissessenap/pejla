@@ -94,7 +94,8 @@ type spot struct {
 	Number                   int // among those to fix first, from 1, or 0 for the rest
 	Lines, Commits, Problems int // of a file
 	People                   int
-	value                    int // what the colour shows
+	Score                    string // of a file
+	value                    int    // what the colour shows
 }
 
 // view is what the address of a map says, and who changed the files.
@@ -204,7 +205,7 @@ func spotsOf(files []score.Measured, toFix []score.File) []spot {
 	}
 	spots := make([]spot, 0, len(files))
 	for _, f := range files {
-		s := spot{Name: f.Name, Number: numbers[f.Name], Lines: f.Lines, Commits: f.Commits, Problems: f.Problems}
+		s := spot{Name: f.Name, Number: numbers[f.Name], Lines: f.Lines, Commits: f.Commits, Problems: f.Problems, Score: text(f.Score, true)}
 		spots = append(spots, s)
 	}
 	return spots

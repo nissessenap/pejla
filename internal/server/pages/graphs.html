@@ -1,0 +1,59 @@
+{{define "graphs"}}{{if or .Monthly .Busy .Shares .Lines}}<h2>How it is going</h2>
+<div class="graphs">
+{{with .Monthly}}{{template "monthly" .}}{{end}}{{with .Busy}}{{template "busy" .}}{{end}}{{with .Shares}}{{template "shares" .}}{{end}}{{with .Lines}}{{template "categories" .}}{{end}}</div>
+{{end}}{{end}}
+{{define "monthly"}}<section>
+<h3>Problems that came and went</h3>
+<p class="intro">New ones each month are above the line, and those that went away are below it. A renamed function counts as both.</p>
+<svg class="months" height="{{.Height}}" role="img" aria-label="{{.New}} new problems and {{.Gone}} that went away. The table below has each month.">
+{{range .Months}}{{if not .None}}<g><title>{{.Long}}: {{.New}} new, {{.Gone}} went away</title><rect class="new" x="{{.X}}%" y="{{.NewY}}" width="{{.Width}}%" height="{{.NewHeight}}"/><rect class="gone" x="{{.X}}%" y="{{$.Line}}" width="{{.Width}}%" height="{{.GoneHeight}}"/>
+<text x="{{.Middle}}%" y="{{.NewAt}}">{{.New}}</text><text x="{{.Middle}}%" y="{{.GoneAt}}">{{.Gone}}</text></g>
+{{end}}<text class="when{{if .Odd}} extra{{end}}" x="{{.Middle}}%" y="{{$.When}}">{{.Name}}</text>
+{{end}}<line x1="0" x2="100%" y1="{{.Line}}" y2="{{.Line}}"/></svg>
+<details>
+<summary>The same as a table</summary>
+<div class="wide"><table>
+<thead><tr><th scope="col">Month</th><th scope="col" class="number">New</th><th scope="col" class="number">Went away</th></tr></thead>
+<tbody>
+{{range .Months}}<tr><td>{{.Long}}</td>{{if .None}}<td class="value" colspan="2">No report, so the next month has its changes</td>{{else}}<td class="number">{{.New}}</td><td class="number">{{.Gone}}</td>{{end}}</tr>
+{{end}}</tbody>
+</table></div>
+</details>
+</section>
+{{end}}
+{{define "busy"}}<section>
+<h3>{{if eq .Hot 0}}No file is both bad and busy{{else if eq .Hot 1}}1 file is both bad and busy{{else}}{{.Hot}} files are both bad and busy{{end}}</h3>
+<p class="intro">Each circle is a file. Further down is a lower score, and further right is more commits. The marked corner is for a score below {{.Bad}} and at least {{.Busy}} commits, where a fix helps most. The numbers are the same as on the map.</p>
+<div class="chart tall">
+<div class="ticks"><span>10</span><span>7</span><span>4</span><span>1</span></div>
+<svg class="scatter" role="group" aria-label="Files by commits and score.">
+<rect class="corner" x="{{.CornerX}}%" y="{{.CornerY}}%" width="{{.CornerW}}%" height="{{.CornerH}}%"/>
+<line x1="0" x2="100%" y1="0" y2="0"/><line x1="0" x2="100%" y1="33.3%" y2="33.3%"/><line x1="0" x2="100%" y1="66.7%" y2="66.7%"/><line x1="0" x2="100%" y1="100%" y2="100%"/>
+{{range .Files}}<a href="{{.To}}" tabindex="-1"><circle{{if .Hot}} class="hot"{{else if .Number}} class="numbered"{{end}} cx="{{.X}}%" cy="{{.Y}}%" r="{{.R}}"><title>{{.Name}}: score {{.Score}}, {{.Commits}} {{if eq .Commits 1}}commit{{else}}commits{{end}}</title></circle></a>
+{{end}}{{range .Files}}{{if .Number}}<text x="{{.X}}%" y="{{.Y}}%" dy="{{.NumberDown}}">{{.Number}}</text>{{end}}{{end}}</svg>
+<div class="ends"><span>0</span><span>Commits in 12 months</span><span>{{.Most}}</span></div>
+</div>
+{{if .Hidden}}<p class="intro">{{.Hidden}} {{if eq .Hidden 1}}file that changes less is{{else}}files that change less are{{end}} left out.</p>
+{{end}}</section>
+{{end}}
+{{define "shares"}}<section>
+<h3>How much of the work is in bad files</h3>
+<p class="intro">{{if eq (index .Bands 0).Files 0}}No file has a score below 4.{{else}}Of the files, {{.Few}} have a score below 4, and they get {{.Changes}} of the changes.{{end}} A commit counts once for each file that it changes.</p>
+{{range .Bars}}<p class="bar-name">{{.Name}}</p>
+<svg class="share" height="56" role="presentation">{{range .Parts}}<rect class="share-{{.Level}}" x="{{.X}}%" width="{{.Width}}%" height="56"/>{{if .Text}}<text class="on-{{.Level}}" x="{{.X}}%" dx="6" y="34">{{.Text}}</text>{{end}}{{end}}</svg>
+{{end}}<div class="wide"><table class="bands">
+<thead><tr><th scope="col">Score</th><th scope="col" class="number">Files</th><th scope="col" class="number">Of the files</th><th scope="col" class="number">Of the changes</th></tr></thead>
+<tbody>
+{{range $i, $band := .Bands}}<tr><td class="date"><span class="swatch share-{{$i}}"></span>{{.Name}}</td><td class="number">{{.Files}}</td><td class="number">{{.Share}}</td><td class="number">{{.Changes}}</td></tr>
+{{end}}</tbody>
+</table></div>
+</section>
+{{end}}
+{{define "categories"}}<section>
+<h3>The score in each category</h3>
+<p class="intro">The last 12 months, all on the same scale from {{(index . 0).Bottom}} to 10. Those that got worse stand out.</p>
+<ul class="lines">
+{{range .}}<li{{if .Worse}} class="worse"{{end}}><span>{{label .Rule}}</span><svg class="line" viewBox="0 0 {{.Width}} {{.Height}}" preserveAspectRatio="none" role="img" aria-label="From {{.First}} to {{.Score}}"><path class="score-line" d="{{.Line}}"/></svg><strong>{{.Score}}</strong><span class="value">{{.Change}}</span></li>
+{{end}}</ul>
+</section>
+{{end}}

@@ -150,13 +150,14 @@ func TestFiles(t *testing.T) {
 	document := &format.Document{
 		Report: &format.Report{
 			Functions: []format.Function{{File: "a.go", LastLine: 90}, {File: "a.go", LastLine: 20}, {File: "b.go", LastLine: 95}, {File: "a_test.go", LastLine: 5}},
-			Problems: []format.Problem{{Places: []format.Place{{File: "b.go", LastLine: 80}, {File: "b.go", LastLine: 90}, {File: "table.go", LastLine: 700}}},
-				{Places: []format.Place{{File: "a.go", LastLine: 9, Accepted: &format.Accepted{Reason: "x"}}}}},
+			Problems: []format.Problem{{Value: 9, Limit: 9, Places: []format.Place{{File: "b.go", LastLine: 80}, {File: "b.go", LastLine: 90}, {File: "table.go", LastLine: 700}}},
+				{Value: 63, Limit: 36, Places: []format.Place{{File: "a.go", LastLine: 9, Accepted: &format.Accepted{Reason: "x"}}}}},
 		},
 		Churn: []format.Churn{{File: "table.go", Commits: map[string]int{"2026-12": 2, "2025-12": 50}}},
 	}
 	got := Files(document, time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC))
-	if want := []Measured{{"table.go", 700, 2, 1}, {"b.go", 95, 0, 1}, {"a.go", 90, 0, 0}}; !slices.Equal(got, want) {
+	with := func(cost float64) float64 { return 1 + 9/(1+cost/4) } // an accepted problem lowers the score too
+	if want := []Measured{{"table.go", 700, 2, 1, with(0.25)}, {"b.go", 95, 0, 1, with(0.25)}, {"a.go", 90, 0, 0, with(1)}}; !slices.Equal(got, want) {
 		t.Errorf("got %v", got)
 	}
 }

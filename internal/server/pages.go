@@ -86,6 +86,10 @@ type details struct {
 	Trend              *trend
 	Growth             *growth
 	Map                *fileMap
+	Monthly            *monthly
+	Busy               *busy
+	Shares             *shares
+	Lines              []categoryLine
 }
 
 type category struct {
@@ -165,7 +169,8 @@ func (s *Server) repo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := view{Repo: id, Folder: r.FormValue("in"), By: r.FormValue("by"), People: people, Names: hasPeople(document)}
-	d.Map = mapOf(score.Files(document, now), toFix, v)
+	files := score.Files(document, now)
+	d.Map = mapOf(files, toFix, v)
 	if d.Map == nil && v.Folder != "" { // it was in an older commit
 		http.NotFound(w, r)
 		return
@@ -176,6 +181,13 @@ func (s *Server) repo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d.addTrend(history[id])
+	d.Busy, d.Shares = busyOf(id, files, toFix), sharesOf(files)
+	months, err := s.Store.Months(ctx, id, now)
+	if err != nil {
+		s.failed(w, err)
+		return
+	}
+	d.Monthly = monthlyOf(months)
 	s.show(w, "repo.html", d)
 }
 

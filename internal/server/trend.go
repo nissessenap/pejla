@@ -170,4 +170,5 @@ func (d *details) addTrend(history []store.Point) {
 	for i, c := range d.Categories {
 		d.Categories[i].Change = change(text(first.Category(c.Rule)), text(last.Category(c.Rule)))
 	}
+	d.Lines = linesOf(d.Categories, history)
 }

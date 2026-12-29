@@ -250,6 +250,7 @@ One page for each level, made on the server without JavaScript. They are always 
 - **Repo:** its files with something to fix, with commits and number of problems that nobody accepted, and the problem that is furthest over its limit, so that people see why. The first 5 are next to the map. Each opens to show its functions and problems, as an agent would see them from `pejla review --all`, with links to the code on GitHub. The server doesn't go there itself.
 - **[The map](#the-map)** on a repo's page shows where its code changes.
 - **[The trend](#the-trend)** of the score is on both pages.
+- **[Four graphs](#the-graphs)** on a repo's page show how it is going.
 - **Old numbers** are marked when the commit is more than 30 days old, which is a guess. A repo that stopped sending must not look fine.
 
 ### The map
@@ -289,6 +290,18 @@ Both pages show how the total score has changed in the last 12 months: a small l
 - **Another version of pejla or a linter can give other numbers** for the same code. The repo's page says so if the first and the last report have different versions. Formulas don't matter, as all scores come from the newest.
 
 With 50 repos that have 5,000 reports each, getting the numbers for the first page took 0.6 seconds, and for one repo 0.02.
+
+### The graphs
+
+They are on a repo's page, below the map, and need nothing more from the repos.
+
+- **Problems that came and went** compares the last report of each month with the last one before it. The first report is what the first month is compared with.
+  - A problem is the same if it has the same rule in the same function. It can have got better or worse. A function or file that gets a new name counts as both new and gone.
+  - A problem that comes and goes within a month isn't seen. A month without a report has no bars, and the next one has its changes.
+  - Accepted problems count, as they do in the score, and tests don't. A new version of pejla can find other problems, which then look new.
+- **Bad and busy files** has each file by its [score](#one-file) and its commits in 12 months. The marked corner is for a score below 4 and at least 26 commits, or one every other week. Those are guesses. At most 1,000 other files are shown, and those that change least are left out.
+- **How much of the work is in bad files** compares how many files have a low score with how many of the changes they get. A commit counts once for each file in it.
+- **The score in each category** has one line for each, all with the same scale. A category that wasn't measured in the first report has no line.
 
 ## Running it
 

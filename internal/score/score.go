@@ -190,6 +190,7 @@ type Measured struct {
 	Commits int // in the last 12 months
 	// Problems are those that nobody accepted. A copy counts in all of its files, unlike in ToFix.
 	Problems int
+	Score    float64 // as OfFile gives it, so also from the accepted ones
 }
 
 // OfFile is from 1 to 10, like that of a repo, but the size of the file doesn't matter. The problems are all in it, also accepted ones.
@@ -198,12 +199,14 @@ func OfFile(problems []format.Problem) float64 {
 	for _, p := range problems {
 		sum += cost(p)
 	}
-	return 1 + 9/(1+sum/fileScale)
+	return fileScore(sum)
 }
+
+func fileScore(cost float64) float64 { return 1 + 9/(1+cost/fileScale) }
 
 // Files gives all of them, and first those that change most.
 func Files(document *format.Document, now time.Time) []Measured {
-	lines, problems := map[string]int{}, map[string]int{}
+	lines, problems, costs := map[string]int{}, map[string]int{}, map[string]float64{}
 	for _, f := range document.Report.Functions {
 		lines[f.File] = max(lines[f.File], f.LastLine)
 	}
@@ -215,6 +218,7 @@ func Files(document *format.Document, now time.Time) []Measured {
 			in[place.File] = true
 		}
 		for name := range in {
+			costs[name] += cost(p)
 			if !accepted {
 				problems[name]++
 			}
@@ -224,7 +228,7 @@ func Files(document *format.Document, now time.Time) []Measured {
 	files := make([]Measured, 0, len(lines))
 	for name, n := range lines {
 		if !IsTest(name) {
-			files = append(files, Measured{name, n, commits[name], problems[name]})
+			files = append(files, Measured{name, n, commits[name], problems[name], fileScore(costs[name])})
 		}
 	}
 	slices.SortFunc(files, func(a, b Measured) int {
