@@ -311,7 +311,6 @@ They are on a repo's page, below the map.
 - **The score in each category** has one line for each, all with the same scale. A category that wasn't measured in the first report has no line.
 - **Files that change together** joins the names of two files with a line. The pairs with the most commits come first, until there are 10 names.
   - A pair is shown if at least 5 commits touched both, and those are at least 30% of the commits to the one that changed least. From 50% it has a strong colour. The limits are guesses.
-  - It comes with the `together` that newer versions of pejla send. Until then the page doesn't have this graph.
 
 ## Running it
 
