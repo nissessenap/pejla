@@ -55,6 +55,10 @@ jobs:
           if [ -z "$FOUND" ]; then
             if [ -n "$number" ]; then gh issue close "$number"; fi
           elif [ -n "$number" ]; then
+            # GitHub notifies nobody when the text changes, so what is new also gets a comment.
+            old=$(gh issue view "$number" --json body --jq .body)
+            added=$(comm -13 <(sort <<< "$old") <(sort <<< "$FOUND"))
+            if [ -n "$added" ]; then gh issue comment "$number" --body "$added"; fi
             gh issue edit "$number" --body "$body"
           else
             gh issue create --title "$TITLE" --body "$body"

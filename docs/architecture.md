@@ -100,6 +100,7 @@ git push origin v0.2.0
 
 - **In a pull request,** only one that the pull request adds stops the merge. So a new one in old code doesn't stop unrelated work.
 - **On main,** a daily job keeps a list in an issue, also of those without a fix. It closes the issue when nothing is left.
+- **Only the program for Linux on Intel is checked.** Code in a library that only runs on Windows, Mac or ARM can be missed.
 - **`toolchain` in go.mod decides which Go we build with.** Nothing updates it by itself, so the issue is how we notice that a new Go is needed.
 - **What is already released isn't checked.** A fix on main needs a new release to reach people.
 
