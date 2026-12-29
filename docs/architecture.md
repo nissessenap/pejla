@@ -38,7 +38,7 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | Parser for TypeScript | Microsoft's own, which is written in Go since TypeScript 7. It is a dependency, through a [small module in this repo](../internal/typescript/bridge/README.md) that Go lets import it. So `go install` of pejla doesn't work, and people [download it or build it from a clone](guide.md#install) |
 | Our own rules | Each language is compared with an established linter in end-to-end tests, such as Scalafix for Scala. [Languages](languages.md) says what each one supports and what is missing, with links to upstream issues |
 | Copied code | A small check of our own in pejla, the same for all languages. It finds exact copies |
-| Long conditions | pejla counts them, with the parser of each language |
+| Long conditions | pejla counts them, with the parser of each language. A problem from 3 `&&` and `\|\|`, and not from 2 as in CodeScene. [Why](reference/counting-rules.md#limits) |
 | CLI, storage, UI | Our own |
 | What leaves the repo | Metrics, and the names of [those who changed each file](server.md#what-the-cli-sends-and-when). Never code |
 | How a repo proves who it is to the server | [GitHub OIDC](server.md#how-a-repo-proves-who-it-is), so no secrets in the repos |

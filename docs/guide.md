@@ -51,7 +51,7 @@ $ pejla review --base origin/main
 shipping.go:9 Shipping
   nesting 4, should be below 4, see line 14
   arguments 5, should be below 5
-  conditional 2, should be below 2, see line 14
+  conditional 3, should be below 3, see line 14
 
 Problems: 3. Functions touched: 1.
 Measured with revive 1.18.0 and pejla 0.0.0-20261227204606-2182cfd75427.
@@ -60,16 +60,16 @@ Measured with revive 1.18.0 and pejla 0.0.0-20261227204606-2182cfd75427.
 This is the function it's about. Line 14 is the inner `if`:
 
 ```go
-func Shipping(orders []Order, home string, free, member bool, limit int) int {
+func Shipping(orders []Order, home string, free, member bool, fee int) int {
 	total := 0
 	for _, o := range orders {
 		if o.Weight > 0 {
 			if o.Country == home {
-				if o.Express && !free && !member {
+				if o.Express && !o.Gift && !free && !member {
 					total += 20
 				}
-			} else if o.Weight > limit {
-				total += 50
+			} else {
+				total += fee
 			}
 		}
 	}
@@ -139,7 +139,7 @@ Some code is best left as it is. Say so in a comment, with the reason. This is h
 
 ```go
 //nolint:nestif // the rules read best in one place
-func Shipping(orders []Order, home string, free, member bool, limit int) int {
+func Shipping(orders []Order, home string, free, member bool, fee int) int {
 ```
 
 pejla then leaves that problem out, also for `--fail`, and says how many it left out. `--accepted` shows them, and `--fail` then counts them too:
@@ -149,7 +149,7 @@ $ pejla review --base origin/main --accepted
 shipping.go:10 Shipping
   nesting 4, should be below 4, see line 15, accepted: "the rules read best in one place"
   arguments 5, should be below 5
-  conditional 2, should be below 2, see line 15
+  conditional 3, should be below 3, see line 15
 
 Problems: 3. Functions touched: 1.
 Measured with revive 1.18.0 and pejla 0.0.0-20261227204606-2182cfd75427.

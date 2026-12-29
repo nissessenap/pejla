@@ -17,7 +17,7 @@ extension is for comes first: `extension (a: Int) def isBig` is `isBig(Int)`.
 In the Scalafix config. These are the defaults, and a value at the limit is a problem. With 0, every function is reported.
 
 ```
-Pejla { complexity = 9, nesting = 4, arguments = 5, length = 70, conditional = 2 }
+Pejla { complexity = 9, nesting = 4, arguments = 5, length = 70, conditional = 3 }
 ```
 
 ## Accept a problem

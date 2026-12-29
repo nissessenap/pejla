@@ -111,7 +111,7 @@ func TestSamples(t *testing.T) {
 		{format.Complexity, "revive", "shippingCost", 9, sample(t, "good/complexity.go"), sample(t, "bad/complexity.go")},
 		{format.Nesting, "revive", "countSold", 4, sample(t, "good/nesting.go"), sample(t, "bad/nesting.go")},
 		{format.Arguments, "revive", "label", 5, sample(t, "good/arguments.go"), sample(t, "bad/arguments.go")},
-		{format.Conditional, "pejla", "freeShipping", 2, sample(t, "good/conditional.go"), sample(t, "bad/conditional.go")},
+		{format.Conditional, "pejla", "freeShipping", 3, sample(t, "good/conditional.go"), sample(t, "bad/conditional.go")},
 		{format.Length, "revive", "seed", 80, longFunction(79), longFunction(80)},
 		{format.FileLength, "revive", "", 1000, longFile(999), longFile(1000)},
 	} {
@@ -250,8 +250,8 @@ func TestSkippedFiles(t *testing.T) {
 
 func TestOutsideFunctions(t *testing.T) {
 	inRepo(t)
-	write(t, "b.go", "package a\n\nvar x = a && b && c\n")
-	reviewed(t, exitProblems, "b.go:1\n  conditional 2, should be below 2, see line 3\n")
+	write(t, "b.go", "package a\n\nvar x = a && b && c && d\n")
+	reviewed(t, exitProblems, "b.go:1\n  conditional 3, should be below 3, see line 3\n")
 }
 
 func TestVersions(t *testing.T) {

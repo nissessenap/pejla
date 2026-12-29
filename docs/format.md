@@ -78,7 +78,7 @@ They say what is measured. CodeScene names the problem instead:
 | `nesting` | 4 | How deep blocks sit inside each other | Nested Complexity |
 | `arguments` | 5 | Arguments of a function | The same thing. We haven't checked their exact name |
 | `length` | 80 | Lines in a function's body, in Go also comments and blank ones | Large Method |
-| `conditional` | 2 | Most `&&` and `\|\|` in one expression | Complex Conditional |
+| `conditional` | 3 | Most `&&` and `\|\|` in one expression | Complex Conditional |
 | `file-length` | 1000 | Lines in a file | Lines of Code in a File |
 | `copy` | 10 | Lines of copied code, from about 75 tokens (words and signs) | Code Duplication. Theirs also looks at which copies are changed together |
 

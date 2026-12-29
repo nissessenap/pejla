@@ -162,12 +162,12 @@ func TestLines(t *testing.T) {
 
 // The line to look at is that of the deepest block, and of the longest condition.
 func TestLineToLookAt(t *testing.T) {
-	report := measureCode(t, "def f():\n  if a:\n    if b:\n      for c in d:\n        while e:\n          pass\n  a or b\n  return (a and\n    b and c)\n")
+	report := measureCode(t, "def f():\n  if a:\n    if b:\n      for c in d:\n        while e:\n          pass\n  a or b\n  return (a and\n    b and c and d)\n")
 	var got []string
 	for _, p := range report.Problems {
 		got = append(got, fmt.Sprintf("%s %d", p.Rule, p.Places[0].Line))
 	}
-	if want := "nesting 5, conditional 8"; strings.Join(got, ", ") != want {
+	if want := "complexity 0, nesting 5, conditional 8"; strings.Join(got, ", ") != want {
 		t.Errorf("got %s, want %s", strings.Join(got, ", "), want)
 	}
 }
