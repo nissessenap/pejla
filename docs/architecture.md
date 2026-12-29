@@ -94,6 +94,16 @@ git push origin v0.2.0
 - **Don't move a tag.** The programs of a release are never replaced, but the container image would be. Make a new version instead.
 - **A tag with a `-` after the version,** such as `v0.3.0-rc1`, becomes a pre-release, which the install command doesn't choose.
 
+## Known vulnerabilities
+
+**Planned, and built:** [govulncheck](https://go.dev/doc/security/vuln/) finds known vulnerabilities in code that pejla calls, in its libraries and in Go itself.
+
+- **In a pull request,** only one that the pull request adds stops the merge. So a new one in old code doesn't stop unrelated work.
+- **On main,** a daily job keeps a list in an issue, also of those without a fix. It closes the issue when nothing is left.
+- **Only the program for Linux on Intel is checked.** Code in a library that only runs on Windows, Mac or ARM can be missed.
+- **`toolchain` in go.mod decides which Go we build with.** Nothing updates it by itself, so the issue is how we notice that a new Go is needed.
+- **What is already released isn't checked.** A fix on main needs a new release to reach people.
+
 ## Which versions of a language
 
 **Decided on 2026-12-28:** pejla supports the versions that the language's own project still maintains, plus Scala 2.13. Two exceptions, decided the same day:
