@@ -17,6 +17,12 @@ import (
 // Month is how a month is written in Churn, for time.Format.
 const Month = "2006-01"
 
+// FirstMonth is when the months that count start: the one that now is in, in UTC, and the 11 before it.
+func FirstMonth(now time.Time) time.Time {
+	now = now.UTC()
+	return time.Date(now.Year(), now.Month()-11, 1, 0, 0, 0, 0, time.UTC)
+}
+
 // functionRules are those that a function can have a value for.
 var functionRules = []string{Complexity, Cognitive, Nesting, Arguments, Length, Conditional}
 

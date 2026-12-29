@@ -209,7 +209,8 @@ func pejlaFile(t *testing.T, dir, name string) ([]ourFunction, error) {
 		return nil, err
 	}
 	var all []ourFunction
-	for i, f := range functionsIn(root) {
+	for i, n := range root.All(isFunction) {
+		f := function{n}
 		_, lines := f.measure()
 		maps.DeleteFunc(lines, func(_ string, line int) bool { return line == 0 })
 		r := report.Functions[i]
@@ -334,7 +335,8 @@ func ruffOf(f function) ruffValues {
 	v := ruffValues{f.complexity(), 0, -1}
 	inside := branchesOnlyOurs(f.Node)
 	v.complexity -= inside
-	for _, other := range functionsIn(f.Node)[1:] {
+	for _, n := range f.All(isFunction)[1:] {
+		other := function{n}
 		if enclosing(other) == f.Node {
 			v.complexity += ruffOf(other).complexity
 		}

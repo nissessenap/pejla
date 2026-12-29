@@ -166,11 +166,8 @@ func commitsSince(churn []format.Churn, since string) map[string]int {
 	return commits
 }
 
-// Since is the first of the months that count: this one and the 11 before it.
-func Since(now time.Time) string {
-	now = now.UTC()
-	return time.Date(now.Year(), now.Month()-11, 1, 0, 0, 0, 0, time.UTC).Format(format.Month)
-}
+// Since is the first of the months that count, as it is written in Churn.
+func Since(now time.Time) string { return format.FirstMonth(now).Format(format.Month) }
 
 // mostChanged gives the first of those with the most commits, or "" if all are tests.
 func mostChanged(places []format.Place, commits map[string]int) string {

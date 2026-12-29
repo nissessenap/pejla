@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/NissesSenap/pejla/internal/format"
 )
 
 // Commit is what HEAD points at. What is on disk makes no difference.
@@ -106,14 +108,6 @@ func hasSuffix(name string, suffixes []string) bool {
 	return false
 }
 
-// months is how many Main counts, with the one that now is in.
-const months = 12
-
-// start is the first moment that counts. git reads "<date> - 1 year" as something else, so the date is worked out here.
-func start(now time.Time) time.Time {
-	return time.Date(now.Year(), now.Month()-(months-1), 1, 0, 0, 0, 0, time.UTC)
-}
-
 // Main is the commits on main that touched some files, with the newest first. A merged branch is one commit.
 type Main []touched
 
@@ -136,7 +130,7 @@ func (c *Commit) Main(ctx context.Context, files []string, now time.Time) (Main,
 		if month.After(now) { // from a computer with the wrong time
 			month = now
 		}
-		main = append(main, touched{month.Format("2006-01"), files})
+		main = append(main, touched{month.Format(format.Month), files})
 	})
 	return main, nil
 }
@@ -236,16 +230,20 @@ func count(counts map[string]map[string]int, file, by string) {
 
 // log gives the commits since the start, with the newest first.
 func (c *Commit) log(ctx context.Context, now time.Time, which ...string) ([]logged, error) {
-	args := append([]string{"-c", "log.showRoot=true", "log", "-z"}, which...)
-	out, err := run(ctx, c.Root, append(args,
-		// --since stops at the first older commit, also when newer ones come after it, as dates can be in any order.
-		"--since-as-filter="+start(now).Format(time.RFC3339), "--name-status", "--find-renames", "-l10000", "--format=format:%x00%ct<%aN<%aE",
-		"--encoding=UTF-8", "--no-show-signature", "--no-color", "--no-notes", "--no-ext-diff", "--no-textconv", "--no-relative", "--ignore-submodules=all",
-		"--end-of-options", c.ID)...)
+	out, err := run(ctx, c.Root, c.logArgs(now, append(which, "-z", "--name-status", "--format=format:%x00%ct<%aN<%aE", "--encoding=UTF-8")...)...)
 	if err != nil {
 		return nil, err
 	}
 	return parseLog(string(out))
+}
+
+// logArgs is for the commits since the start, whatever the user has set in git. Paths can come after it.
+func (c *Commit) logArgs(now time.Time, options ...string) []string {
+	args := append([]string{"-c", "log.showRoot=true", "log"}, options...)
+	return append(args,
+		// --since stops at the first older commit, also when newer ones come after it, as dates can be in any order.
+		"--since-as-filter="+format.FirstMonth(now).Format(time.RFC3339), "--find-renames", "-l10000", "--no-show-signature", "--no-color", "--no-notes",
+		"--no-ext-diff", "--no-textconv", "--no-relative", "--ignore-submodules=all", "--end-of-options", c.ID, "--")
 }
 
 // logged is a commit with the files that it touched. Those that it renamed have their new name as the key and the old one as

@@ -11,7 +11,8 @@ import (
 
 func functions(root *syntax.Node) []measure.Function {
 	var all []measure.Function
-	for _, f := range functionsIn(root) {
+	for _, n := range root.All(isFunction) { // also those inside another one, after it
+		f := function{n}
 		values, lines := f.measure()
 		all = append(all, measure.Function{
 			Function: format.Function{
@@ -32,19 +33,10 @@ type function struct {
 
 func isFunction(n *syntax.Node) bool { return n.Kind == "function_definition" }
 
-// functionsIn also gives those inside another one, after it.
-func functionsIn(n *syntax.Node) []function {
-	var all []function
-	for _, f := range n.All(isFunction) {
-		all = append(all, function{f})
-	}
-	return all
-}
-
 // measure gives the values, and for some of them the line to look at.
 func (f function) measure() (values, lines map[string]int) {
 	nesting, deepest := f.nesting()
-	conditional, longest := f.conditional()
+	conditional, longest := counting.Conditional(f.Node)
 	values = map[string]int{
 		format.Complexity: f.complexity(), format.Nesting: nesting, format.Length: f.length(), format.Conditional: conditional,
 	}

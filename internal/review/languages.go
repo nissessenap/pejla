@@ -82,10 +82,7 @@ func isExcluded(name string, chosen settings.Settings) bool {
 
 // measureFiles gives one report for all languages.
 func measureFiles(ctx context.Context, all []files.File) (*format.Report, map[string]error, error) {
-	report := &format.Report{
-		Format:  format.Version,
-		Linters: []format.Linter{}, Functions: []format.Function{}, Problems: []format.Problem{}, Skipped: []format.Skipped{},
-	}
+	report := format.NewReport()
 	broken := map[string]error{}
 	for _, l := range languages {
 		part, bad, err := l.measure(ctx, l.filesOf(all))

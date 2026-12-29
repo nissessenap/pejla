@@ -2,6 +2,7 @@
 package files
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -17,6 +18,15 @@ const ByteOrderMark = "\uFEFF"
 type File struct {
 	Name string // path from the root of the repo, with /
 	Code []byte
+}
+
+// Lines is how many the file has. A last one without a newline is a line too, as in revive.
+func (f File) Lines() int {
+	lines := bytes.Count(f.Code, []byte("\n"))
+	if len(f.Code) > 0 && f.Code[len(f.Code)-1] != '\n' {
+		lines++
+	}
+	return lines
 }
 
 // Read gives the content of the files, and those that were skipped. excluded says which ones a language never reads.

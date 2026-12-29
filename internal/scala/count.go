@@ -10,6 +10,8 @@ import (
 
 // How to count is described in docs/reference/counting-rules.md.
 
+var counting = syntax.Counting{Own: own, IsBranch: isBranch, IsLogic: isLogic, IsCode: isCode}
+
 // own gives the parts of n that don't belong to another function or an annotation.
 func own(n *syntax.Node) []*syntax.Node {
 	return slices.DeleteFunc(slices.Clone(n.Children), func(c *syntax.Node) bool { return isFunction(c) || c.Kind == "annotation" })
@@ -19,19 +21,8 @@ func (f function) complexity() int {
 	total := 1
 	for _, c := range own(f.Node) {
 		if c.Field != "name" { // a function can be called &&
-			total += branches(c)
+			total += counting.Branches(c)
 		}
-	}
-	return total
-}
-
-func branches(n *syntax.Node) int {
-	total := 0
-	if isBranch(n) {
-		total++
-	}
-	for _, c := range own(n) {
-		total += branches(c)
 	}
 	return total
 }
@@ -158,33 +149,6 @@ func unwrap(n *syntax.Node) *syntax.Node {
 		n = inside[0]
 	}
 	return n
-}
-
-// conditional gives the most && and || in one expression, also in the arguments of a call, and the first line that has
-// that many.
-func (f function) conditional() (longest, line int) {
-	_, longest, line = logicIn(f.Node)
-	return longest, line
-}
-
-// logicIn gives the signs in the expression that n is a part of, and the most in any expression inside n.
-func logicIn(n *syntax.Node) (signs, longest, line int) {
-	for _, c := range own(n) {
-		inside, most, at := logicIn(c)
-		if !isCode(c) {
-			signs += inside
-		}
-		if most > longest {
-			longest, line = most, at
-		}
-	}
-	if isLogic(n) {
-		signs++
-		if signs >= longest {
-			longest, line = signs, n.FirstLine
-		}
-	}
-	return signs, longest, line
 }
 
 // isLogic is for a && b, and the same as a call: a.&&(b).

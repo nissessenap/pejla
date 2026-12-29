@@ -9,23 +9,14 @@ import (
 
 // How to count is described in docs/reference/counting-rules.md.
 
+var counting = syntax.Counting{Own: own, IsBranch: isBranch, IsLogic: isLogic, IsCode: isCode}
+
 // own gives the parts of n that don't belong to another function or a decorator.
 func own(n *syntax.Node) []*syntax.Node {
 	return slices.DeleteFunc(slices.Clone(n.Children), func(c *syntax.Node) bool { return isFunction(c) || c.Kind == "decorator" })
 }
 
-func (f function) complexity() int { return 1 + branches(f.Node) }
-
-func branches(n *syntax.Node) int {
-	total := 0
-	if isBranch(n) {
-		total++
-	}
-	for _, c := range own(n) {
-		total += branches(c)
-	}
-	return total
-}
+func (f function) complexity() int { return 1 + counting.Branches(f.Node) }
 
 func isBranch(n *syntax.Node) bool {
 	switch n.Kind {
@@ -89,32 +80,7 @@ func isLevel(n *syntax.Node) bool {
 	return false
 }
 
-// conditional gives the most and and or in one expression, also in the arguments of a call, and the first line that has
-// that many.
-func (f function) conditional() (longest, line int) {
-	_, longest, line = logicIn(f.Node)
-	return longest, line
-}
-
-// logicIn gives the words in the expression that n is a part of, and the most in any expression inside n.
-func logicIn(n *syntax.Node) (words, longest, line int) {
-	for _, c := range own(n) {
-		inside, most, at := logicIn(c)
-		if !isCode(c) {
-			words += inside
-		}
-		if most > longest {
-			longest, line = most, at
-		}
-	}
-	if n.Kind == "boolean_operator" {
-		words++
-		if words >= longest {
-			longest, line = words, n.FirstLine
-		}
-	}
-	return words, longest, line
-}
+func isLogic(n *syntax.Node) bool { return n.Kind == "boolean_operator" }
 
 // isCode is for what Go would have in a function or a statement of its own, so not a part of the expression around it.
 func isCode(n *syntax.Node) bool {
