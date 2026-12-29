@@ -1,13 +1,13 @@
 name: Release
 
 on:
-  release:
-    types: [published]
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-*'] # what Go sees as a version, such as v0.2.0 or v0.2.0-rc1
 
 permissions: {}
 
 jobs:
-  # The image has the release's tag as its only tag, so there is no `latest`. .ko.yaml says how it is built.
+  # The image has the git tag as its only tag, so there is no `latest`. .ko.yaml says how it is built.
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -15,7 +15,7 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v7.0.1 # the release's tag
+      - uses: actions/checkout@v7.0.1 # the tag
         with:
           persist-credentials: false
       - uses: actions/setup-go@v7.1.0
@@ -33,4 +33,4 @@ jobs:
           ./cmd/pejla
         env:
           KO_DOCKER_REPO: ghcr.io/nissessenap/pejla
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.ref_name }}
