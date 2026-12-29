@@ -13,6 +13,8 @@ const (
 	growthTop    = 40 // room for the number of functions above the highest point
 	growthShape  = 224
 	growthFigure = growthTop + growthShape - 16
+	aboveFirst   = growthFigure - 34 // over the first score, so that the number of functions isn't written on it
+	aboveLast    = growthFigure - 64 // the last one is larger
 	growthWhen   = growthTop + growthShape + 24
 	growthHeight = growthWhen + 8
 )
@@ -56,7 +58,7 @@ func growthOf(t *trend) *growth {
 	g.Shape = fmt.Sprintf("M0 %d%sL%d %dZ", trendHeight, line.String(), trendWidth, trendHeight)
 	g.Between = between(g.Points)
 	g.First, g.Last = g.Points[0], g.Points[len(g.Points)-1]
-	g.First.SizeAt, g.Last.SizeAt = above(g.Points, 0, 0.4*trendWidth), above(g.Points, 0.6*trendWidth, trendWidth)
+	g.First.SizeAt, g.Last.SizeAt = min(aboveFirst, above(g.Points, 0, 0.4*trendWidth)), min(aboveLast, above(g.Points, 0.6*trendWidth, trendWidth))
 	return g
 }
 
@@ -89,7 +91,7 @@ func between(points []grown) []grown {
 		p := slices.MinFunc(points, func(a, b grown) int {
 			return cmp.Compare(math.Abs(a.Percent-quarter), math.Abs(b.Percent-quarter))
 		})
-		if math.Abs(p.Percent-quarter) <= 8 {
+		if math.Abs(p.Percent-quarter) <= 5 {
 			p.Middle = quarter == 50
 			chosen = append(chosen, p)
 		}

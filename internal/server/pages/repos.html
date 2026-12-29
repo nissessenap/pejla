@@ -4,14 +4,14 @@
 <h1>Where to start</h1>
 {{if .Repos}}
 <p class="intro">Repos where unhealthy code changes most often come first. The score goes from 1 to 10, and 10 means no problems.</p>
-<div class="sides all">
+<div{{if .Overview}} class="sides all"{{end}}>
 {{with .Overview}}{{template "overview" .}}{{end}}
 <ol class="repos">
 {{range .Repos}}<li>
 <p class="repo-score{{if .Low}} low{{end}}">{{.Score}}</p>
 <div>
 <h2><a href="/repos/{{.ID}}">{{.Name}}</a></h2>
-<p class="value">{{if .Worst}}Worst in {{label .Worst}} <strong>{{.WorstHas}}</strong>{{else}}No problems{{end}}</p>
+<p class="value">{{if .Worst}}Worst in {{label .Worst}} <strong>{{.WorstHas}}</strong>{{else if eq .Score "–"}}No functions outside tests{{else}}No problems{{end}}</p>
 {{if .Start}}<p class="value">Start with</p>
 <ol>{{range .Start}}<li><code>{{.}}</code></li>{{end}}</ol>{{else}}<p class="value">Nothing to fix that changed in the last year</p>{{end}}
 <p class="value">Measured commit from {{.Date}}{{if .Old}} <strong class="old">Old numbers</strong>{{end}}</p>

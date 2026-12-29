@@ -67,6 +67,7 @@ thead th { color: var(--quiet); font-size: .875rem; font-weight: 500; white-spac
 .files > li { border-top: 1px solid var(--line) }
 summary { padding: .625rem 0; cursor: pointer; color: var(--quiet) }
 .files summary { display: grid; grid-template-columns: 2.125rem minmax(0, 1fr); gap: .875rem; padding: .875rem 0; color: var(--text); list-style: none }
+.what { overflow-wrap: anywhere }
 .files summary::-webkit-details-marker { display: none }
 .files summary:hover strong { text-decoration: underline }
 .nr { height: 2.125rem; display: flex; align-items: center; justify-content: center; font: 600 .9375rem var(--title); color: var(--quiet) }
@@ -113,22 +114,23 @@ summary { padding: .625rem 0; cursor: pointer; color: var(--quiet) }
 .level-4 { --fill: #ff8568 }
 .level-5 { --fill: #ffe0a3 }
 .folder { fill: #b48cff; fill-opacity: .07 }
-.file { fill: var(--fill) }
+.file { fill: var(--fill); stroke: #8d7aa8 }
 .first { stroke: #fff; stroke-width: 4px }
-.disc { fill: var(--page); pointer-events: none }
 a:hover > .folder, a:focus-visible > .folder, a:hover > .file { stroke: #fff; stroke-width: 3px }
 .map text { fill: var(--text); stroke: var(--page); stroke-width: 6px; paint-order: stroke; font-size: 22px; font-weight: 600; text-anchor: middle; pointer-events: none }
-.map .place { stroke: none; font-weight: 700 }
+.map .place { font-weight: 700 }
 .legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; list-style: none; margin: 1rem 0; padding: 0; color: var(--quiet); font-size: .875rem }
-.swatch { display: inline-block; width: .875rem; height: .875rem; margin-right: .375rem; vertical-align: -.125rem; border-radius: 50%; background: var(--fill) }
+.swatch { display: inline-block; width: .875rem; height: .875rem; margin-right: .375rem; vertical-align: -.125rem; border: 1px solid #8d7aa8; border-radius: 50%; background: var(--fill) }
 .map.all text { font-size: 32px }
 .people { width: auto; min-width: min(20rem, 100%) }
 
-@media (max-width: 56rem) {
+@media (max-width: 70rem) {
   .hero, .sides, .sides.all { grid-template-columns: minmax(0, 1fr) }
 }
-@media (max-width: 40rem) {
+@media (max-width: 48rem) {
   .growth .extra { display: none }
+}
+@media (max-width: 40rem) {
   .growth .figure { font-size: 24px }
   .growth .figure.last { font-size: 46px }
   .repos > li { grid-template-columns: 3.5rem minmax(0, 1fr) }

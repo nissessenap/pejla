@@ -54,6 +54,18 @@ func TestGrowthWithTwoReports(t *testing.T) {
 	}
 }
 
+// The scores have a fixed place, so where there are few functions their number must be written higher up.
+func TestGrowthKeepsTextsApart(t *testing.T) {
+	small, shrunk := growthOf(sized(100, 130, 3000, 5000)), growthOf(sized(5000, 5000, 300, 300, 200))
+	if small.First.SizeAt != aboveFirst || shrunk.Last.SizeAt != aboveLast {
+		t.Errorf("at %d and %d", small.First.SizeAt, shrunk.Last.SizeAt)
+	}
+	// Six reports are 20% from each other, and seven are 17%, which is too close to the ends.
+	if six, seven := growthOf(sized(1, 1, 1, 1, 1, 1)), growthOf(sized(1, 1, 1, 1, 1, 1, 1)); len(six.Between) != 2 || len(seven.Between) != 1 {
+		t.Errorf("%d and %d between", len(six.Between), len(seven.Between))
+	}
+}
+
 func TestCountOf(t *testing.T) {
 	for n, want := range map[int]string{0: "0 files", 1: "1 file", 999: "999 files", 1000: "1,000 files", 1234567: "1,234,567 files"} {
 		if got := countOf(n, "file"); got != want {

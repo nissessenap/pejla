@@ -6,7 +6,7 @@
 {{end}}<svg viewBox="0 {{.Top}} {{.Width}} {{.Height}}" role="group" aria-label="Map of the files. The table below has the same numbers.">
 {{range .Folders}}<a href="{{.To}}"><circle class="folder" cx="{{.X}}" cy="{{.Y}}" r="{{.R}}"><title>{{.Name}}/</title></circle></a>
 {{end}}{{range .Files}}<a href="{{.To}}" tabindex="-1"><circle class="file level-{{.Level}}{{if .Number}} first{{end}}" cx="{{.X}}" cy="{{.Y}}" r="{{.R}}"><title>{{.Name}}: {{template "counts" .}}, {{.Lines}} lines{{if $.People}}, changed by {{.People}} {{if eq .People 1}}person{{else}}people{{end}}{{end}}</title></circle></a>
-{{end}}{{range .Folders}}{{template "name" .}}{{end}}{{range .Files}}{{if .Number}}<circle class="disc" cx="{{.X}}" cy="{{.Y}}" r="14"/><text class="place" x="{{.X}}" y="{{.LabelY}}">{{.Number}}</text>
+{{end}}{{range .Folders}}{{template "name" .}}{{end}}{{range .Files}}{{if .Number}}<text class="place" x="{{.X}}" y="{{.LabelY}}">{{.Number}}</text>
 {{else}}{{template "name" .}}{{end}}{{end}}</svg>
 <ul class="legend" aria-label="{{range .Choices}}{{if not .To}}{{.Name}}{{end}}{{end}} for each colour">{{range $level, $text := .Legend}}<li><span class="swatch level-{{$level}}"></span>{{$text}}</li>{{end}}</ul>
 </div>

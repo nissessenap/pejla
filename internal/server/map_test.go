@@ -134,7 +134,7 @@ func TestMapOnPage(t *testing.T) {
 	f.save(t, identity.Run{RepoID: 7, Repo: "acme/shop", ID: 1, Attempt: 1}, time.Now())
 	f.look(t, "/repos/7", []string{
 		`<title>shop/a#b?.go: 3 problems, 7 commits in 12 months, 90 lines, changed by 2 people</title>`, `class="file level-2 first"`, `href="/repos/7/file?path=shop%2Fa%23b%3F.go"`,
-		`<circle class="disc"`, `<span class="nr on-map">1</span>`, `href="?by=commits&amp;in=shop#map"`, `<strong aria-current="true">Commits</strong>`, "<title>b.go: 1 problem, 0 commits",
+		`class="place"`, `<span class="nr on-map">1</span>`, `href="?by=commits&amp;in=shop#map"`, `<strong aria-current="true">Commits</strong>`, "<title>b.go: 1 problem, 0 commits",
 	}, []string{`aria-label="Folder"`, `style="`})
 	f.look(t, "/repos/7?in=shop&by=problems", []string{`class="file level-2 first"`, `<strong aria-current="true">shop</strong>`}, []string{"<title>b.go"})
 	if status, _ := f.ask("GET", "/repos/7?in=%3Cscript%3E", "", nil); status != 404 {
