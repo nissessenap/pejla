@@ -197,7 +197,7 @@ func ownName(n *tsc.Node) string {
 
 // holderOf gives what has the expression as its value: a = n, const a = n, or a property. It is nil if nothing has.
 func holderOf(n *tsc.Node) *tsc.Node {
-	for n.Parent != nil && slices.Contains([]tsc.Kind{tsc.KindParenthesizedExpression, tsc.KindAsExpression, tsc.KindSatisfiesExpression}, n.Parent.Kind) {
+	for n.Parent != nil && addsNothing(n.Parent, n) {
 		n = n.Parent
 	}
 	holder := n.Parent
@@ -223,6 +223,25 @@ func printable(name string) string {
 		return name
 	}
 	return strings.Trim(strconv.Quote(name), `"`)
+}
+
+// addsNothing says if the expression is still about n, which is a part of it.
+func addsNothing(around, n *tsc.Node) bool {
+	switch around.Kind {
+	case tsc.KindParenthesizedExpression, tsc.KindAsExpression, tsc.KindSatisfiesExpression:
+		return true
+	case tsc.KindCallExpression:
+		return isReactWrapper(around.Expression()) && slices.Index(around.Arguments(), n) == 0
+	}
+	return false
+}
+
+// isReactWrapper is for what React gives a function to and gets the same component or function back from.
+func isReactWrapper(called *tsc.Node) bool {
+	if tsc.IsPropertyAccessExpression(called) && textOf(called.Expression()) == "React" {
+		called = called.Name()
+	}
+	return tsc.IsIdentifier(called) && slices.Contains([]string{"memo", "forwardRef", "useCallback"}, called.Text())
 }
 
 // textOf gives the last part of a name such as exports.a, and "" for what isn't only a name.

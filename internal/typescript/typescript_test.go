@@ -151,7 +151,15 @@ func TestFunctions(t *testing.T) {
 		"export default function () {}":                                                    " [] 0",
 		"function f() { return () => { function g() {} } }":                                "f [] 0,  [] 0, f.g [] 0",
 		"namespace A.B { export function f() {} }":                                         "A.B.f [] 0",
-		"const f = memo(() => 1)":                                                          " [] 0",
+		"const f = memo(() => 1)":                                                          "f [] 0",
+		"const f = memo(() => { const g = () => 1 }, (a, b) => a === b)":                   "f [] 0, f.g [] 0,  [ ] 2",
+		"const f = React.memo(React.forwardRef<A, B>((a, b) => 1)) as C":                   "f [ ] 2",
+		"const f = memo(function g() {})":                                                  "g [] 0",
+		"const f = useCallback(async () => {}, [a])":                                       "f [] 0",
+		"const f = memo(); memo(() => 1)":                                                  " [] 0",
+		"const f = memo(g(() => 1)), h = a.memo(() => 1), i = a.map(() => 1)":              " [] 0,  [] 0,  [] 0",
+		"const f = useMemo(() => () => 1, [])":                                             " [] 0,  [] 0",
+		"export default memo(() => 1)":                                                     " [] 0",
 	} {
 		var got []string
 		for _, f := range measureCode(t, code).Functions {
