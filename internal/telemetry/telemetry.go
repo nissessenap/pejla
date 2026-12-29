@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
+	"slices"
 	"strings"
+	"sync"
 
 	"github.com/go-logr/logr"
 	"go.opentelemetry.io/contrib/instrumentation/runtime"
@@ -47,21 +49,29 @@ func wanted(getenv func(string) string, signal string) (bool, error) {
 	default:
 		return false, fmt.Errorf("%s must be otlp or none, and is %q", exporter, chosen)
 	}
-	endpoint, address := either(getenv, signal, "ENDPOINT")
-	if address == "" && chosen == "" {
+	if _, address := either(getenv, signal, "ENDPOINT"); address == "" && chosen == "" {
 		return false, nil
 	}
-	// With a mistake in one of these two, OpenTelemetry would send to somewhere else, or in another way.
-	if address == "" {
-		address = "http://localhost:4318" // as OpenTelemetry does
-	}
-	if u, err := url.Parse(address); err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Host == "" {
-		return false, fmt.Errorf("%s must be an address such as http://localhost:4318", endpoint) // without it, as it can have a password
+	err := check(getenv, signal)
+	return err == nil, err
+}
+
+// check is for what OpenTelemetry would only write in the log, and then send to somewhere else, or in another way.
+func check(getenv func(string) string, signal string) error {
+	if name, address := either(getenv, signal, "ENDPOINT"); address != "" { // without one, it's this computer
+		// The errors leave the address out, as it can have a password.
+		u, err := url.Parse(address)
+		if err != nil || u.Host == "" || !slices.Contains([]string{"http", "https"}, u.Scheme) {
+			return fmt.Errorf("%s must be an address such as http://localhost:4318", name)
+		}
+		if u.User != nil {
+			return fmt.Errorf("%s can't have a user or password. Use OTEL_EXPORTER_OTLP_HEADERS", name)
+		}
 	}
 	if name, protocol := either(getenv, signal, "PROTOCOL"); protocol != "" && protocol != "http/protobuf" {
-		return false, fmt.Errorf("%s must be http/protobuf, and is %q", name, protocol)
+		return fmt.Errorf("%s must be http/protobuf, and is %q", name, protocol)
 	}
-	return true, nil
+	return nil
 }
 
 // either gives the variable for only this signal if it's set, and otherwise the one for all.
@@ -77,6 +87,9 @@ func either(getenv func(string) string, signal, setting string) (name, value str
 // Start makes everything that uses OpenTelemetry send. stop sends what is left. A collector that doesn't answer is only a line
 // in the log.
 func Start(ctx context.Context, s Settings, log *slog.Logger) (stop func(context.Context), err error) {
+	if s == (Settings{}) {
+		return func(context.Context) {}, nil
+	}
 	otel.SetLogger(logr.FromSlogHandler(log.Handler()))
 	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) { log.Warn("problem with traces or metrics", "error", err) }))
 	about, err := resource.New(ctx, resource.WithTelemetrySDK(),
@@ -86,39 +99,51 @@ func Start(ctx context.Context, s Settings, log *slog.Logger) (stop func(context
 		return nil, err
 	}
 	var stops []func(context.Context) error
-	if s.Traces {
-		exporter, err := otlptracehttp.New(ctx)
+	for _, signal := range []struct {
+		on    bool
+		start func(context.Context, *resource.Resource) (stop func(context.Context) error, err error)
+	}{{s.Traces, startTraces}, {s.Metrics, startMetrics}} {
+		if !signal.on {
+			continue
+		}
+		stop, err := signal.start(ctx, about)
 		if err != nil {
 			return nil, err
 		}
-		traces := trace.NewTracerProvider(trace.WithResource(about), trace.WithBatcher(withoutReader{exporter}))
-		otel.SetTracerProvider(traces)
-		stops = append(stops, traces.Shutdown)
-	}
-	if s.Metrics {
-		exporter, err := otlpmetrichttp.New(ctx)
-		if err != nil {
-			return nil, err
-		}
-		metrics := metric.NewMeterProvider(metric.WithResource(about), metric.WithReader(metric.NewPeriodicReader(exporter)), metric.WithView(withoutHost))
-		otel.SetMeterProvider(metrics)
-		stops = append(stops, metrics.Shutdown)
-		if err := runtime.Start(); err != nil {
-			return nil, err
-		}
+		stops = append(stops, stop)
 	}
 	return func(ctx context.Context) {
+		var all sync.WaitGroup // at the same time, so that one that hangs doesn't take the time of the other
 		for _, stop := range stops {
-			if err := stop(ctx); err != nil {
-				otel.Handle(err)
-			}
+			all.Go(func() {
+				if err := stop(ctx); err != nil {
+					otel.Handle(err)
+				}
+			})
 		}
+		all.Wait()
 	}, nil
 }
 
-// withoutHost is because anyone can send any Host header, and each new one would be a new series.
-var withoutHost = metric.NewView(metric.Instrument{Name: "http.server.*"},
-	metric.Stream{AttributeFilter: attribute.NewDenyKeysFilter(semconv.ServerAddressKey, semconv.ServerPortKey)})
+func startTraces(ctx context.Context, about *resource.Resource) (stop func(context.Context) error, err error) {
+	exporter, err := otlptracehttp.New(ctx)
+	if err != nil {
+		return nil, err
+	}
+	traces := trace.NewTracerProvider(trace.WithResource(about), trace.WithBatcher(withoutReader{exporter}))
+	otel.SetTracerProvider(traces)
+	return traces.Shutdown, nil
+}
+
+func startMetrics(ctx context.Context, about *resource.Resource) (stop func(context.Context) error, err error) {
+	exporter, err := otlpmetrichttp.New(ctx)
+	if err != nil {
+		return nil, err
+	}
+	metrics := metric.NewMeterProvider(metric.WithResource(about), metric.WithReader(metric.NewPeriodicReader(exporter)))
+	otel.SetMeterProvider(metrics)
+	return metrics.Shutdown, runtime.Start()
+}
 
 // readerKeys say who looked at a page, or at which file, which pejla promises not to store.
 var readerKeys = attribute.NewDenyKeysFilter(semconv.ClientAddressKey, semconv.NetworkPeerAddressKey, semconv.NetworkPeerPortKey,

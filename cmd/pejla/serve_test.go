@@ -9,10 +9,14 @@ import (
 	"os/exec"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
 	"testing"
+
+	collectortrace "go.opentelemetry.io/proto/otlp/collector/trace/v1"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/NissesSenap/pejla/internal/identity"
 	"github.com/NissesSenap/pejla/internal/pgtest"
@@ -69,8 +73,8 @@ func TestLocalSettings(t *testing.T) {
 	}
 }
 
-// start runs pejla serve, and gives its address. stop asks it to stop.
-func start(t *testing.T, args []string, env ...string) (address string, stop func()) {
+// start runs pejla serve, and gives its address. stop asks it to stop, and gives the rest of its log.
+func start(t *testing.T, args []string, env ...string) (address string, stop func() string) {
 	t.Helper()
 	cmd := exec.Command(binary, append([]string{"serve"}, args...)...)
 	cmd.Env = append(os.Environ(), append(env, "PEJLA_DATABASE_URL="+pgtest.Database(t), "PEJLA_LISTEN=127.0.0.1:0")...)
@@ -82,19 +86,22 @@ func start(t *testing.T, args []string, env ...string) (address string, stop fun
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { cmd.Process.Kill() }) //nolint:errcheck // only if the test stopped early
-	line, _ := bufio.NewReader(stdout).ReadString('\n')
+	lines := bufio.NewReader(stdout)
+	line, _ := lines.ReadString('\n')
 	found := regexp.MustCompile(`"address":"([^"]+)"`).FindStringSubmatch(line)
 	if found == nil {
 		t.Fatalf("no address in %q", line)
 	}
-	return "http://" + found[1], func() {
+	return "http://" + found[1], func() string {
 		t.Helper()
 		if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
 			t.Fatal(err)
 		}
+		log, _ := io.ReadAll(lines) // before Wait, which closes it
 		if err := cmd.Wait(); err != nil {
 			t.Errorf("after SIGTERM: %v", err)
 		}
+		return string(log)
 	}
 }
 
@@ -209,15 +216,40 @@ func TestServeSendsTracesAndMetrics(t *testing.T) {
 			}
 		}
 	}
+	var traces collectortrace.ExportTraceServiceRequest
+	if err := proto.Unmarshal([]byte(sent("/v1/traces")), &traces); err != nil { // several after each other are one
+		t.Fatal(err)
+	}
+	if got := routes(&traces); !slices.Equal(got, []string{"/api/v1/report", "/repos/{id}/file"}) {
+		t.Errorf("the routes in the traces are %q", got)
+	}
 	if strings.Contains(sent("/v1/metrics"), "localhost") {
 		t.Error("the metrics have the Host header, which anyone can choose")
 	}
 }
 
+// routes gives http.route for each request, in order.
+func routes(traces *collectortrace.ExportTraceServiceRequest) []string {
+	var all []string
+	for _, resource := range traces.ResourceSpans {
+		for _, scope := range resource.ScopeSpans {
+			for _, span := range scope.Spans {
+				for _, attribute := range span.Attributes {
+					if attribute.Key == "http.route" {
+						all = append(all, attribute.Value.GetStringValue())
+					}
+				}
+			}
+		}
+	}
+	slices.Sort(all)
+	return all
+}
+
 // Without a setting for it, nothing is sent. One that pejla can't follow stops it.
 func TestServeWithoutCollector(t *testing.T) {
 	to, sent := collector(t)
-	address, stop := start(t, []string{"--local"}, "OTEL_EXPORTER_OTLP_ENDPOINT="+to, "OTEL_SDK_DISABLED=true")
+	address, stop := start(t, []string{"--local"}, "OTEL_EXPORTER_OTLP_ENDPOINT="+to, "OTEL_SDK_DISABLED=true", "OTEL_RESOURCE_ATTRIBUTES=broken")
 	get(t, address)
 	stop()
 	if got := sent("/v1/traces") + sent("/v1/metrics"); got != "" {
@@ -230,13 +262,25 @@ func TestServeWithoutCollector(t *testing.T) {
 	}
 }
 
-// A collector that is gone is only a line in the log.
-func TestServeWhenTheCollectorIsGone(t *testing.T) {
-	address, stop := start(t, []string{"--local"}, "OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:1")
+// A collector that hangs is only a line in the log, and the other signal still gets there.
+func TestServeWhenTheCollectorHangs(t *testing.T) {
+	to, sent := collector(t)
+	hangs := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body) //nolint:errcheck // so that the server sees when the client has gone
+		<-r.Context().Done()
+	}))
+	t.Cleanup(hangs.Close)
+	address, stop := start(t, []string{"--local"}, "OTEL_EXPORTER_OTLP_ENDPOINT="+to, "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT="+hangs.URL)
 	if body := get(t, address); !strings.Contains(body, "<html") {
 		t.Errorf("the page:\n%s", body)
 	}
-	stop()
+	log := stop()
+	if !strings.Contains(log, `"msg":"problem with traces or metrics"`) {
+		t.Errorf("the log:\n%s", log)
+	}
+	if !strings.Contains(sent("/v1/metrics"), "http.server.request.duration") {
+		t.Error("the metrics were lost")
+	}
 }
 
 func TestServeErrors(t *testing.T) {

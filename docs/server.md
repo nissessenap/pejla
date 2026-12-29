@@ -340,7 +340,7 @@ The first line in the log says if they are on. The settings are [OpenTelemetry's
 
 - **A trace** is one request: how long it took, the time to read a report, and each question to the database. For a report it also has the repo's name and the commit.
 - **Metrics** are the time for requests by page and status, the time for questions to the database, its connections, and Go's memory. Calls to `/healthz` are in neither, but show up among the database's connections.
-- **Only HTTP works, and not gRPC,** so use the collector's port 4318 and not 4317. With another protocol or a wrong address, the server doesn't start.
+- **Only HTTP works, and not gRPC,** so use the collector's port 4318 and not 4317. With another protocol, or an address that isn't `http://` or `https://`, the server doesn't start. Other mistakes in the settings, such as in the sampler, are only in the log.
 - **Who reads isn't sent:** no IP addresses, browsers, or which file someone looked at. The SQL is there, but not the values in it.
 - **A trace always starts in pejla,** also if a proxy in front has one of its own. Otherwise anyone who can send a request could decide what is traced.
 - **If the collector doesn't answer,** there is a line in the log, and pejla works as before.

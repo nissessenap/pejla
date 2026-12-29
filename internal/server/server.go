@@ -42,14 +42,13 @@ type Server struct {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("PUT /api/v1/report", s.report)
+	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /{$}", guarded(s.repos))
 	mux.HandleFunc("GET /repos/{id}", guarded(s.repo))
 	mux.HandleFunc("GET /repos/{id}/file", guarded(s.file))
 	mux.HandleFunc("GET /style.css", guarded(style))
-	all := http.NewServeMux()
-	all.HandleFunc("GET /healthz", s.healthz)
-	all.Handle("/", otelhttp.NewHandler(mux, "pejla serve"))
-	return all
+	return otelhttp.NewHandler(otelhttp.RouteMiddleware(mux), "pejla serve", otelhttp.WithRouteTracking(),
+		otelhttp.WithFilter(func(r *http.Request) bool { return r.URL.Path != "/healthz" }))
 }
 
 func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {

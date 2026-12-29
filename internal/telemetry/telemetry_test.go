@@ -23,6 +23,7 @@ func TestRead(t *testing.T) {
 		"Prometheus":         {[]string{"OTEL_METRICS_EXPORTER", "prometheus"}, Settings{}, "OTEL_METRICS_EXPORTER must be otlp or none"},
 		"grpc":               {[]string{all, collector, "OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "grpc"}, Settings{Metrics: true}, "OTEL_EXPORTER_OTLP_TRACES_PROTOCOL must be"},
 		"grpc, by exporter":  {[]string{"OTEL_TRACES_EXPORTER", "otlp", "OTEL_EXPORTER_OTLP_PROTOCOL", "grpc"}, Settings{}, "OTEL_EXPORTER_OTLP_PROTOCOL must be"},
+		"password":           {[]string{all, "http://me:hidden@localhost:4318"}, Settings{}, all + " can't have a user or password"},
 		"address of no kind": {[]string{all, "me:hidden@localhost:4318"}, Settings{}, all + " must be an address"},
 	} {
 		t.Run(name, func(t *testing.T) {
