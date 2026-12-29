@@ -173,11 +173,14 @@ func checkLimit(l Limit) error {
 	if !slices.Contains(rules, l.Rule) {
 		return fmt.Errorf("unknown rule %q for a limit", l.Rule)
 	}
-	forAll := l.Language == ""
-	if forAll != ComparesPlaces(l.Rule) || !forAll && !linter.MatchString(l.Language) {
+	known := slices.Contains(Languages, l.Language)
+	if ComparesPlaces(l.Rule) {
+		known = l.Language == ""
+	}
+	if !known {
 		return fmt.Errorf("the limit for %s can't be for the language %q", l.Rule, l.Language)
 	}
-	if min(l.Value, l.Default) < 1 || l.Value == l.Default {
+	if min(l.Value, l.Default) < 1 {
 		return fmt.Errorf("the limit for %s is %d, and the default %d", l.Rule, l.Value, l.Default)
 	}
 	return nil

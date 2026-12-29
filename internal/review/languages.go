@@ -20,7 +20,7 @@ import (
 
 // language is how to check the files in one language.
 type language struct {
-	name     string // for people
+	name     string // one of format.Languages
 	limits   []limits.Limit
 	suffixes []string
 	excluded func(name string) bool
@@ -38,7 +38,7 @@ type language struct {
 
 var languages = []language{
 	{
-		name: "Go", limits: limits.Go,
+		name: format.Go, limits: limits.Go,
 		suffixes: []string{".go"}, excluded: golang.Excluded,
 		measure: func(_ context.Context, all []files.File, changed limits.Changed) (*format.Report, map[string]error, error) {
 			return golang.Measure(all, changed)
@@ -49,19 +49,19 @@ var languages = []language{
 		},
 	},
 	{
-		name: "Python", limits: limits.Python,
+		name: format.Python, limits: limits.Python,
 		suffixes: []string{".py"}, excluded: func(string) bool { return false },
 		measure: python.Language.Measure,
 		copies:  copies.Python, functions: python.Language.Functions, generated: func([]byte) bool { return false }, acceptsCopies: python.Language.AcceptsCopies,
 	},
 	{
-		name: "Scala", limits: limits.Scala,
+		name: format.Scala, limits: limits.Scala,
 		suffixes: []string{".scala"}, excluded: func(string) bool { return false },
 		measure: scala.Language.Measure,
 		copies:  copies.Scala, functions: scala.Language.Functions, generated: func([]byte) bool { return false }, acceptsCopies: scala.Language.AcceptsCopies,
 	},
 	{
-		name: "TypeScript", limits: limits.TypeScript,
+		name: format.TypeScript, limits: limits.TypeScript,
 		suffixes: typescript.Suffixes, excluded: typescript.Excluded,
 		measure: typescript.Language.Measure,
 		copies:  typescript.Language.Copies, functions: typescript.Language.Functions, generated: typescript.Generated, acceptsCopies: typescript.Language.AcceptsCopies,
@@ -104,7 +104,7 @@ func measureFiles(ctx context.Context, all []files.File, changed limits.Changed)
 		}
 		report.Linters = append(report.Linters, part.Linters...)
 		if len(part.Linters) > 0 { // the repo has files in the language
-			report.Limits = append(report.Limits, changed.From(l.limits, l.name)...)
+			report.Limits = append(report.Limits, changed.Used(l.limits, l.name)...)
 		}
 		report.Functions = append(report.Functions, part.Functions...)
 		report.Problems = append(report.Problems, part.Problems...)
@@ -113,7 +113,7 @@ func measureFiles(ctx context.Context, all []files.File, changed limits.Changed)
 	}
 	if len(report.Linters) > 0 { // some of the values are our own
 		report.Linters = append(report.Linters, format.Linter{Name: "pejla", Version: version.String()})
-		report.Limits = append(report.Limits, changed.From(limits.Copies, "")...)
+		report.Limits = append(report.Limits, changed.Used(limits.Copies, "")...)
 	}
 	return report, broken, nil
 }

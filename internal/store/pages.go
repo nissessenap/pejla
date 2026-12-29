@@ -84,7 +84,7 @@ type Repo struct {
 	Name   string // empty if another repo has it now
 	Time   time.Time
 	Health score.Health
-	Limits []format.Limit // those that it has changed
+	Limits []format.Limit // those that were used
 	Start  []string       // the files to start with, at most three
 }
 

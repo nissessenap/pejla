@@ -2,7 +2,7 @@
 
 **Built for Go, Python, Scala and TypeScript.** The rest is planned. What revive and our own rules find is turned into this. The CLI, the server and the UI know only this format, and not where it comes from.
 
-It has the linters and parsers that were used, [the limits that the repo has changed](#rules), the functions with their values, the problems, and the files that were skipped. This is what `pejla report` sends,
+It has the linters and parsers that were used, [the limits](#rules), the functions with their values, the problems, and the files that were skipped. This is what `pejla report` sends,
 together with the commit, and [how often each file changed, who changed it, and which files change together](server.md#what-the-cli-sends-and-when).
 
 ```json
@@ -107,7 +107,7 @@ Low Cohesion, functions in the same file that have nothing to do with each other
   were touched, so it must not be sent to the server.
 - **`commits`** is how many commits on main touched the function in the last 12 months. Only [`pejla report`](server.md#what-the-cli-sends-and-when) counts them, and it leaves out a 0.
 - **0 means measured, and none.** revive says nothing about a 0, so pejla fills it in when revive covers the function. A value that nothing measured is left out.
-- **`limits`** has the limits that the repo [has changed](guide.md#change-the-limits), with pejla's own as `default`, and is empty if there are none. There is one for each language that the repo has files in, as `Go`, `Python`, `Scala` or `TypeScript`, if its default is another. `copy` and `similar` have no `language`, as they are the same for all.
+- **`limits`** has the limits that were used, also those that the repo hasn't [changed](guide.md#change-the-limits), with pejla's own as `default`. They are for each language with files in the report: `Go`, `Python`, `Scala` or `TypeScript`. `copy` and `similar` have no `language`, as they are the same for all.
 - **Accepted problems are always included.** The CLI and the UI choose if they are shown.
 - **One problem for each rule and function,** with the highest value, also when several blocks or conditions in it are at the limit or over. For copied code and similar functions, each group is a problem of its own.
 - **A problem is accepted when all its places are.** For copied code and similar functions, that means every one of them. For several blocks or conditions in one function, all that are at the limit or over.

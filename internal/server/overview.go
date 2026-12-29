@@ -61,7 +61,7 @@ func overviewOf(repos []store.Repo) *overview {
 			continue
 		}
 		r := byName[b.Path]
-		s.OwnLimits = len(r.Limits) > 0
+		s.OwnLimits = len(ownLimitsOf(r.Limits)) > 0
 		s.To, s.Functions = fmt.Sprintf("/repos/%d", r.ID), r.Health.Functions
 		total, ok := r.Health.Total()
 		s.Score, s.Level = scoreText(total, ok), band(total)

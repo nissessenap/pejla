@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ func TestOwnLimitsOf(t *testing.T) {
 		{Rule: format.Length, Language: "Go", Value: 100, Default: 80}, {Rule: format.Conditional, Language: "Go", Value: 4, Default: 3},
 		{Rule: format.Length, Language: "Python", Value: 100, Default: 70}, {Rule: format.Length, Language: "Scala", Value: 100, Default: 70},
 		{Rule: format.Length, Language: "TypeScript", Value: 100, Default: 70}, {Rule: format.Copy, Value: 20, Default: 10},
+		{Rule: format.Nesting, Language: "Go", Value: 4, Default: 4}, {Rule: format.Similar, Value: 75, Default: 75},
 	}))
 	if want := "[{length 100 80 in Go and 70 in Python, Scala and TypeScript} {conditional 4 3 in Go} {copy 20 10}]"; got != want {
 		t.Errorf("got %s", got)
@@ -25,23 +27,23 @@ func TestOwnLimitsOf(t *testing.T) {
 
 func TestOwnLimitsOnPages(t *testing.T) {
 	f := newFixture(t)
-	send := func(repo int64, name, commit string, at time.Time, limits ...format.Limit) {
+	send := func(repo int64, name, commit string, at time.Time, fileLength, copied int) {
 		t.Helper()
 		report := format.NewReport()
 		report.Functions = []format.Function{{File: "a.go", Name: "a", FirstLine: 1, LastLine: 2}}
-		report.Limits = append(report.Limits, limits...)
+		report.Limits = []format.Limit{{Rule: format.FileLength, Language: "Go", Value: fileLength, Default: 1000}, {Rule: format.Copy, Value: copied, Default: 10}}
 		document := &format.Document{Commit: commit + "23456789012345678901234567890123456789", Time: at, Report: report}
 		if _, err := f.store.Save(t.Context(), &identity.Run{RepoID: repo, Repo: name, ID: at.Unix(), Attempt: 1}, document); err != nil {
 			t.Fatal(err)
 		}
 	}
 	now := time.Now()
-	send(1, "acme/own", "01", now.Add(-time.Hour))
-	send(1, "acme/own", "02", now, format.Limit{Rule: format.FileLength, Language: "Go", Value: 1200, Default: 1000}, format.Limit{Rule: format.Copy, Value: 20, Default: 10})
-	send(2, "acme/back", "01", now.Add(-time.Hour), format.Limit{Rule: format.Copy, Value: 20, Default: 10})
-	send(2, "acme/back", "02", now)
-	send(3, "acme/plain", "01", now.Add(-time.Hour))
-	send(3, "acme/plain", "02", now)
+	send(1, "acme/own", "01", now.Add(-time.Hour), 1000, 10)
+	send(1, "acme/own", "02", now, 1200, 20)
+	send(2, "acme/back", "01", now.Add(-time.Hour), 1000, 20)
+	send(2, "acme/back", "02", now, 1000, 10)
+	send(3, "acme/plain", "01", now.Add(-time.Hour), 1000, 10)
+	send(3, "acme/plain", "02", now, 1000, 10)
 
 	const changed = "were measured with different limits, so some"
 	f.look(t, "/", []string{"Own limits</strong> file length 1200 instead of 1000 in Go, copy 20 instead of 10</p>", "acme/own: score 10, 1 function, own limits<"},
@@ -55,20 +57,48 @@ func TestOwnLimitsOnPages(t *testing.T) {
 	f.look(t, "/repos/3/file?path=a.go", nil, []string{changed})
 }
 
-// A repo has one value for all languages, so a new language is not a change.
 func TestOtherLimits(t *testing.T) {
-	inGo, inPython := format.Limit{Rule: format.Length, Language: "Go", Value: 100, Default: 80}, format.Limit{Rule: format.Length, Language: "Python", Value: 100, Default: 70}
-	higher := inGo
-	higher.Value = 120
-	for _, c := range []struct {
+	length := func(language string, value int) format.Limit {
+		return format.Limit{Rule: format.Length, Language: language, Value: value}
+	}
+	inGo, copied := length("Go", 80), format.Limit{Rule: format.Copy, Value: 10}
+	for name, c := range map[string]struct {
 		before, after []format.Limit
 		want          bool
 	}{
-		{nil, nil, false}, {nil, []format.Limit{}, false}, {[]format.Limit{inGo}, []format.Limit{inGo, inPython}, false},
-		{nil, []format.Limit{inGo}, true}, {[]format.Limit{inGo}, nil, true}, {[]format.Limit{inGo}, []format.Limit{higher}, true},
+		"the same":             {[]format.Limit{inGo, copied}, []format.Limit{inGo, copied}, false},
+		"new language":         {[]format.Limit{inGo}, []format.Limit{inGo, length("Python", 70)}, false},
+		"from an older server": {nil, []format.Limit{inGo}, false},
+		"higher":               {[]format.Limit{inGo}, []format.Limit{length("Go", 100)}, true},
+		"copies":               {[]format.Limit{inGo, copied}, []format.Limit{inGo, {Rule: format.Copy, Value: 20}}, true},
 	} {
 		if got := otherLimits(c.before, c.after); got != c.want {
-			t.Errorf("%v and %v: %v", c.before, c.after, got)
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
+
+func TestLimitsFor(t *testing.T) {
+	var all []format.Limit
+	for _, language := range append([]string{""}, format.Languages...) {
+		all = append(all, format.Limit{Language: language})
+	}
+	for file, language := range map[string]string{"a.go": "Go", "a/b.py": "Python", "a.scala": "Scala", "a.ts": "TypeScript", "a.tsx": "TypeScript", "a.mts": "TypeScript"} {
+		if got := limitsFor(file, all); len(got) != 2 || got[0].Language != "" || got[1].Language != language {
+			t.Errorf("%s: %v", file, got)
+		}
+	}
+}
+
+func TestMixed(t *testing.T) {
+	for want, c := range map[string]trend{
+		"with different versions of pejla or its linters, so":                       {Mixed: true},
+		"with different limits, so":                                                 {OtherLimits: true},
+		"with different versions of pejla or its linters, and different limits, so": {Mixed: true, OtherLimits: true},
+	} {
+		var b strings.Builder
+		if err := templates.ExecuteTemplate(&b, "mixed", c); err != nil || !strings.Contains(b.String(), want) {
+			t.Errorf("no %q in %q, %v", want, b.String(), err)
 		}
 	}
 }

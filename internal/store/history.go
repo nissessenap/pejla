@@ -58,7 +58,7 @@ type Point struct {
 	Time    time.Time // of the commit
 	Health  score.Health
 	Linters []format.Linter
-	Limits  []format.Limit // those that the repo had changed
+	Limits  []format.Limit // those that were used
 }
 
 // AllRepos is for History.

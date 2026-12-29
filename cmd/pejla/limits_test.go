@@ -90,7 +90,7 @@ func TestLimitForCopies(t *testing.T) {
 	reviewed(t, exitOK, "Problems: 0.")
 }
 
-// sentLimits gives the language, rule, value and default of each.
+// sentLimits gives the language, rule, value and default of each that is changed.
 func sentLimits(t *testing.T, report string) string {
 	t.Helper()
 	var document format.Document
@@ -99,6 +99,9 @@ func sentLimits(t *testing.T, report string) string {
 	}
 	var sent []string
 	for _, l := range document.Report.Limits {
+		if l.Value == l.Default {
+			continue
+		}
 		sent = append(sent, strings.TrimSpace(fmt.Sprintf("%s %s %d %d", l.Language, l.Rule, l.Value, l.Default)))
 	}
 	return strings.Join(sent, ", ")

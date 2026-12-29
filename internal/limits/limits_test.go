@@ -20,15 +20,12 @@ func TestOver(t *testing.T) {
 	}
 }
 
-func TestFrom(t *testing.T) {
-	defaults := []Limit{{format.Complexity, 9}, {format.Nesting, 4}, {format.Length, 80}}
-	changed := Changed{format.Length: 100, format.Nesting: 4, format.FileLength: 500} // one is the same, and one isn't measured
-	want := []format.Limit{{Rule: format.Length, Language: "Go", Value: 100, Default: 80}}
-	if got := changed.From(defaults, "Go"); !slices.Equal(got, want) {
+func TestUsed(t *testing.T) {
+	defaults := []Limit{{format.Nesting, 4}, {format.Length, 80}}
+	changed := Changed{format.Length: 100, format.FileLength: 500} // one isn't measured
+	want := []format.Limit{{Rule: format.Nesting, Language: "Go", Value: 4, Default: 4}, {Rule: format.Length, Language: "Go", Value: 100, Default: 80}}
+	if got := changed.Used(defaults, "Go"); !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
-	}
-	if got := Changed(nil).From(defaults, "Go"); len(got) != 0 {
-		t.Errorf("nothing is changed, but got %v", got)
 	}
 }
 

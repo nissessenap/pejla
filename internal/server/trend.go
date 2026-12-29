@@ -2,7 +2,6 @@ package server
 
 import (
 	"fmt"
-	"maps"
 	"math"
 	"slices"
 	"strconv"
@@ -112,16 +111,11 @@ func otherVersion(before, after []format.Linter) bool {
 	})
 }
 
-// otherLimits doesn't care about languages, as a repo has one value for all. So a new language isn't a change.
+// otherLimits is only about the languages that are in both, as in otherVersion.
 func otherLimits(before, after []format.Limit) bool {
-	byRule := func(all []format.Limit) map[string]int {
-		values := map[string]int{}
-		for _, l := range all {
-			values[l.Rule] = l.Value
-		}
-		return values
-	}
-	return !maps.Equal(byRule(before), byRule(after))
+	return slices.ContainsFunc(before, func(b format.Limit) bool {
+		return slices.ContainsFunc(after, func(a format.Limit) bool { return a.Rule == b.Rule && a.Language == b.Language && a.Value != b.Value })
+	})
 }
 
 func scored(history []store.Point) []store.Point {

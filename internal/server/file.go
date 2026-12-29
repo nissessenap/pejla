@@ -58,7 +58,7 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	page.People = mostFirst(people[page.Name])
-	page.Trend = fileTrend(history, latest.Document.Commit)
+	page.Trend = fileTrend(page.Name, history, latest.Document.Commit)
 	s.show(w, "file.html", page)
 }
 
@@ -92,13 +92,13 @@ func mostFirst(commits map[string]int) []person {
 }
 
 // fileTrend gives nil if there is nothing to compare, or if the last one isn't what the page shows.
-func fileTrend(history []store.FilePoint, latest string) *trend {
+func fileTrend(file string, history []store.FilePoint, latest string) *trend {
 	if len(history) == 0 || history[len(history)-1].Commit != latest {
 		return nil
 	}
 	var all []measured
 	for _, p := range history {
-		all = append(all, measured{p.Commit, p.Time, score.OfFile(p.Problems), p.Lines, p.Linters, p.Limits})
+		all = append(all, measured{p.Commit, p.Time, score.OfFile(p.Problems), p.Lines, p.Linters, limitsFor(file, p.Limits)})
 	}
 	t := trendOf(all, "Lines")
 	if t != nil {

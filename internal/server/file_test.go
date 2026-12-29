@@ -50,11 +50,11 @@ func TestFileTrendNeedsTheLatest(t *testing.T) {
 	}{
 		{history, last, true}, {history, "other", false}, {history[:1], first, false}, {nil, "", false},
 	} {
-		if got := fileTrend(c.history, c.latest); (got != nil) != c.want {
+		if got := fileTrend("a.go", c.history, c.latest); (got != nil) != c.want {
 			t.Errorf("%d commits, and %q is the latest: %+v", len(c.history), c.latest, got)
 		}
 	}
-	if got := fileTrend(history, last).Last; got.Size != 2 || got.Score != "10" {
+	if got := fileTrend("a.go", history, last).Last; got.Size != 2 || got.Score != "10" {
 		t.Errorf("got %+v", got)
 	}
 }

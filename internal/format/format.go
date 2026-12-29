@@ -69,7 +69,7 @@ type People struct {
 type Report struct {
 	Format  int      `json:"format"`
 	Linters []Linter `json:"linters"`
-	// Limits only has those that the repo has changed.
+	// Limits is what was used, also those that the repo hasn't changed, for each language that it has files in.
 	Limits    []Limit    `json:"limits"`
 	Functions []Function `json:"functions"`
 	Problems  []Problem  `json:"problems"`
@@ -86,7 +86,17 @@ type Linter struct {
 	Version string `json:"version"`
 }
 
-// Limit is one that a repo has instead of pejla's default.
+// Languages are the names in Limit.
+var Languages = []string{Go, Python, Scala, TypeScript}
+
+const (
+	Go         = "Go"
+	Python     = "Python"
+	Scala      = "Scala"
+	TypeScript = "TypeScript"
+)
+
+// Limit is the first value that is a problem. Default is pejla's own, and another one if the repo has changed it.
 type Limit struct {
 	Rule string `json:"rule"`
 	// Language is empty for a rule that compares places, as those have the same limit in every language.

@@ -159,12 +159,11 @@ func TestParseErrors(t *testing.T) {
 
 func TestParseLimitErrors(t *testing.T) {
 	for _, c := range []struct{ old, new, want string }{
-		{`"value": 100, "default": 80}`, `"value": 80, "default": 80}`, "is 80, and the default 80"},
 		{`"value": 100, "default": 80}`, `"value": 0, "default": 80}`, "is 0, and the default 80"},
 		{`"value": 100, "default": 80}`, `"value": 100}`, "the default 0"},
 		{`"rule": "length", "language": "Go"`, `"rule": "x := 1", "language": "Go"`, "unknown rule"},
 		{`"rule": "length", "language": "Go"`, `"rule": "length"`, "can't be for the language"},
-		{`"rule": "length", "language": "Go"`, `"rule": "length", "language": "x := 1"`, "can't be for the language"},
+		{`"rule": "length", "language": "Go"`, `"rule": "length", "language": "Pascal"`, "can't be for the language"},
 		{`"rule": "length", "language": "Go"`, `"rule": "length", "language": "Python"`, "length twice"},
 		{`{"rule": "copy", "value": 20`, `{"rule": "copy", "language": "Go", "value": 20`, "can't be for the language"},
 	} {
@@ -172,5 +171,13 @@ func TestParseLimitErrors(t *testing.T) {
 		if _, err := Parse([]byte(text)); text == valid || err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want %q", c.new, err, c.want)
 		}
+	}
+	document, err := Parse([]byte(valid))
+	if err != nil {
+		t.Fatal(err)
+	}
+	document.Report.Limits = nil
+	if err := document.Check(); err == nil || !strings.Contains(err.Error(), "is missing") {
+		t.Errorf("no limits: got %v", err)
 	}
 }

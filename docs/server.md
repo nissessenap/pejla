@@ -182,8 +182,8 @@ A guess: a GitHub App that may only read metadata is enough. pejla would then ca
 
 | Table | One row for | Has |
 |---|---|---|
-| `repos` | Each repo | GitHub's ID, and the name. If two have the same name, the one that sent last has it. Also the number of functions and the [cost](#the-score) for each category, and the limits that the repo has changed, from the latest report |
-| `reports` | Each repo and commit | `run_id` and `run_attempt`, time, and the whole document as `jsonb`. Also the number of functions, the cost for each category, the versions of the linters, and the limits that the repo had changed, for [the trend](#the-trend) |
+| `repos` | Each repo | GitHub's ID, and the name. If two have the same name, the one that sent last has it. Also the number of functions and the [cost](#the-score) for each category, and the limits, from the latest report |
+| `reports` | Each repo and commit | `run_id` and `run_attempt`, time, and the whole document as `jsonb`. Also the number of functions, the cost for each category, the versions of the linters, and the limits, for [the trend](#the-trend) |
 | `people` | Each person and file in a repo's latest report | The name, and the number of commits |
 | `files` | Each file with something to fix in a repo's latest report, without tests | The cost of the problems that nobody accepted, and commits for each month. A copy is in [one of its files](#how-the-answer-is-shown) |
 
@@ -296,7 +296,7 @@ Both pages show how the total score has changed in the last 12 months: a small l
 - **It goes by the commits' dates,** and not by when the reports came. A commit with a later date than that of the latest report is left out, as main has been rewritten since. A date in the future counts as now.
 - **The scale of a line fits the scores,** but always covers at least two steps. So a line that falls a lot on one page can be a smaller change than one on another. Read the numbers next to it.
 - **With many reports, only some are shown:** at most 200 for a repo, and 60 on the first page. They are the first one, and then the last ones from equal parts of the time.
-- **Another version of pejla or a linter can give other numbers** for the same code. The repo's page says so if the first and the last report have different versions. It also says if the repo had other limits then. Formulas don't matter, as all scores come from the newest.
+- **Another version of pejla or a linter can give other numbers** for the same code. The repo's page says so if the first and the last report have different versions. It also says if the limits were not the same, in a language that both have. Formulas don't matter, as all scores come from the newest.
 
 With 50 repos that have 5,000 reports each, getting the numbers for the first page took 0.6 seconds, and for one repo 0.02.
 
