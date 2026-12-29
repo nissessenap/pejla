@@ -8,9 +8,12 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"runtime"
 	"runtime/debug"
 	"slices"
 	"strings"
+
+	"golang.org/x/sync/errgroup"
 
 	"github.com/NissesSenap/pejla/internal/copies"
 	"github.com/NissesSenap/pejla/internal/files"
@@ -61,21 +64,20 @@ func (l Language) Measure(ctx context.Context, all []files.File) (report *format
 	if report.Linters, err = l.version(); err != nil {
 		return nil, nil, err
 	}
-	for _, f := range all {
-		if err := ctx.Err(); err != nil {
-			return nil, nil, err
+	measured, err := l.measureAll(ctx, all)
+	if err != nil {
+		return nil, nil, err
+	}
+	for i, m := range measured {
+		switch name := all[i].Name; {
+		case m.err != nil:
+			broken[name] = fmt.Errorf("%s: %w", name, m.err)
+		case m.generated:
+			report.Skipped = append(report.Skipped, format.Skipped{File: name, Reason: format.Generated})
+		default:
+			report.Functions = append(report.Functions, m.functions...)
+			report.Problems = append(report.Problems, m.problems...)
 		}
-		if l.Generated != nil && l.Generated(f.Code) {
-			report.Skipped = append(report.Skipped, format.Skipped{File: f.Name, Reason: format.Generated})
-			continue
-		}
-		functions, problems, err := l.measureFile(f)
-		if err != nil {
-			broken[f.Name] = fmt.Errorf("%s: %w", f.Name, err)
-			continue
-		}
-		report.Functions = append(report.Functions, functions...)
-		report.Problems = append(report.Problems, problems...)
 	}
 	return report, broken, nil
 }
@@ -94,7 +96,39 @@ func (l Language) version() ([]format.Linter, error) {
 	return nil, errors.New("pejla was built without the version of " + l.Parser)
 }
 
-func (l Language) measureFile(file files.File) ([]format.Function, []format.Problem, error) {
+// result is what one file gave.
+type result struct {
+	functions []format.Function
+	problems  []format.Problem
+	generated bool
+	err       error
+}
+
+// measureAll takes several files at the same time, as they don't depend on each other and most of the time goes to reading them.
+func (l Language) measureAll(ctx context.Context, all []files.File) ([]result, error) {
+	measured := make([]result, len(all))
+	work, ctx := errgroup.WithContext(ctx)
+	work.SetLimit(runtime.GOMAXPROCS(0))
+	for i, f := range all {
+		work.Go(func() error {
+			if ctx.Err() == nil {
+				measured[i] = l.measureFile(f)
+			}
+			return ctx.Err()
+		})
+	}
+	return measured, work.Wait()
+}
+
+func (l Language) measureFile(file files.File) (m result) {
+	if l.Generated != nil && l.Generated(file.Code) {
+		return result{generated: true}
+	}
+	m.functions, m.problems, m.err = l.count(file)
+	return m
+}
+
+func (l Language) count(file files.File) ([]format.Function, []format.Problem, error) {
 	if hasOldNewline.Match(file.Code) {
 		return nil, nil, errors.New("a carriage return without a newline after it, so its lines can't be compared with those in git")
 	}

@@ -105,6 +105,23 @@ func TestFind(t *testing.T) {
 	}
 }
 
+// More files than are read at once, with a copy in the first and the last, and one that can't be read between them.
+func TestManyFiles(t *testing.T) {
+	var all []files.File
+	for i := range readAtOnce + 2 {
+		all = append(all, files.File{Name: fmt.Sprint(i), Code: []byte(fmt.Sprintf("x%d", i))})
+	}
+	same := []byte(block("a", 10, 75))
+	all[0].Code, all[7].Code, all[readAtOnce+1].Code = same, []byte("`"), same
+	problems, broken := Find(Go, all)
+	if len(broken) != 1 || broken["7"] == nil {
+		t.Errorf("broken: %v", broken)
+	}
+	if len(problems) != 1 || problems[0].Places[0].File != "0" || problems[0].Places[1].File != fmt.Sprint(readAtOnce+1) {
+		t.Errorf("got %+v", problems)
+	}
+}
+
 // The copy ends with the function, though the next one also starts with func.
 func TestDeclarations(t *testing.T) {
 	x, long, short := block("x", 10, 75), block("p", 20, 100), block("s", 5, 30)
@@ -180,9 +197,12 @@ func randomCorpus(t *testing.T, random *rand.Rand) *corpus {
 			i := random.IntN(5)
 			code.WriteString(block(string(rune('p'+i)), 3+2*i, 20+20*i))
 		}
-		if err := c.add(Go, files.File{Code: []byte(code.String())}); err != nil {
+		file := files.File{Code: []byte(code.String())}
+		pieces, err := Go.PiecesOf(file)
+		if err != nil {
 			t.Fatal(err)
 		}
+		c.add(Go, file, pieces)
 	}
 	return c
 }
@@ -261,9 +281,12 @@ func TestGoTokens(t *testing.T) {
 // texts gives the text of each token.
 func texts(language Language, code string) ([]string, error) {
 	c := &corpus{ids: map[string]int{}}
-	if err := c.add(language, files.File{Name: "a", Code: []byte(code)}); err != nil {
+	file := files.File{Name: "a", Code: []byte(code)}
+	pieces, err := language.PiecesOf(file)
+	if err != nil {
 		return nil, err
 	}
+	c.add(language, file, pieces)
 	byID := map[int]string{}
 	for text, id := range c.ids {
 		byID[id] = text

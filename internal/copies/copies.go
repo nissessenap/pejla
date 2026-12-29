@@ -4,6 +4,7 @@ package copies
 
 import (
 	"cmp"
+	"fmt"
 	"math"
 	"slices"
 
@@ -28,12 +29,15 @@ func Find(language Language, all []files.File) (problems []format.Problem, broke
 	c := &corpus{ids: map[string]int{}}
 	broken = map[string]error{}
 	var added []files.File
-	for _, file := range all {
-		if err := c.add(language, file); err != nil {
-			broken[file.Name] = err
-			continue
+	for some := range slices.Chunk(all, readAtOnce) {
+		for i, r := range language.readAll(some) {
+			if r.err != nil {
+				broken[some[i].Name] = fmt.Errorf("%s:%w", some[i].Name, r.err)
+				continue
+			}
+			c.add(language, some[i], r.pieces)
+			added = append(added, some[i])
 		}
-		added = append(added, file)
 	}
 	for _, members := range c.group(c.repeats()) {
 		// addTo can leave out the only place that had enough lines.
