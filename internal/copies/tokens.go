@@ -1,11 +1,13 @@
 package copies
 
 import (
-	"fmt"
 	"regexp"
+	"runtime"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/sync/errgroup"
 
 	"github.com/NissesSenap/pejla/internal/files"
 )
@@ -25,12 +27,30 @@ type corpus struct {
 	ids    map[string]int
 }
 
-// add adds nothing if there is an error.
-func (c *corpus) add(language Language, file files.File) error {
-	pieces, err := language.PiecesOf(file)
-	if err != nil {
-		return fmt.Errorf("%s:%w", file.Name, err)
+// readAtOnce is how many files have their pieces in memory at the same time, as those take far more room than the tokens.
+const readAtOnce = 256
+
+type readFile struct {
+	pieces []Piece
+	err    error
+}
+
+// readAll reads several files at the same time, as that takes longer than comparing them.
+func (l Language) readAll(all []files.File) []readFile {
+	read := make([]readFile, len(all))
+	var work errgroup.Group
+	work.SetLimit(runtime.GOMAXPROCS(0))
+	for i, file := range all {
+		work.Go(func() error {
+			read[i].pieces, read[i].err = l.PiecesOf(file)
+			return nil
+		})
 	}
+	_ = work.Wait() // each file has its own error
+	return read
+}
+
+func (c *corpus) add(language Language, file files.File, pieces []Piece) {
 	start, code := len(c.tokens), string(file.Code)
 	declared := 0 // where the first words of the last declaration end
 	for _, p := range pieces {
@@ -48,7 +68,6 @@ func (c *corpus) add(language Language, file files.File) error {
 	}
 	c.files = append(c.files, span{start, len(c.tokens)})
 	c.tokens = append(c.tokens, token{id: -len(c.files), declares: true})
-	return nil
 }
 
 // PiecesOf gives all there is in the file but spaces.

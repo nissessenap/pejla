@@ -63,7 +63,8 @@ func checkedLanguages(changes map[string]git.Change, skipped []format.Skipped) [
 
 // addCopies adds all copies in the files to the report.
 func addCopies(report *format.Report, read []files.File) {
-	found := findCopies(slices.DeleteFunc(slices.Clone(read), func(f files.File) bool { return knownBroken(f.Name, report) }))
+	broken := knownBroken(report)
+	found := findCopies(slices.DeleteFunc(slices.Clone(read), func(f files.File) bool { return broken[f.Name] }))
 	report.Problems = append(report.Problems, found.problems...)
 	addBroken(report, found.broken)
 }
@@ -79,7 +80,8 @@ func changedCopies(ctx context.Context, report *format.Report, dir string, chang
 	if err != nil {
 		return nil, err
 	}
-	names = slices.DeleteFunc(names, func(name string) bool { return knownBroken(name, report) })
+	broken := knownBroken(report)
+	names = slices.DeleteFunc(names, func(name string) bool { return broken[name] })
 	read, _, err := readFiles(root, names)
 	if err != nil {
 		return nil, err
@@ -129,9 +131,15 @@ func (c *copied) touched(changes map[string]git.Change, was earlier) []format.Pr
 	return problems
 }
 
-// knownBroken says if the report already lists the file as broken.
-func knownBroken(name string, report *format.Report) bool {
-	return slices.ContainsFunc(report.Skipped, func(s format.Skipped) bool { return s.File == name && isBroken(s) })
+// knownBroken gives the files that the report already lists as broken.
+func knownBroken(report *format.Report) map[string]bool {
+	broken := map[string]bool{}
+	for _, s := range report.Skipped {
+		if isBroken(s) {
+			broken[s.File] = true
+		}
+	}
+	return broken
 }
 
 func split(places []format.Place, by func(format.Place) bool) (yes, no []format.Place) {
