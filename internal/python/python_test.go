@@ -214,7 +214,7 @@ func TestAcceptsCopies(t *testing.T) {
 		"def f():\n  a\n" + strings.Repeat("b\n", 4): false,
 	} {
 		file := files.File{Name: "a.py", Code: []byte("# pejla:accept copy; twin\n" + code)}
-		accepted, err := Language.AcceptsCopies(file)
+		accepted, err := Language.AcceptsCopies(file, 10)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -397,7 +397,7 @@ func TestLongExpression(t *testing.T) {
 // A comment on a function inside another one says nothing about the outer one, also when that is mostly the inner one.
 func TestSimilarAccepted(t *testing.T) {
 	file := files.File{Name: "a.py", Code: []byte("def f():\n    # pejla:accept similar; twin\n    def g():\n" + strings.Repeat("        a\n", 20) + "    return g\n")}
-	accepted, err := Language.AcceptsCopies(file)
+	accepted, err := Language.AcceptsCopies(file, 10)
 	if err != nil {
 		t.Fatal(err)
 	}

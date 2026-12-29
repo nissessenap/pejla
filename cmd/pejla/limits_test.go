@@ -75,4 +75,22 @@ func TestLimitForCopies(t *testing.T) {
 		write(t, ".pejla.yml", settings)
 		ran(t, "review --all", exitOK, want)
 	}
+	git(t, "checkout", "-qb", "work")
+	write(t, ".pejla.yml", "limits: {copy: 11}")
+	reviewed(t, exitProblems, "copy 17, should be below 11")
+	write(t, ".pejla.yml", "limits: {copy: 18}")
+	reviewed(t, exitOK, "Problems: 0.")
+}
+
+// What has no comment must be too short to be a copy, with the limit that the repo has.
+func TestAcceptWithLimit(t *testing.T) {
+	inRepo(t)
+	one := "def one(a):\n" + strings.ReplaceAll(differentLines(12), "\t", "    ")
+	two := "def two(a):\n" + strings.ReplaceAll(differentLines(6), "\t", "    a = a.")
+	const comment = "# pejla:accept copy; x\n"
+	write(t, "a.py", comment+one+two)
+	write(t, "b.py", comment+one+two)
+	ran(t, "review --all", exitOK, "Accepted problems not shown: 2.") // the other one is in a.go
+	write(t, ".pejla.yml", "limits: {copy: 7}")
+	ran(t, "review --all", exitOK, "copy 20, should be below 7")
 }

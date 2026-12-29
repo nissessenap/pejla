@@ -29,8 +29,9 @@ type language struct {
 	// functions gives all in a file, without their values.
 	functions func(file files.File) ([]format.Function, error)
 	generated func(code []byte) bool
-	// acceptsCopies gives what says why lines in the file are accepted as a copy, or an error if that can't be known.
-	acceptsCopies func(file files.File) (func(rule string, first, last int) *format.Accepted, error)
+	// acceptsCopies gives what says why lines in the file are accepted as a copy, or an error if that can't be known. A copy is a problem from
+	// copyLimit lines.
+	acceptsCopies func(file files.File, copyLimit int) (func(rule string, first, last int) *format.Accepted, error)
 }
 
 var languages = []language{
@@ -39,7 +40,10 @@ var languages = []language{
 		measure: func(_ context.Context, all []files.File, changed limits.Changed) (*format.Report, map[string]error, error) {
 			return golang.Measure(all, changed)
 		},
-		copies: copies.Go, functions: golang.Functions, generated: golang.Generated, acceptsCopies: golang.AcceptsCopies,
+		copies: copies.Go, functions: golang.Functions, generated: golang.Generated,
+		acceptsCopies: func(file files.File, _ int) (func(rule string, first, last int) *format.Accepted, error) {
+			return golang.AcceptsCopies(file) // where every declaration needs a comment, however short
+		},
 	},
 	{
 		suffixes: []string{".py"}, excluded: func(string) bool { return false },

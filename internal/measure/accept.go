@@ -8,11 +8,11 @@ import (
 	"github.com/NissesSenap/pejla/internal/copies"
 	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
-	"github.com/NissesSenap/pejla/internal/limits"
 )
 
 // AcceptsCopies gives a function that says why lines, which are a copy of others or similar to them, are accepted. It gives nil if they aren't.
-func (l Language) AcceptsCopies(file files.File) (func(rule string, first, last int) *format.Accepted, error) {
+// A copy is a problem from copyLimit lines.
+func (l Language) AcceptsCopies(file files.File, copyLimit int) (func(rule string, first, last int) *format.Accepted, error) {
 	all, err := l.acceptedIn(file)
 	if err != nil {
 		return nil, err
@@ -22,7 +22,7 @@ func (l Language) AcceptsCopies(file files.File) (func(rule string, first, last 
 			return acceptedBy(all, rule, first)
 		}
 		ours := slices.DeleteFunc(slices.Clone(all), func(a acceptedLines) bool { return !slices.Contains(a.Rules, rule) })
-		return copyAccepted(ours, first, last)
+		return copyAccepted(ours, first, last, copyLimit)
 	}, nil
 }
 
@@ -76,7 +76,7 @@ func acceptedBy(all []acceptedLines, rule string, line int) *format.Accepted {
 
 // copyAccepted needs most of the lines to have a comment. What is left must be too short to be a copy, as
 // a copy often has a bit of what is around the function too, such as the last } of an object.
-func copyAccepted(all []acceptedLines, first, last int) *format.Accepted {
+func copyAccepted(all []acceptedLines, first, last, limit int) *format.Accepted {
 	var accepted *format.Accepted
 	left := 0
 	for line := first; line <= last; line++ {
@@ -87,7 +87,7 @@ func copyAccepted(all []acceptedLines, first, last int) *format.Accepted {
 			accepted = &format.Accepted{Reason: all[i].Reason}
 		}
 	}
-	if left >= limits.Of(limits.Copies, format.Copy) || 2*left >= last-first+1 {
+	if left >= limit || 2*left >= last-first+1 {
 		return nil
 	}
 	return accepted

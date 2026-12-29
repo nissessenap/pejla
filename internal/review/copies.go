@@ -21,6 +21,7 @@ import (
 
 // copied has the copied code and similar functions in some files, and by name those that they are in.
 type copied struct {
+	limits   []limits.Limit // for copies and similar functions
 	problems []format.Problem
 	files    map[string]*copyFile
 	broken   map[string]error // why some files could not be compared with the others
@@ -29,12 +30,12 @@ type copied struct {
 // findCopies looks in the files. Those in one language are never a copy of those in another. Generated files don't count. known has the
 // functions of files that were already measured, so that they aren't parsed again.
 func findCopies(read []files.File, known map[string][]format.Function, changed limits.Changed) *copied {
-	found := &copied{files: map[string]*copyFile{}, broken: map[string]error{}}
+	found := &copied{limits: changed.Over(limits.Copies), files: map[string]*copyFile{}, broken: map[string]error{}}
 	for _, l := range languages {
 		ours := slices.DeleteFunc(l.filesOf(read), func(f files.File) bool { return l.generated(f.Code) })
 		functions, broken := l.functionsIn(ours, known)
 		maps.Copy(found.broken, broken)
-		problems, broken := copies.Find(l.copies, ours, functions, changed.Over(limits.Copies))
+		problems, broken := copies.Find(l.copies, ours, functions, found.limits)
 		maps.Copy(found.broken, broken)
 		found.add(problems, ours)
 	}
@@ -50,7 +51,7 @@ func (c *copied) add(problems []format.Problem, all []files.File) {
 	for _, p := range problems {
 		for i, at := range p.Places {
 			if c.files[at.File] == nil {
-				c.files[at.File] = newCopyFile(code[at.File])
+				c.files[at.File] = c.newFile(code[at.File])
 			}
 			p.Places[i].Accepted = c.files[at.File].accepted(p.Rule, at.FirstLine, at.LastLine)
 		}
@@ -163,7 +164,7 @@ func (c *copied) untouchedFiles(changes map[string]git.Change) []string {
 func (c *copied) touched(changes map[string]git.Change, was earlier) []format.Problem {
 	old := map[string]*copyFile{}
 	for _, file := range was.files {
-		old[file.Name] = newCopyFile(file)
+		old[file.Name] = c.newFile(file)
 		old[file.Name].unknown = old[file.Name].unknown || was.unknown[file.Name]
 	}
 	touched := func(rule string, at format.Place) bool {
@@ -235,8 +236,8 @@ type copyFile struct {
 	unknown  bool // it doesn't parse, or it's generated, so nothing is accepted
 }
 
-func newCopyFile(file files.File) *copyFile {
-	accepted, err := languageOf(file.Name).acceptsCopies(file)
+func (c *copied) newFile(file files.File) *copyFile {
+	accepted, err := languageOf(file.Name).acceptsCopies(file, limits.Of(c.limits, format.Copy))
 	if err != nil {
 		accepted = func(string, int, int) *format.Accepted { return nil }
 	}
