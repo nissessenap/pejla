@@ -1,6 +1,7 @@
 package review
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"slices"
@@ -9,6 +10,7 @@ import (
 	"github.com/NissesSenap/pejla/internal/files"
 	"github.com/NissesSenap/pejla/internal/format"
 	"github.com/NissesSenap/pejla/internal/git"
+	"github.com/NissesSenap/pejla/internal/score"
 	"github.com/NissesSenap/pejla/internal/settings"
 )
 
@@ -77,10 +79,10 @@ func commitSettings(ctx context.Context, commit *git.Commit) (settings.Settings,
 	return settings.Parse(code)
 }
 
-// addHistory adds how often the files with functions or problems changed, and who changed them.
+// addHistory adds how often the files with functions or problems changed, who changed them, and which change together.
 func addHistory(ctx context.Context, commit *git.Commit, document *format.Document, now time.Time) error {
 	files := slices.Collect(maps.Keys(measuredIn(document.Report)))
-	churn, err := commit.Churn(ctx, files, now)
+	main, err := commit.Main(ctx, files, now)
 	if err != nil {
 		return err
 	}
@@ -88,6 +90,7 @@ func addHistory(ctx context.Context, commit *git.Commit, document *format.Docume
 	if err != nil {
 		return err
 	}
+	churn := main.Churn()
 	document.Churn = []format.Churn{}
 	for _, file := range slices.Sorted(maps.Keys(churn)) {
 		document.Churn = append(document.Churn, format.Churn{File: file, Commits: churn[file]})
@@ -95,7 +98,22 @@ func addHistory(ctx context.Context, commit *git.Commit, document *format.Docume
 	for _, file := range slices.Sorted(maps.Keys(people)) {
 		document.People = append(document.People, format.People{File: file, Commits: people[file]})
 	}
+	document.Together = together(main)
 	return nil
+}
+
+// together gives the pairs of files that change together most. Tests are left out, as they should change with their code.
+func together(main git.Main) []format.Together {
+	var all []format.Together
+	for pair, commits := range main.Together(func(file string) bool { return !score.IsTest(file) }) {
+		if commits >= format.LeastTogether {
+			all = append(all, format.Together{Files: pair[:], Commits: commits})
+		}
+	}
+	slices.SortFunc(all, func(a, b format.Together) int {
+		return cmp.Or(cmp.Compare(b.Commits, a.Commits), slices.Compare(a.Files, b.Files))
+	})
+	return all[:min(len(all), format.MostTogether)]
 }
 
 func measuredIn(report *format.Report) map[string]bool {

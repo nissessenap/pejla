@@ -50,9 +50,10 @@ These are planned:
 {
   "commit": "2182cfd0c5b0ad5a3c0f1f0c7f3b1f0f9a1d2e3f",
   "time": "2026-12-27T20:43:51Z",
-  "report": {"format": 3, "linters": [], "functions": [], "problems": [], "skipped": []},
+  "report": {"format": 4, "linters": [], "functions": [], "problems": [], "skipped": []},
   "churn": [{"file": "server.go", "commits": {"2026-11": 9, "2026-12": 4}}],
-  "people": [{"file": "server.go", "commits": {"Ada Lovelace": 11, "Bo Ek": 3}}]
+  "people": [{"file": "server.go", "commits": {"Ada Lovelace": 11, "Bo Ek": 3}}],
+  "together": [{"files": ["client.go", "server.go"], "commits": 6}]
 }
 ```
 
@@ -63,6 +64,8 @@ These are planned:
   The server adds up this month and the 11 before it, counted from today. So the numbers go down over time in a repo that nobody touches.
 - **`people`** is who made the commits to each file in the same months, by the author's name in git. It has no email addresses, and doesn't say when. If someone's name in git is an address, only what is before the @ is sent, and the server refuses names with an address in them. Email addresses are only used in CI, to see that two names are one person.
   Each commit inside a merged branch counts, as the one who merges may not have written it. Names that end with `[bot]` are left out. A repo can correct its names with git's [`.mailmap`](https://git-scm.com/docs/gitmailmap).
+- **`together`** is how many commits on main touched both files, in the same months as `churn`. A merged branch counts as one commit. It has at most 1,000 pairs, those with the most commits, and at least 3 commits for each.
+  Tests are left out, as they should change with their code. So are commits that touch more than 30 of the other files, as those say nothing about which belong together.
 - `format` covers the whole document. A server that gets a newer one than it knows answers "update the server", so **update the server before the CLI**.
 
 **Changed from the earlier plan:** CI counts the commits, and the history isn't sent. Before, it would send which files each commit changed, and how many lines, and the server would count. That needs a way to ask for the last commit, and an import
@@ -250,7 +253,7 @@ One page for each level, made on the server without JavaScript. They are always 
 - **Repo:** its files with something to fix, with commits and number of problems that nobody accepted, and the problem that is furthest over its limit, so that people see why. The first 5 are next to the map. Each opens to show its functions and problems, as an agent would see them from `pejla review --all`, with links to the code on GitHub. The server doesn't go there itself.
 - **[The map](#the-map)** on a repo's page shows where its code changes.
 - **[The trend](#the-trend)** of the score is on both pages.
-- **[Four graphs](#the-graphs)** on a repo's page show how it is going.
+- **[Five graphs](#the-graphs)** on a repo's page show how it is going.
 - **Old numbers** are marked when the commit is more than 30 days old, which is a guess. A repo that stopped sending must not look fine.
 
 ### The map
@@ -293,7 +296,7 @@ With 50 repos that have 5,000 reports each, getting the numbers for the first pa
 
 ### The graphs
 
-They are on a repo's page, below the map, and need nothing more from the repos.
+They are on a repo's page, below the map.
 
 - **Problems that came and went** compares the last report of each month with the last one before it. The first report is what the first month is compared with.
   - A problem is the same if it has the same rule in the same function. It can have got better or worse. A function or file that gets a new name counts as both new and gone.
@@ -302,6 +305,9 @@ They are on a repo's page, below the map, and need nothing more from the repos.
 - **Bad and busy files** has each file by its [score](#one-file) and its commits in 12 months. The marked corner is for a score below 4 and at least 26 commits, or one every other week. Those are guesses. At most 1,000 other files are shown, and those that change least are left out.
 - **How much of the work is in bad files** compares how many files have a low score with how many of the changes they get. A commit counts once for each file in it.
 - **The score in each category** has one line for each, all with the same scale. A category that wasn't measured in the first report has no line.
+- **Files that change together** joins the names of two files with a line. The pairs with the most commits come first, until there are 10 names.
+  - A pair is shown if at least 5 commits touched both, and those are at least 30% of the commits to the one that changed least. From 50% it has a strong colour. The limits are guesses.
+  - It comes with the `together` that newer versions of pejla send. Until then the page doesn't have this graph.
 
 ## Running it
 
@@ -438,7 +444,7 @@ In the repo, add [the workflow](#what-the-cli-sends-and-when) with `workflow_dis
 
 ## Privacy
 
-- **Sent:** names of files and functions, the types of parameters as they are written in the code (in Python without the values in `Literal[...]` and `Annotated[...]`, unless they are imported with another name), numbers, and the reasons for accepting problems, and [who changed each file](#what-the-cli-sends-and-when). For a private repo that can still say something about the business, so treat the database like the code's own names.
+- **Sent:** names of files and functions, the types of parameters as they are written in the code (in Python without the values in `Literal[...]` and `Annotated[...]`, unless they are imported with another name), numbers, the reasons for accepting problems, and [who changed each file and which files change together](#what-the-cli-sends-and-when). For a private repo that can still say something about the business, so treat the database like the code's own names.
 - **Never sent:** code, linter messages, commit messages, email addresses, or who wrote which line.
 - **Names of people** are personal data, so tell those who work in the repos that they are sent. Only those from each repo's latest report are kept, and they are gone when a report no longer has them.
   Everyone who can open the pages sees them. They say who to ask about a file, and are not a measure of anyone's work. A backup can have older ones.
@@ -455,7 +461,6 @@ In the repo, add [the workflow](#what-the-cli-sends-and-when) with `workflow_dis
 - **Other CI than GitHub Actions,** and more than one GitHub.
 - **Different rights for different people.** That comes with [login in pejla](#how-people-log-in).
 - **New, worse or existing** in `pejla review`. It needs a way for laptops to read main's numbers.
-- **Files that change together.**
 - **An official GitHub Action.** The workflow above is enough to start.
 
 ## What the first try taught us

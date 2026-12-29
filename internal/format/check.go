@@ -28,7 +28,7 @@ const (
 	maxTokens  = 10_000_000 // names, values and brackets
 	maxPath    = 2000       // bytes. Postgres can't have much longer ones in an index
 	maxName    = 200        // bytes, of a person
-	maxCommits = 1_000_000  // that touch a file in a month, or that a person made to it
+	maxCommits = 1_000_000  // that touch a file in a month, that a person made to it, or that touch two files
 )
 
 // checkSize looks at the text one token at a time. An empty object or a null takes a lot more space in memory than in the text,
@@ -105,7 +105,10 @@ func (d *Document) Check() error {
 	if err := c.churn(d.Churn); err != nil {
 		return err
 	}
-	return c.people(d.People)
+	if err := c.people(d.People); err != nil {
+		return err
+	}
+	return c.together(d.Together)
 }
 
 // at is where a function starts, which no other one does.
@@ -253,6 +256,39 @@ func (c *checker) people(all []People) error {
 		}
 	}
 	return nil
+}
+
+func (c *checker) together(all []Together) error {
+	if len(all) > MostTogether {
+		return fmt.Errorf("together has %d pairs of files, and at most %d are allowed", len(all), MostTogether)
+	}
+	seen := map[[2]string]bool{}
+	for _, t := range all {
+		pair, err := c.pair(t)
+		if err != nil {
+			return err
+		}
+		if seen[pair] {
+			return fmt.Errorf("together has %q twice", t.Files)
+		}
+		seen[pair] = true
+	}
+	return nil
+}
+
+func (c *checker) pair(t Together) (pair [2]string, err error) {
+	if len(t.Files) != 2 || t.Files[0] >= t.Files[1] {
+		return pair, fmt.Errorf("together has %q, which is not two files in order", t.Files)
+	}
+	for _, file := range t.Files {
+		if !c.files[file] {
+			return pair, fmt.Errorf("together has %q, which is not in the report", file)
+		}
+	}
+	if t.Commits < LeastTogether || t.Commits > maxCommits {
+		return pair, fmt.Errorf("together has %d commits for %q", t.Commits, t.Files)
+	}
+	return [2]string(t.Files), nil
 }
 
 func checkPerson(name string, commits int) error {

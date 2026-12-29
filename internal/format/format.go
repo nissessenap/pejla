@@ -9,7 +9,7 @@ import (
 )
 
 // Version goes up with every change to the types here, also a new field or rule name.
-const Version = 3
+const Version = 4
 
 const (
 	Complexity  = "complexity"
@@ -37,6 +37,20 @@ type Document struct {
 	Report *Report   `json:"report"`
 	Churn  []Churn   `json:"churn"`
 	People []People  `json:"people,omitempty"` // missing before version 3
+	// Together is the pairs of files that change together, and first those that do it most. Missing before version 4.
+	Together []Together `json:"together,omitempty"`
+}
+
+// These say which pairs are sent, as a large repo has very many that hardly say anything.
+const (
+	LeastTogether = 3    // commits
+	MostTogether  = 1000 // pairs
+)
+
+// Together is how many commits touched both files, in the same months as Churn.
+type Together struct {
+	Files   []string `json:"files"` // two, in the order of their names
+	Commits int      `json:"commits"`
 }
 
 // Churn is how many commits touched a file, by month, such as 2026-12. Files and months without any are left out.
