@@ -4,17 +4,24 @@ import (
 	"bufio"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
+
+	collectortrace "go.opentelemetry.io/proto/otlp/collector/trace/v1"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/NissesSenap/pejla/internal/identity"
 	"github.com/NissesSenap/pejla/internal/pgtest"
 	"github.com/NissesSenap/pejla/internal/store"
+	"github.com/NissesSenap/pejla/internal/telemetry"
 )
 
 func env(changes ...string) func(string) string {
@@ -27,14 +34,14 @@ func env(changes ...string) func(string) string {
 
 func TestSettings(t *testing.T) {
 	got, err := readSettings(env(), false)
-	want := settings{"postgres://x", "127.0.0.1:8080", false, identity.Rules{Address: "https://pejla.example.com", Owners: []int64{42}, Branch: "main", Branches: map[int64]string{}}}
+	want := settings{"postgres://x", "127.0.0.1:8080", false, identity.Rules{Address: "https://pejla.example.com", Owners: []int64{42}, Branch: "main", Branches: map[int64]string{}}, telemetry.Settings{}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v %v", got, err)
 	}
 	got, err = readSettings(env("PEJLA_OWNERS", "42, 43", "PEJLA_BRANCH", "master", "PEJLA_BRANCHES", "1=main, 2=a/b=c", "PEJLA_LISTEN", ":80"), false)
 	want = settings{"postgres://x", ":80", false, identity.Rules{
 		Address: "https://pejla.example.com", Owners: []int64{42, 43}, Branch: "master", Branches: map[int64]string{1: "main", 2: "a/b=c"},
-	}}
+	}, telemetry.Settings{}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v %v", got, err)
 	}
@@ -66,8 +73,8 @@ func TestLocalSettings(t *testing.T) {
 	}
 }
 
-// start runs pejla serve, and gives its address. stop asks it to stop.
-func start(t *testing.T, args []string, env ...string) (address string, stop func()) {
+// start runs pejla serve, and gives its address. stop asks it to stop, and gives the rest of its log.
+func start(t *testing.T, args []string, env ...string) (address string, stop func() string) {
 	t.Helper()
 	cmd := exec.Command(binary, append([]string{"serve"}, args...)...)
 	cmd.Env = append(os.Environ(), append(env, "PEJLA_DATABASE_URL="+pgtest.Database(t), "PEJLA_LISTEN=127.0.0.1:0")...)
@@ -79,19 +86,22 @@ func start(t *testing.T, args []string, env ...string) (address string, stop fun
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { cmd.Process.Kill() }) //nolint:errcheck // only if the test stopped early
-	line, _ := bufio.NewReader(stdout).ReadString('\n')
-	found := regexp.MustCompile(`address=(\S+)`).FindStringSubmatch(line)
+	lines := bufio.NewReader(stdout)
+	line, _ := lines.ReadString('\n')
+	found := regexp.MustCompile(`"address":"([^"]+)"`).FindStringSubmatch(line)
 	if found == nil {
 		t.Fatalf("no address in %q", line)
 	}
-	return "http://" + found[1], func() {
+	return "http://" + found[1], func() string {
 		t.Helper()
 		if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
 			t.Fatal(err)
 		}
+		log, _ := io.ReadAll(lines) // before Wait, which closes it
 		if err := cmd.Wait(); err != nil {
 			t.Errorf("after SIGTERM: %v", err)
 		}
+		return string(log)
 	}
 }
 
@@ -143,6 +153,134 @@ func TestServeLocal(t *testing.T) {
 		t.Errorf("%q:\n%s", link, page)
 	}
 	stop()
+}
+
+// collector takes what OpenTelemetry sends, and gives it as it was, for each path. Names and text can be read in it.
+func collector(t *testing.T) (address string, sent func(path string) string) {
+	t.Helper()
+	var mu sync.Mutex
+	all := map[string]string{}
+	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Error(err)
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		all[r.URL.Path] += string(body)
+	}))
+	t.Cleanup(web.Close)
+	return web.URL, func(path string) string {
+		mu.Lock()
+		defer mu.Unlock()
+		return all[path]
+	}
+}
+
+func TestServeSendsTracesAndMetrics(t *testing.T) {
+	to, sent := collector(t)
+	address, stop := start(t, []string{"--local"}, "OTEL_EXPORTER_OTLP_ENDPOINT="+to)
+	inRepo(t)
+	git(t, "remote", "add", "origin", "git@github.com:acme/shop.git")
+	t.Setenv("PEJLA_SERVER", address)
+	if exit, stdout, stderr := execute(t, "report"); exit != exitOK {
+		t.Fatalf("exit %d\n%s%s", exit, stdout, stderr)
+	}
+	request, err := http.NewRequest(http.MethodGet, address+"/repos/1/file?path=secret-file", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Host = "localhost:7"
+	request.Header.Set("User-Agent", "secret-browser")
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close() //nolint:errcheck // nothing was read
+	get(t, address+"/healthz")
+	stop() // which also sends what is left
+	for path, want := range map[string][]string{
+		"/v1/traces":  {"PUT /api/v1/report", "read report", "acme/shop", "INSERT INTO reports", "GET /repos/{id}/file"},
+		"/v1/metrics": {"http.server.request.duration", "GET /repos/{id}/file", "db.client.operation.duration", "go.goroutine.count"},
+	} {
+		got := sent(path)
+		for _, text := range want {
+			// The method and the route are apart in metrics.
+			if !strings.Contains(got, strings.TrimPrefix(text, "GET ")) {
+				t.Errorf("%s has no %q", path, text)
+			}
+		}
+		for _, text := range []string{"secret-", "client.address", "network.peer", "healthz"} {
+			if strings.Contains(got, text) {
+				t.Errorf("%s has %q", path, text)
+			}
+		}
+	}
+	var traces collectortrace.ExportTraceServiceRequest
+	if err := proto.Unmarshal([]byte(sent("/v1/traces")), &traces); err != nil { // several after each other are one
+		t.Fatal(err)
+	}
+	if got := routes(&traces); !slices.Equal(got, []string{"/api/v1/report", "/repos/{id}/file"}) {
+		t.Errorf("the routes in the traces are %q", got)
+	}
+	if strings.Contains(sent("/v1/metrics"), "localhost") {
+		t.Error("the metrics have the Host header, which anyone can choose")
+	}
+}
+
+// routes gives http.route for each request, in order.
+func routes(traces *collectortrace.ExportTraceServiceRequest) []string {
+	var all []string
+	for _, resource := range traces.ResourceSpans {
+		for _, scope := range resource.ScopeSpans {
+			for _, span := range scope.Spans {
+				for _, attribute := range span.Attributes {
+					if attribute.Key == "http.route" {
+						all = append(all, attribute.Value.GetStringValue())
+					}
+				}
+			}
+		}
+	}
+	slices.Sort(all)
+	return all
+}
+
+// Without a setting for it, nothing is sent. One that pejla can't follow stops it.
+func TestServeWithoutCollector(t *testing.T) {
+	to, sent := collector(t)
+	address, stop := start(t, []string{"--local"}, "OTEL_EXPORTER_OTLP_ENDPOINT="+to, "OTEL_SDK_DISABLED=true", "OTEL_RESOURCE_ATTRIBUTES=broken")
+	get(t, address)
+	stop()
+	if got := sent("/v1/traces") + sent("/v1/metrics"); got != "" {
+		t.Errorf("sent %q", got)
+	}
+	t.Setenv("PEJLA_DATABASE_URL", "postgres://x")
+	t.Setenv("OTEL_METRICS_EXPORTER", "prometheus")
+	if exit, _, stderr := execute(t, "serve", "--local"); exit != exitError || !strings.Contains(stderr, "OTEL_METRICS_EXPORTER must be") {
+		t.Errorf("exit %d\n%s", exit, stderr)
+	}
+}
+
+// A collector that hangs is only a line in the log, and the other signal still gets there.
+func TestServeWhenTheCollectorHangs(t *testing.T) {
+	to, sent := collector(t)
+	hangs := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body) //nolint:errcheck // so that the server sees when the client has gone
+		<-r.Context().Done()
+	}))
+	t.Cleanup(hangs.Close)
+	address, stop := start(t, []string{"--local"}, "OTEL_EXPORTER_OTLP_ENDPOINT="+to, "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT="+hangs.URL)
+	if body := get(t, address); !strings.Contains(body, "<html") {
+		t.Errorf("the page:\n%s", body)
+	}
+	log := stop()
+	if !strings.Contains(log, `"msg":"problem with traces or metrics"`) {
+		t.Errorf("the log:\n%s", log)
+	}
+	if !strings.Contains(sent("/v1/metrics"), "http.server.request.duration") {
+		t.Error("the metrics were lost")
+	}
 }
 
 func TestServeErrors(t *testing.T) {

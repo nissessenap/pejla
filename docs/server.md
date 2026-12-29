@@ -312,11 +312,40 @@ With 50 repos that have 5,000 reports each, getting the numbers for the first pa
 - **GitHub's runners must reach it.** Unless you have your own runners inside the network, `/api/v1/report` has to be open to the internet. The rest doesn't, so a firewall or load balancer can keep it inside.
 - **Limit how often one address can call `/api/v1/report`,** if you have a load balancer. Anyone can send it a made-up token, and go-oidc then asks GitHub for the keys again. For those without a load balancer, pejla itself asks at most once a minute, or 5 seconds after GitHub didn't answer.
 - **HTTPS** is done by the login proxy, or a load balancer in front of it. The CLI refuses to send to an address without it.
-- **Logs** go to stdout, with one line for each report: repo, commit, size and time. Never the document, a token or a reason.
+- **Logs** go to stdout as JSON, with one line for each report: repo, commit, size and time. Never the document, a token or a reason.
+  If the server can't start, it says why on stderr, as plain text.
+- **[Traces and metrics](#traces-and-metrics)** are off until you give the address of a collector.
   The login proxy has its own logs, with names and email addresses of those who log in.
 - **To update,** stop the old server before you start the new one. An old one doesn't fill in what a newer page needs.
 - **Backup** is a normal Postgres backup. Without one, the trends are lost but the latest numbers come back with the next push.
 - **If the server is down,** the report job in each repo fails, and nothing else does.
+
+### Traces and metrics
+
+**Planned, and built.** `pejla serve` can send both to an [OpenTelemetry collector](https://opentelemetry.io/docs/collector/), or to anything else that takes OTLP over HTTP. There is no `/metrics` page for Prometheus to read. It is off until you set the address:
+
+```sh
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+```
+
+The line `listening` in the log says if they are on. The settings are [OpenTelemetry's own](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/), such as:
+
+| | |
+|---|---|
+| `OTEL_TRACES_EXPORTER=none`, `OTEL_METRICS_EXPORTER=none` | Turns one of them off. The only other value is `otlp` |
+| `OTEL_TRACES_SAMPLER=traceidratio`, `OTEL_TRACES_SAMPLER_ARG=0.1` | Sends one trace in ten |
+| `OTEL_EXPORTER_OTLP_HEADERS` | A password for the collector, such as `authorization=Bearer%20…` |
+| `OTEL_SERVICE_NAME` | Another name than `pejla` |
+| `OTEL_SDK_DISABLED=true` | Turns off both |
+
+- **A trace** is one request: how long it took, the time to read a report, and each question to the database. For a report it also has the repo's name and the commit.
+- **Metrics** are the time for requests by page and status, the time for questions to the database, its connections, and Go's memory. Calls to `/healthz` are in neither, but show up among the database's connections.
+- **Only HTTP works, and not gRPC,** so use the collector's port 4318 and not 4317. With another protocol, or an address that isn't `http://` or `https://`, the server doesn't start, and not with a broken `OTEL_RESOURCE_ATTRIBUTES` either. Other mistakes in the settings, such as in the sampler, are only in the log.
+- **Who reads isn't sent:** no IP addresses, browsers, or which file someone looked at. The SQL is there, but not the values in it.
+- **A trace always starts in pejla,** also if a proxy in front has one of its own. Otherwise anyone who can send a request could decide what is traced.
+- **If the collector doesn't answer,** there is a line in the log, and pejla works as before.
+
+`pejla review` and `pejla report` send none of this, whatever the settings are.
 
 ## Trying it on one computer
 
@@ -405,7 +434,7 @@ In the repo, add [the workflow](#what-the-cli-sends-and-when) with `workflow_dis
 - **Everyone who gets in sees all repos** in the first version. If a repo is secret inside the company, don't connect it.
 - **Who reads is not stored** by pejla. The login proxy knows it, and puts names and email addresses in its logs.
 - **Removing a repo** deletes everything about it, with an SQL command: `DELETE FROM repos WHERE name = 'acme/shop';`. Remove its workflow first, or the next push adds it again.
-- The server sends nothing anywhere, and only fetches GitHub's public keys. The login proxy asks GitHub who you are and which organisations and teams you belong to.
+- The server only fetches GitHub's public keys, and sends nothing anywhere unless you turn on [traces and metrics](#traces-and-metrics), which go to your own collector. The login proxy asks GitHub who you are and which organisations and teams you belong to.
 
 ## Not in the first version
 

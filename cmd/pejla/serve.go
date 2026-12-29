@@ -15,10 +15,13 @@ import (
 	"strings"
 	"time"
 
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+
 	"github.com/NissesSenap/pejla/internal/identity"
 	"github.com/NissesSenap/pejla/internal/send"
 	"github.com/NissesSenap/pejla/internal/server"
 	"github.com/NissesSenap/pejla/internal/store"
+	"github.com/NissesSenap/pejla/internal/telemetry"
 )
 
 const serveUsage = `pejla serve takes reports from pejla report, and stores them in Postgres.
@@ -34,6 +37,9 @@ All settings come from the environment:
   PEJLA_BRANCH        the branch that may send. Default main
   PEJLA_BRANCHES      other branches for some repos, by ID, such as 123=master,456=trunk
   PEJLA_LISTEN        where to listen. Default 127.0.0.1:8080
+
+It sends traces and metrics to an OpenTelemetry collector if OTEL_EXPORTER_OTLP_ENDPOINT has its address, such as
+http://localhost:4318. See docs/server.md for the other settings.
 
 pejla serve --local is for trying it on one computer, without GitHub or a login. It needs only PEJLA_DATABASE_URL, with a
 database that no real server uses. It believes what is sent, and answers only the same computer.
@@ -69,12 +75,17 @@ type settings struct {
 	database, listen string
 	local            bool
 	rules            identity.Rules // not when it's local
+	telemetry        telemetry.Settings
 }
 
 func readSettings(getenv func(string) string, local bool) (settings, error) {
 	s := settings{database: getenv("PEJLA_DATABASE_URL"), listen: cmp.Or(getenv("PEJLA_LISTEN"), "127.0.0.1:8080")}
 	if s.database == "" {
 		return s, errors.New("PEJLA_DATABASE_URL is not set. See pejla serve --help")
+	}
+	var err error
+	if s.telemetry, err = telemetry.Read(getenv); err != nil {
+		return s, err
 	}
 	if local {
 		s.local = true
@@ -147,7 +158,16 @@ func readID(s string) (int64, error) {
 
 // serve runs until ctx is done, and then has 10 seconds to finish the reports that it is reading.
 func serve(ctx context.Context, s settings, stdout io.Writer) error {
-	log := slog.New(slog.NewTextHandler(stdout, nil))
+	log := slog.New(slog.NewJSONHandler(stdout, nil))
+	flush, err := telemetry.Start(ctx, s.telemetry, log)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		last, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		flush(last)
+	}()
 	db, err := store.Open(ctx, s.database, s.local)
 	if err != nil {
 		return err
@@ -157,7 +177,7 @@ func serve(ctx context.Context, s settings, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	answers := &server.Server{Identity: identity.New(s.rules, identity.GitHub, http.DefaultTransport), Store: db, Log: log}
+	answers := &server.Server{Identity: identity.New(s.rules, identity.GitHub, otelhttp.NewTransport(http.DefaultTransport)), Store: db, Log: log}
 	handler := answers.Handler()
 	if s.local {
 		answers.Identity = identity.Local{}
@@ -178,7 +198,7 @@ func serve(ctx context.Context, s settings, stdout io.Writer) error {
 		}
 		stopped <- err
 	})
-	log.Info("listening", "address", listener.Addr().String(), "local", s.local)
+	log.Info("listening", "address", listener.Addr().String(), "local", s.local, "traces", s.telemetry.Traces, "metrics", s.telemetry.Metrics)
 	if err := web.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
