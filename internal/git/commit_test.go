@@ -250,7 +250,6 @@ func TestLatestNames(t *testing.T) {
 	}
 }
 
-// The first commit has no parent to compare with.
 func TestTogether(t *testing.T) {
 	dir, git, write := repo(t)
 	commit := func(files ...string) {
@@ -295,6 +294,7 @@ func TestTogether(t *testing.T) {
 	}
 }
 
+// The first commit has no parent to compare with.
 func TestChurnOfFirstCommit(t *testing.T) {
 	dir, git, write := repo(t)
 	at(t, "2026-12-01T00:00:00Z")

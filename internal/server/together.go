@@ -2,11 +2,10 @@ package server
 
 import (
 	"math"
-	"path"
 	"slices"
+	"strings"
 
 	"github.com/NissesSenap/pejla/internal/format"
-	"github.com/NissesSenap/pejla/internal/score"
 )
 
 // Which files belong together is a guess: they did in so many commits, and in so much of the commits to one of them. Without the
@@ -52,23 +51,16 @@ type arc struct {
 }
 
 // togetherOf gives nil if the report is too old to know.
-func togetherOf(repo int64, document *format.Document, files []score.Measured) *together {
+func togetherOf(repo int64, document *format.Document) *together {
 	if document.Report.Format < 4 {
 		return nil
 	}
 	t := &together{}
-	pairs := strongest(document.Together, files)
+	pairs := strongest(document)
 	order := sideBySide(pairs)
-	bases := map[string]int{}
-	for _, name := range order {
-		bases[path.Base(name)]++
-	}
+	short := shortNames(order)
 	for i, name := range order {
-		short := path.Base(name)
-		if bases[short] > 1 {
-			short = path.Join(path.Base(path.Dir(name)), short)
-		}
-		t.Names = append(t.Names, connected{short, name, fileLink(repo, name), i*nameHeight + nameHeight/2})
+		t.Names = append(t.Names, connected{short[i], name, fileLink(repo, name), i*nameHeight + nameHeight/2})
 	}
 	for _, a := range pairs {
 		a.first, a.other = slices.Index(order, a.One), slices.Index(order, a.Other)
@@ -79,15 +71,30 @@ func togetherOf(repo int64, document *format.Document, files []score.Measured) *
 	return t
 }
 
+// shortNames leaves out the folders that aren't needed to tell the files apart.
+func shortNames(files []string) []string {
+	short := make([]string, len(files))
+	for i, file := range files {
+		from := strings.LastIndex(file, "/") + 1
+		for from > 0 && slices.ContainsFunc(files, func(other string) bool { return other != file && strings.HasSuffix("/"+other, "/"+file[from:]) }) {
+			from = strings.LastIndex(file[:from-1], "/") + 1
+		}
+		short[i] = file[from:]
+	}
+	return short
+}
+
 // strongest gives those that change together most, as long as there is room for their names.
-func strongest(all []format.Together, files []score.Measured) []arc {
-	commits := map[string]int{}
-	for _, f := range files {
-		commits[f.Name] = f.Commits
+func strongest(document *format.Document) []arc {
+	commits := map[string]int{} // from all months in the report, as for the pairs, and not only those that still count
+	for _, c := range document.Churn {
+		for _, n := range c.Commits {
+			commits[c.File] += n
+		}
 	}
 	var arcs []arc
 	names := map[string]bool{}
-	for _, pair := range all {
+	for _, pair := range document.Together {
 		one, other := pair.Files[0], pair.Files[1]
 		part := partOf(pair.Commits, min(commits[one], commits[other]))
 		if pair.Commits < oftenTogether || part < partTogether || !hasRoom(names, one, other) {
@@ -99,13 +106,9 @@ func strongest(all []format.Together, files []score.Measured) []arc {
 	return arcs
 }
 
-// partOf is in percent. The report can be from an earlier month than now, and then some of the commits to both no longer count
-// for each file, or none of them.
+// partOf is in percent.
 func partOf(both, least int) int {
-	if least == 0 {
-		return 0
-	}
-	return min(100, 100*both/least)
+	return min(100, 100*both/max(1, least))
 }
 
 func hasRoom(names map[string]bool, more ...string) bool {
