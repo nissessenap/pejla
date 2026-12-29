@@ -2,7 +2,7 @@ name: Release
 
 on:
   push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+*'] # such as v0.2.0. Without the v, Go doesn't see it as a version
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-*'] # what Go sees as a version, such as v0.2.0 or v0.2.0-rc1
 
 permissions: {}
 

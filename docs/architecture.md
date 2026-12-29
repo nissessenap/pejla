@@ -87,7 +87,8 @@ git push origin v0.2.0
 ```
 
 - **It takes about ten minutes,** and the release is not shown before it has its programs.
-- **Publishing a release on GitHub's page works too,** as that makes the tag. It is then shown at once, and gets its programs later, so the install command gives a 404 until then. With a tag without `v`, nothing is built.
+- **Publishing a release on GitHub's page works too,** as that makes the tag. It is then shown at once, and gets its programs later, so the install command gives a 404 until then. With a tag without `v`, nothing is built. A draft with the same tag is published too.
+- **Don't move a tag.** The programs of a release are never replaced, but the container image would be. Make a new version instead.
 - **A tag with a `-` after the version,** such as `v0.3.0-rc1`, becomes a pre-release, which the install command doesn't choose.
 
 ## Which versions of a language

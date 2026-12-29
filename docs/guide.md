@@ -20,7 +20,7 @@ curl -sSfL "https://github.com/NissesSenap/pejla/releases/latest/download/pejla_
 pejla version
 ```
 
-- **The first release with programs is v0.2.0.** A 404 means that it isn't out yet, so [build it](#build-it-yourself).
+- **The first release with programs is v0.2.0.** A 404 means that it isn't out yet, so [build it](#build-it-yourself), or that the newest release was just published. It can take ten minutes until that has its programs.
 - **On Windows,** download `pejla_Windows_x86_64.zip` from [the releases](https://github.com/NissesSenap/pejla/releases), and put `pejla.exe` in a folder that is in your `PATH`.
 - **On a Mac, use the command above and not the browser.** The programs are not signed with an Apple account, so macOS stops one that a browser downloaded. If you already did, run `xattr -d com.apple.quarantine pejla`.
 - **To check the download,** get the archive and `checksums.txt` from the same release, and run `sha256sum --check --ignore-missing checksums.txt`, or `shasum -a 256` with the same options on a Mac.

@@ -3,7 +3,7 @@ name: Programs
 # A tag such as v0.2.0 makes a release with the programs that people download. The container image is in release.yml.
 on:
   push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+*'] # such as v0.2.0. Without the v, Go doesn't see it as a version
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-*'] # what Go sees as a version, such as v0.2.0 or v0.2.0-rc1
   pull_request: # the same, but nothing is published. For what can break the build on a platform that CI doesn't have
     paths:
       - .github/workflows/programs.yml
@@ -135,12 +135,18 @@ jobs:
     steps:
       - run: gh run download "$GITHUB_RUN_ID" --pattern 'programs-*' --dir programs
       - run: mkdir dist && mv programs/*/* dist && cd dist && sha256sum pejla_* | tee checksums.txt
-      # A new release is not shown until it has its files. If someone made it on GitHub's page, or this is run again, it is there already.
+      # A new release is not shown until it has its files. If someone made it on GitHub's page, or the first try stopped halfway,
+      # it is there already. Then checksums.txt comes last, and says that all files are there. After that they never change.
       - run: |
-          if gh release view "$VERSION" > /dev/null; then
-            gh release upload "$VERSION" dist/* --clobber
-            gh release edit "$VERSION" --draft=false # which it still is if the first try stopped halfway
+          flags=()
+          case $VERSION in *-*) flags=(--prerelease) ;; esac # so that v0.2.0-rc1 is not the latest
+          if ! files=$(gh release view "$VERSION" --json assets --jq '.assets[].name'); then
+            gh release create "$VERSION" dist/* --verify-tag --generate-notes --title "$VERSION" "${flags[@]}"
+          elif grep -qx checksums.txt <<< "$files"; then
+            echo "::error::$VERSION already has its programs, and people may have saved their checksums. Make a new version."
+            exit 1
           else
-            case $VERSION in *-*) prerelease=true ;; *) prerelease=false ;; esac # v0.2.0-rc1 must not be the latest
-            gh release create "$VERSION" dist/* --verify-tag --generate-notes --title "$VERSION" --prerelease=$prerelease
+            gh release upload "$VERSION" dist/pejla_* --clobber
+            gh release upload "$VERSION" dist/checksums.txt
+            gh release edit "$VERSION" --draft=false "${flags[@]}"
           fi
