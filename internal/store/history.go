@@ -117,33 +117,39 @@ type FilePoint struct {
 	Problems []format.Problem // that have a place in the file
 }
 
-// mostOfFile is fewer reports than for a repo, as all of each must be read.
-const mostOfFile = 60
+// MostOfFile is fewer reports than for a repo, as all of each must be read.
+const MostOfFile = 60
 
-// all is more reports than a repo has, for History.
-const all = 1 << 30
+// All is more reports than a repo has, for History.
+const All = 1 << 30
+
+// File is one file in a repo.
+type File struct {
+	Repo int64
+	Name string
+}
 
 // FileHistory gives one file in the reports that History gives from the first one that has it. Those without it are left out.
-// A file that was renamed is a new one.
-func (s *Store) FileHistory(ctx context.Context, repo int64, file string, now time.Time) ([]FilePoint, error) {
-	history, err := s.History(ctx, repo, now, all)
+// A file that was renamed is a new one. At most so many as most are read, and never more than MostOfFile.
+func (s *Store) FileHistory(ctx context.Context, file File, now time.Time, most int) ([]FilePoint, error) {
+	history, err := s.History(ctx, file.Repo, now, All)
 	if err != nil {
 		return nil, err
 	}
-	start, err := s.firstWith(ctx, repo, file, history[repo])
+	start, err := s.firstWith(ctx, file.Repo, file.Name, history[file.Repo])
 	if err != nil || start == nil {
 		return nil, err
 	}
-	history, err = s.between(ctx, repo, span{start.Time, now}, mostOfFile)
+	history, err = s.between(ctx, file.Repo, span{start.Time, now}, min(most, MostOfFile))
 	if err != nil {
 		return nil, err
 	}
-	found, err := s.fileIn(ctx, repo, file, history[repo])
+	found, err := s.fileIn(ctx, file.Repo, file.Name, history[file.Repo])
 	if err != nil {
 		return nil, err
 	}
 	var points []FilePoint
-	for _, h := range history[repo] {
+	for _, h := range history[file.Repo] {
 		if p := found[h.Commit]; p.Lines > 0 {
 			p.Time, p.Linters, p.Limits = h.Time, h.Linters, h.Limits
 			points = append(points, p)
@@ -218,7 +224,7 @@ type Month struct {
 // Months gives the last report from each of the months that History has, and before them the first report of all, to compare
 // with. That one is left out if it is also the last from its month.
 func (s *Store) Months(ctx context.Context, repo int64, now time.Time) ([]Month, error) {
-	history, err := s.History(ctx, repo, now, all)
+	history, err := s.History(ctx, repo, now, All)
 	if err != nil {
 		return nil, err
 	}

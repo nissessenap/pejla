@@ -39,6 +39,24 @@ func list(t *testing.T, s *Store, now time.Time) string {
 	return text
 }
 
+func TestFind(t *testing.T) {
+	s, _ := open(t)
+	save(t, s, identity.Run{RepoID: 1, Repo: "acme/Shop", ID: 1, Attempt: 1}, sent("a", "x"))
+	save(t, s, identity.Run{RepoID: 2, Repo: "acme/shop", ID: 1, Attempt: 1}, sent("a", "x"))
+	save(t, s, identity.Run{RepoID: 3, Repo: "acme/moved", ID: 1, Attempt: 1}, sent("a", "x"))
+	save(t, s, identity.Run{RepoID: 4, Repo: "acme/moved", ID: 1, Attempt: 1}, sent("a", "x")) // takes the name
+	for name, want := range map[string]int64{"acme/Shop": 1, "acme/shop": 2, "ACME/SHOP": 1, "Acme/Moved": 4} {
+		if got, err := s.Find(t.Context(), name); err != nil || got != want {
+			t.Errorf("%s: %d %v", name, got, err)
+		}
+	}
+	for _, name := range []string{"", "acme", "acme/%"} {
+		if got, err := s.Find(t.Context(), name); !errors.Is(err, ErrNoRepo) {
+			t.Errorf("%q: %d %v", name, got, err)
+		}
+	}
+}
+
 func TestRepos(t *testing.T) {
 	s, address := open(t)
 	if got := list(t, s, time.Now()); got != "" {

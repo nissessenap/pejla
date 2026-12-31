@@ -64,7 +64,7 @@ The same CLI runs on the laptop and in CI, so with the same versions they give t
 | Showing accepted problems | Two modes: with them, or without. The UI gets a filter for it |
 | What a change touched | Whole functions. The language's parser says where they start and end |
 | New, worse or existing | Not in the first version. Later, by comparing with the numbers that main has stored |
-| MCP | After the CLI. Local checks over stdio. Possibly HTTP later, for data about the organisation |
+| MCP | Only on the server, only for reading, and only for questions about an organisation or a repo. For the code that an agent is working on, the command `pejla review` is enough. **Planned, and built:** [four tools](server.md#asking-from-a-coding-agent), only in `pejla serve --local` until the login is chosen |
 
 We don't want to maintain parsers: every language has its own syntax, and it keeps changing. So in our own rules someone else's parser knows the syntax, and we only count.
 The check for copies only needs to know words, signs, comments and strings.

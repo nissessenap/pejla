@@ -1,6 +1,6 @@
 # pejla
 
-Go code-health tool: one binary (CLI, stdio MCP, CI step, optional server).
+Go code-health tool: one binary (CLI, CI step, and an optional server with web pages and a read-only MCP).
 What we are building, and what is open: `docs/architecture.md`. Read it before changing architecture.
 Test results: `docs/reference/`. They are findings, not decisions.
 
@@ -17,7 +17,7 @@ Background and sources: the goal in `README.md`. If a task drifts from this, say
   `--no-textconv`, and put refs after `--end-of-options`.
 - Read files only inside the repo root; resolve symlinks and reject paths that leave it.
 - Fail closed: a parse or git error is an error, never a pass.
-- No telemetry. The CLI and MCP make no network calls except to a server the user configured,
+- No telemetry. The CLI makes no network calls except to a server the user configured,
   the auto-update check, and GitHub's token service when `pejla report` runs in GitHub Actions.
   Besides its database, `pejla serve` only calls GitHub, for the public keys that check those tokens,
   and the OpenTelemetry collector that its owner configured, if any. Never say who reads in traces or metrics.

@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	collectortrace "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	"google.golang.org/protobuf/proto"
 
@@ -153,6 +154,36 @@ func TestServeLocal(t *testing.T) {
 		t.Errorf("%q:\n%s", link, page)
 	}
 	stop()
+}
+
+func TestServeLocalAnswersAgents(t *testing.T) {
+	address, stop := start(t, []string{"--local"})
+	inRepo(t)
+	t.Setenv("PEJLA_SERVER", address)
+	if exit, stdout, stderr := execute(t, "report"); exit != exitOK {
+		t.Fatalf("exit %d\n%s%s", exit, stdout, stderr)
+	}
+	answer := askAgents(t, address, "list_repos", nil)
+	if !strings.Contains(answer, `"start_with":["a.go"]`) || !strings.Contains(answer, `"page":"`+address+"/repos/-") {
+		t.Error(answer)
+	}
+	stop()
+}
+
+// askAgents calls a tool as a coding agent does, and gives the text of the answer.
+func askAgents(t *testing.T, address, tool string, arguments map[string]any) string {
+	t.Helper()
+	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
+	session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{Endpoint: address + "/mcp"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close() //nolint:errcheck // nothing useful to do
+	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: tool, Arguments: arguments})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return result.Content[0].(*mcp.TextContent).Text
 }
 
 // collector takes what OpenTelemetry sends, and gives it as it was, for each path. Names and text can be read in it.

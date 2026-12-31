@@ -82,6 +82,7 @@ func latest(ctx context.Context, db querier, repo int64) (*format.Document, erro
 type Repo struct {
 	ID     int64
 	Name   string // empty if another repo has it now
+	Commit string
 	Time   time.Time
 	Health score.Health
 	Limits []format.Limit // those that were used
@@ -99,7 +100,7 @@ func (s *Store) Repos(ctx context.Context, now time.Time) ([]Repo, error) {
 		), summed AS (
 			SELECT repo_id, sum(weight) AS weight, array_agg(name ORDER BY place) FILTER (WHERE place <= 3) AS start FROM ranked GROUP BY repo_id
 		)
-		SELECT id, coalesce(name, ''), time, functions, costs, limits, coalesce(start, '{}')
+		SELECT id, coalesce(name, ''), (SELECT commit FROM reports WHERE repo_id = id ORDER BY run_id DESC, run_attempt DESC LIMIT 1), time, functions, costs, limits, coalesce(start, '{}')
 		FROM repos LEFT JOIN summed ON repo_id = id
 		WHERE computed IS NOT NULL -- as when an older server took the first report
 		ORDER BY coalesce(weight, 0) DESC, name, id`, score.Since(now))
@@ -108,12 +109,23 @@ func (s *Store) Repos(ctx context.Context, now time.Time) ([]Repo, error) {
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Repo, error) {
 		var r Repo
-		err := row.Scan(&r.ID, &r.Name, &r.Time, &r.Health.Functions, &r.Health.Costs, &r.Limits, &r.Start)
+		err := row.Scan(&r.ID, &r.Name, &r.Commit, &r.Time, &r.Health.Functions, &r.Health.Costs, &r.Limits, &r.Start)
 		return r, err
 	})
 }
 
-// ErrNoRepo is for an ID that has not sent anything.
+// Find gives the ID of the repo that has the name now. As on GitHub, it makes no difference if letters are large or small. Repos
+// from --local can differ in only that, and then the one that is written the same comes first.
+func (s *Store) Find(ctx context.Context, name string) (int64, error) {
+	var id int64
+	err := s.db.QueryRow(ctx, "SELECT id FROM repos WHERE lower(name) = lower($1) AND computed IS NOT NULL ORDER BY name = $1 DESC, id LIMIT 1", name).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, ErrNoRepo
+	}
+	return id, err
+}
+
+// ErrNoRepo is for one that has not sent anything.
 var ErrNoRepo = errors.New("there is no such repo")
 
 // Latest gives a repo's name and its latest report.

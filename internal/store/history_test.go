@@ -134,7 +134,7 @@ func TestFileHistory(t *testing.T) {
 	saveAt(t, s, 1, 2, "without", 20, "b.go")
 	saveAt(t, s, 1, 3, "last", 10, "a.go", "b.go")
 	saveAt(t, s, 2, 1, "other", 5, "a.go")
-	points, err := s.FileHistory(t.Context(), 1, "a.go", now)
+	points, err := s.FileHistory(t.Context(), File{1, "a.go"}, now, MostOfFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +145,7 @@ func TestFileHistory(t *testing.T) {
 	if want := "first: 1 problems, 90 lines, 1 linters\nlast: 1 problems, 90 lines, 1 linters\n"; got != want {
 		t.Errorf("got %s", got)
 	}
-	if points, err := s.FileHistory(t.Context(), 1, `"nope`, now); err != nil || len(points) != 0 {
+	if points, err := s.FileHistory(t.Context(), File{1, `"nope`}, now, MostOfFile); err != nil || len(points) != 0 {
 		t.Errorf("%v %v", points, err)
 	}
 }
@@ -162,7 +162,7 @@ func TestFileHistoryOfNewFile(t *testing.T) {
 	}
 	saveAt(t, s, 2, 1, "x", 1, "a.go")
 	for file, want := range map[string]string{"new.go": "10 from commit70", "a.go": "60 from commit0"} {
-		points, err := s.FileHistory(t.Context(), 1, file, now)
+		points, err := s.FileHistory(t.Context(), File{1, file}, now, MostOfFile)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -179,7 +179,7 @@ func TestFileHistoryWithoutFunctions(t *testing.T) {
 	d.Time = now
 	d.Report.Problems = append(d.Report.Problems, format.Problem{Rule: format.FileLength, Value: 1200, Limit: 1000, Places: []format.Place{{File: "table.go", LastLine: 1200}}})
 	save(t, s, identity.Run{RepoID: 1, Repo: "a", ID: 1, Attempt: 1}, d)
-	points, err := s.FileHistory(t.Context(), 1, "table.go", now)
+	points, err := s.FileHistory(t.Context(), File{1, "table.go"}, now, MostOfFile)
 	if got := fmt.Sprintf("%d %v", len(points), err); got != "1 <nil>" {
 		t.Fatal(got)
 	}

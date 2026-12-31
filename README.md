@@ -24,11 +24,11 @@ health. Their results are for their own metric; pejla has to prove its own.
 The plan is one Go binary that runs where the code already is. So far, `pejla review` for Go, Python, Scala and TypeScript [works](#status), and there is a first version of [the server](docs/server.md):
 
 - **CLI**: `pejla review` for a change or a whole repo, `pejla report` for the server
-- **MCP server** over stdio for coding agents, after the CLI
 - **CI step** that shows the problems in the functions a PR touched. A setting decides if
   they fail the build
 - **Optional server** (`pejla serve`, Postgres + web UI) for org-wide views,
-  fed metrics by CI. It never receives source code.
+  fed metrics by CI. It never receives source code. Coding agents can [ask it too](docs/server.md#asking-from-a-coding-agent),
+  through MCP, but so far only when it runs on your own computer
 
 No telemetry. No code or metrics leave your machine unless you send them to your
 own server. Auto-update is planned: it will check for new releases, and can be turned off.

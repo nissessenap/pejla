@@ -325,4 +325,6 @@ this branch has touched. For a refactoring or clean-up, add `--accepted` to both
 If `pejla` is missing, install it: https://github.com/NissesSenap/pejla/blob/main/docs/guide.md#install
 ```
 
+To let an agent ask about all your repos, without cloning them, see [the server](server.md#asking-from-a-coding-agent). So far that is only for a server on your own computer.
+
 For cleaning up a lot of old code, read [large refactorings](large-refactorings.md) first.

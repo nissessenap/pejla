@@ -43,6 +43,7 @@ http://localhost:4318. See docs/server.md for the other settings.
 
 pejla serve --local is for trying it on one computer, without GitHub or a login. It needs only PEJLA_DATABASE_URL, with a
 database that no real server uses. It believes what is sent, and answers only the same computer.
+Coding agents can ask it at /mcp.
 `
 
 func runServe(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -178,9 +179,11 @@ func serve(ctx context.Context, s settings, stdout io.Writer) error {
 		return err
 	}
 	answers := &server.Server{Identity: identity.New(s.rules, identity.GitHub, otelhttp.NewTransport(http.DefaultTransport)), Store: db, Log: log}
+	if s.local {
+		answers.Identity, answers.Address = identity.Local{}, "http://"+listener.Addr().String()
+	}
 	handler := answers.Handler()
 	if s.local {
-		answers.Identity = identity.Local{}
 		handler = server.Local(handler)
 	}
 	web := &http.Server{

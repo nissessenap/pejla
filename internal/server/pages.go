@@ -30,6 +30,8 @@ var templates = template.Must(template.New("").Funcs(template.FuncMap{"label": l
 
 const (
 	pageTimeout = 20 * time.Second
+	// mostOnFirstPage is how many reports from each repo there are in a trend there.
+	mostOnFirstPage = 60
 	// oldAfter is when the numbers of a repo are marked as old. It may only be a quiet repo, but it may also have stopped sending.
 	oldAfter = 30 * 24 * time.Hour
 )
@@ -54,7 +56,7 @@ func (s *Server) repos(w http.ResponseWriter, r *http.Request) {
 		s.failed(w, err)
 		return
 	}
-	history, err := s.Store.History(ctx, store.AllRepos, now, 60)
+	history, err := s.Store.History(ctx, store.AllRepos, now, mostOnFirstPage)
 	if err != nil {
 		s.failed(w, err)
 		return
@@ -222,10 +224,16 @@ func (d *details) addFiles(id int64, toFix []score.File, link func(file string, 
 	d.First, d.Rest, d.RestFrom = files[:split], files[split:], split+1
 }
 
-// worstOf takes the first of those that are as bad.
+// over is how many times its limit a problem is.
+func over(p format.Problem) float64 { return float64(p.Value) / float64(p.Limit) }
+
+// furthest is the one that is furthest over its limit, or the first of those that are as bad.
+func furthest(problems []format.Problem) format.Problem {
+	return slices.MaxFunc(problems, func(a, b format.Problem) int { return cmp.Compare(over(a), over(b)) })
+}
+
 func worstOf(problems []format.Problem) *worst {
-	over := func(p format.Problem) float64 { return float64(p.Value) / float64(p.Limit) }
-	p := slices.MaxFunc(problems, func(a, b format.Problem) int { return cmp.Compare(over(a), over(b)) })
+	p := furthest(problems)
 	w := &worst{Text: fmt.Sprintf("%s %d", strings.ToLower(label(p.Rule)), p.Value)}
 	if !format.ComparesPlaces(p.Rule) {
 		w.Function = p.Places[0].FunctionName()

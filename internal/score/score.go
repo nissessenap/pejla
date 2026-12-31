@@ -130,12 +130,15 @@ func (f File) Weight() float64 { return f.Cost * float64(f.Commits) }
 
 // ToFix gives the files with something to fix, and first those where it matters most. A copy is in only one of its files: the
 // one that changes most.
-func ToFix(document *format.Document, now time.Time) []File {
+func ToFix(document *format.Document, now time.Time) []File { return ToFixIn(document, "", now) }
+
+// ToFixIn is ToFix for only the files in a folder, such as internal/server/, or all if it's empty.
+func ToFixIn(document *format.Document, folder string, now time.Time) []File {
 	commits := commitsSince(document.Churn, Since(now))
 	byName := map[string]*File{}
 	for _, p := range document.Report.Problems {
 		accepted, _ := p.Accepted()
-		name := mostChanged(p.Places, commits)
+		name := mostChanged(p.Places, folder, commits)
 		if accepted || name == "" {
 			continue
 		}
@@ -170,11 +173,14 @@ func commitsSince(churn []format.Churn, since string) map[string]int {
 // Since is the first of the months that count, as it is written in Churn.
 func Since(now time.Time) string { return format.FirstMonth(now).Format(format.Month) }
 
-// mostChanged gives the first of those with the most commits, or "" if all are tests.
-func mostChanged(places []format.Place, commits map[string]int) string {
+// mostChanged gives the first of those in the folder with the most commits, or "" if there are only tests.
+func mostChanged(places []format.Place, folder string, commits map[string]int) string {
 	name := ""
 	for _, p := range places {
-		if notTest(p) && (name == "" || commits[p.File] > commits[name]) {
+		if IsTest(p.File) || !strings.HasPrefix(p.File, folder) {
+			continue
+		}
+		if name == "" || commits[p.File] > commits[name] {
 			name = p.File
 		}
 	}
