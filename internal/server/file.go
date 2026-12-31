@@ -47,7 +47,7 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	page.Repo, page.To = nameOf(latest.ID, latest.Name), fmt.Sprintf("/repos/%d", latest.ID)
-	history, err := s.Store.FileHistory(ctx, latest.ID, page.Name, now)
+	history, err := s.Store.FileHistory(ctx, store.File{Repo: latest.ID, Name: page.Name}, now, store.MostOfFile)
 	if err != nil {
 		s.failed(w, err)
 		return
@@ -69,17 +69,23 @@ func filePageOf(document *format.Document, name string, link func(file string, l
 	if i < 0 {
 		return nil
 	}
-	var problems []format.Problem
-	for _, p := range document.Report.Problems {
-		if slices.ContainsFunc(p.Places, func(at format.Place) bool { return at.File == name }) {
-			problems = append(problems, p)
-		}
-	}
+	problems := problemsIn(document.Report, name)
 	return &filePage{
 		Name: name, Link: link(name, 1), Commit: document.Commit[:12], Date: document.Time.UTC().Format(time.DateOnly), Old: now.Sub(document.Time) > oldAfter,
 		Score: scoreText(score.OfFile(problems), true), Lines: files[i].Lines, Commits: files[i].Commits, Groups: grouped(problems, link),
 		Functions: functionsOf(document.Report, name, link),
 	}
+}
+
+// problemsIn gives those with a place in the file, also accepted ones.
+func problemsIn(report *format.Report, file string) []format.Problem {
+	var problems []format.Problem
+	for _, p := range report.Problems {
+		if slices.ContainsFunc(p.Places, func(at format.Place) bool { return at.File == file }) {
+			problems = append(problems, p)
+		}
+	}
+	return problems
 }
 
 func mostFirst(commits map[string]int) []person {

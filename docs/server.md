@@ -209,7 +209,7 @@ The token is checked before the report is read.
 
 **The server checks the whole document.** Unknown fields, rules and reasons for skipping a file are refused, so that code isn't sent by mistake. A report with a [`broken`](format.md) file is refused too, as it isn't complete. If a place names a function, that one must be in the list. Names, and the reasons for accepting, can be any text.
 
-There is no JSON for reading yet. The page comes first, and an API for scripts or an MCP server can use the same queries later.
+With `--local` there is also `/mcp`, for [coding agents](#asking-from-a-coding-agent). There is no other JSON for reading.
 
 ## The score
 
@@ -411,6 +411,37 @@ done
 git worktree remove "$old"
 ```
 
+### Asking from a coding agent
+
+**Planned, and built, only with `--local`.** [The issue](https://github.com/nissessenap/pejla/issues/92) has what is decided. The server answers agents through [MCP](https://modelcontextprotocol.io) at `/mcp`. Start it and send some reports as above. For Claude Code, run this once, in any folder:
+
+```sh
+claude mcp add --transport http --scope user pejla http://localhost:8080/mcp
+```
+
+Then start `claude` and ask something like "Which of our repos is worst, and what should we fix first in it?". `claude mcp remove --scope user pejla` takes it away again.
+
+| Tool | Answers |
+|---|---|
+| `list_repos` | Which repo is worst, with the same order as the first page. Or which has the lowest score, or has got worse most |
+| `get_repo` | How the repo is, and the files to fix first. It can be only one folder, or one kind of problem |
+| `get_history` | How the score of a repo or a file has changed, and how many problems came and went each month |
+| `get_file` | The problems in a file, which functions change most, and which files change together with it |
+
+- **They only read,** and have the same numbers as the pages. The agent never gets code, as the server has none.
+- **For code that you are changing,** the agent runs `pejla review` instead. The server only knows the last report.
+- **25 rows at a time,** or up to 100 if the agent asks for it. Each answer has the total, and `next` for the rows after those. If a new report has changed the list, the agent is told to start again.
+- **A copy is in the list of only one of its files,** as on the pages. `copies_in` names the others.
+- **History** has at most 25 points, spread evenly, or up to 100 if the agent asks for it. For a file it is never more than 60.
+- **Every answer has the date of the commit.** An old one is not a warning by itself.
+- **Not there:** names of people, and the reasons for accepting a problem. The reasons are free text, where someone could write instructions to other people's agents. The answer says that a problem is accepted, and links to the line.
+- **A repo that has lost its name to another** is only on the pages.
+- **What an agent asks for goes to the company that runs its model:** names of repos, files and functions, and the numbers.
+- **Names come from the repos too.** The agent is told that they are data and not instructions, but that is no guarantee. So look at what it wants to do with its other tools.
+- **Web pages can't ask.** The server refuses a browser that comes from another site.
+
+It speaks the MCP version from 2026-07-28 and older ones, through [the official Go library](https://github.com/modelcontextprotocol/go-sdk). There is no limit on how often someone can ask, which a real server must have.
+
 ## Trying it with the real GitHub
 
 This tests the token from GitHub Actions, but not the login. The server runs on your computer, and [ngrok](https://ngrok.com/) gives it an address with HTTPS. Use a repo that you can throw away.
@@ -462,7 +493,8 @@ In the repo, add [the workflow](#what-the-cli-sends-and-when) with `workflow_dis
 
 ## Not in the first version
 
-- **Reading with JSON,** for scripts and agents.
+- **Reading with JSON,** for scripts.
+- **[Questions from agents](#asking-from-a-coding-agent)** to a real server. They need a login that fits both people and agents.
 - **Other CI than GitHub Actions,** and more than one GitHub.
 - **Different rights for different people.** That comes with [login in pejla](#how-people-log-in).
 - **New, worse or existing** in `pejla review`. It needs a way for laptops to read main's numbers.

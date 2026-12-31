@@ -80,24 +80,34 @@ func shortNames(files []string) []string {
 	return short
 }
 
-// strongest gives those that change together most, as long as there is room for their names.
-func strongest(document *format.Document) []arc {
+// pairsOf gives all that belong together, and first those that change together most.
+func pairsOf(document *format.Document) []arc {
 	commits := map[string]int{} // from all months in the report, as for the pairs, and not only those that still count
 	for _, c := range document.Churn {
 		for _, n := range c.Commits {
 			commits[c.File] += n
 		}
 	}
-	var arcs []arc
-	names := map[string]bool{}
+	var pairs []arc
 	for _, pair := range document.Together {
 		one, other := pair.Files[0], pair.Files[1]
 		part := partOf(pair.Commits, min(commits[one], commits[other]))
-		if pair.Commits < oftenTogether || part < partTogether || !hasRoom(names, one, other) {
-			continue
+		if pair.Commits >= oftenTogether && part >= partTogether {
+			pairs = append(pairs, arc{One: one, Other: other, Commits: pair.Commits, Part: part, Mostly: part >= mostlyTogether})
 		}
-		names[one], names[other] = true, true
-		arcs = append(arcs, arc{One: one, Other: other, Commits: pair.Commits, Part: part, Mostly: part >= mostlyTogether})
+	}
+	return pairs
+}
+
+// strongest gives the first of them, as long as there is room for their names.
+func strongest(document *format.Document) []arc {
+	var arcs []arc
+	names := map[string]bool{}
+	for _, pair := range pairsOf(document) {
+		if hasRoom(names, pair.One, pair.Other) {
+			names[pair.One], names[pair.Other] = true, true
+			arcs = append(arcs, pair)
+		}
 	}
 	return arcs
 }

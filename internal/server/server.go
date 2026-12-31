@@ -34,6 +34,9 @@ type Server struct {
 	}
 	Store *store.Store
 	Log   *slog.Logger
+	// Address is where people find the pages. With it, the server also answers coding agents. There is no login for them yet, so
+	// it's only for a server that nobody else can reach.
+	Address string
 
 	parsing sync.Mutex // one at a time, as it takes a lot of memory
 }
@@ -48,6 +51,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /repos/{id}/file", guarded(s.file))
 	mux.HandleFunc("GET /style.css", guarded(style))
 	mux.HandleFunc("GET /sora.woff2", guarded(font))
+	if s.Address != "" {
+		mux.Handle("/mcp", s.agents())
+	}
 	return otelhttp.NewHandler(otelhttp.RouteMiddleware(mux), "pejla serve", otelhttp.WithRouteTracking(),
 		otelhttp.WithFilter(func(r *http.Request) bool { return r.URL.Path != "/healthz" }))
 }
