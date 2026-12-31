@@ -227,6 +227,37 @@ func TestGetPartOfRepo(t *testing.T) {
 	}
 }
 
+// A folder only decides which files are listed, and not what is a problem or where the copies are.
+func TestCopiesOutsideTheFolder(t *testing.T) {
+	a := newAgent(t)
+	partly := copyIn(20, "x/a.go", "y/b.go")
+	partly.Places[0].Accepted = &format.Accepted{Reason: "only here"}
+	a.send(t, identity.Run{RepoID: 1, Repo: "acme/shop", ID: 1, Attempt: 1}, code{commit: commitOf(1), at: time.Now(), problems: []format.Problem{partly}})
+	for folder, want := range map[string]fileRow{
+		"x": {"x/a.go", 0, 1, []string{"y/b.go"}, worstRow{Category: "copy", Value: 20, Limit: 10}},
+		"y": {"y/b.go", 0, 1, []string{"x/a.go"}, worstRow{Category: "copy", Value: 20, Limit: 10}},
+	} {
+		same(t, folder, answerOf[repoAnswer](t, a, "get_repo", map[string]any{"repo": "acme/shop", "folder": folder}).Files, []fileRow{want})
+	}
+}
+
+// A repo often starts empty, and the change is then from the first score, as on the first page.
+func TestChangeAfterAnEmptyReport(t *testing.T) {
+	a := newAgent(t)
+	now := time.Now()
+	empty := &format.Document{Commit: commitOf(1), Time: now.AddDate(0, -3, 0), Report: format.NewReport(), Churn: []format.Churn{}}
+	if _, err := a.store.Save(t.Context(), &identity.Run{RepoID: 1, Repo: "acme/shop", ID: 1, Attempt: 1}, empty); err != nil {
+		t.Fatal(err)
+	}
+	a.send(t, identity.Run{RepoID: 1, Repo: "acme/shop", ID: 2, Attempt: 1}, code{commit: commitOf(2), at: now.AddDate(0, -2, 0)})
+	a.send(t, identity.Run{RepoID: 1, Repo: "acme/shop", ID: 3, Attempt: 1}, code{commit: commitOf(3), at: now, problems: []format.Problem{complex("a.go", "Run", 1, 10)}})
+	got := answerOf[reposAnswer](t, a, "list_repos", nil).Repos[0]
+	if got.Change == nil {
+		t.Fatalf("%+v", got)
+	}
+	same(t, "change", got.Change.Score, -4.3)
+}
+
 func TestGetFile(t *testing.T) {
 	a := newAgent(t)
 	copied := copyIn(20, "a.go", "b.go")
@@ -357,6 +388,8 @@ func TestQuestionsWithoutAnAnswer(t *testing.T) {
 		{"get_repo", in("folder", "xy"), `there is no folder "xy"`},
 		{"get_repo", in("folder", "x/a"), "there is no folder"},
 		{"get_repo", in("category", "speed"), "category"},
+		{"get_repo", in("category", "nesting"), "pejla has not measured nesting here"},
+		{"get_file", in("file", "x/a.go", "category", "nesting"), "pejla has not measured nesting here"},
 		{"get_repo", in("limit", 0), "limit"},
 		{"get_repo", in("limit", 101), "limit"},
 		{"get_repo", in("next", "x"), "the list has changed"},

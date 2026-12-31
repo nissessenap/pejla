@@ -33,8 +33,8 @@ type repoRow struct {
 	Score     *float64       `json:"score,omitempty" jsonschema:"missing if there are no functions"`
 	Worst     *categoryScore `json:"worst,omitempty" jsonschema:"the category with the lowest score. Missing if there are no problems"`
 	Functions int            `json:"functions"`
-	Change    *difference    `json:"change,omitempty" jsonschema:"missing if there is only one report from the last 12 months"`
-	Start     []string       `json:"start_with" jsonschema:"at most three files to fix first"`
+	Change    *difference    `json:"change,omitempty" jsonschema:"missing if there are fewer than two scores from the last 12 months"`
+	Start     []string       `json:"start_with" jsonschema:"at most three files to fix first. Empty if no file with problems has changed in the last 12 months"`
 	OwnLimits bool           `json:"own_limits" jsonschema:"the repo has changed pejla's limits, which also changes its score"`
 	Page      string         `json:"page" jsonschema:"for people"`
 }
@@ -65,7 +65,7 @@ func (a agents) listRepos(ctx context.Context, q reposQuestion) (reposAnswer, er
 	if err != nil {
 		return reposAnswer{}, err
 	}
-	history, err := a.Store.History(ctx, store.AllRepos, now, 2) // the first and the last
+	history, err := a.Store.History(ctx, store.AllRepos, now, mostOnFirstPage)
 	if err != nil {
 		return reposAnswer{}, err
 	}

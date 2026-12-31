@@ -30,6 +30,8 @@ var templates = template.Must(template.New("").Funcs(template.FuncMap{"label": l
 
 const (
 	pageTimeout = 20 * time.Second
+	// mostOnFirstPage is how many reports from each repo there are in a trend there.
+	mostOnFirstPage = 60
 	// oldAfter is when the numbers of a repo are marked as old. It may only be a quiet repo, but it may also have stopped sending.
 	oldAfter = 30 * 24 * time.Hour
 )
@@ -54,7 +56,7 @@ func (s *Server) repos(w http.ResponseWriter, r *http.Request) {
 		s.failed(w, err)
 		return
 	}
-	history, err := s.Store.History(ctx, store.AllRepos, now, 60)
+	history, err := s.Store.History(ctx, store.AllRepos, now, mostOnFirstPage)
 	if err != nil {
 		s.failed(w, err)
 		return

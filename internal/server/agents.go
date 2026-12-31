@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -183,12 +182,4 @@ func shown(value float64, ok bool) *float64 {
 		return nil
 	}
 	return &number
-}
-
-// onlyRule gives those of one category, or all if it's empty.
-func onlyRule(problems []format.Problem, rule string) []format.Problem {
-	if rule == "" {
-		return problems
-	}
-	return slices.DeleteFunc(slices.Clone(problems), func(p format.Problem) bool { return p.Rule != rule })
 }

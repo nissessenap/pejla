@@ -84,7 +84,11 @@ func (a agents) getFile(ctx context.Context, q fileQuestion) (fileAnswer, error)
 		return fileAnswer{}, noFile(q.File)
 	}
 	problems := problemsIn(document.Report, q.File)
-	page, about, err := pageOf(worstFirst(onlyRule(problems, q.Category)), func(p format.Problem) string {
+	asked, err := onlyRule(&format.Report{Functions: functionsIn(document.Report, q.File), Problems: problems}, q.Category)
+	if err != nil {
+		return fileAnswer{}, err
+	}
+	page, about, err := pageOf(worstFirst(asked.Problems), func(p format.Problem) string {
 		return fmt.Sprint(p.Rule, p.Value, p.Places[0].File, p.Places[0].FirstLine)
 	}, q.paging)
 	if err != nil {

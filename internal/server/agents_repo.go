@@ -68,11 +68,10 @@ func (a agents) getRepo(ctx context.Context, q repoQuestion) (repoAnswer, error)
 		return repoAnswer{}, err
 	}
 	now := time.Now()
-	document, err := part(latest.Document, q.Folder, q.Category, now)
+	all, err := toFix(*latest.Document, q, now)
 	if err != nil {
 		return repoAnswer{}, err
 	}
-	all := score.ToFix(document, now)
 	files, about, err := pageOf(all, func(f score.File) string { return f.Name }, q.paging)
 	if err != nil {
 		return repoAnswer{}, err
@@ -90,6 +89,18 @@ func (a agents) getRepo(ctx context.Context, q repoQuestion) (repoAnswer, error)
 		answer.Files = append(answer.Files, fileRowOf(f))
 	}
 	return answer, nil
+}
+
+// toFix gives all the files that were asked for, not only a page.
+func toFix(document format.Document, q repoQuestion, now time.Time) ([]score.File, error) {
+	folder, err := folderIn(&document, q.Folder, now)
+	if err != nil {
+		return nil, err
+	}
+	if document.Report, err = onlyRule(document.Report, q.Category); err != nil {
+		return nil, err
+	}
+	return score.ToFixIn(&document, folder, now), nil
 }
 
 func wholeOf(report *format.Report) *wholeRepo {
@@ -117,29 +128,30 @@ func fileRowOf(f score.File) fileRow {
 	return row
 }
 
-// part gives a report with only the problems that were asked for, and that nobody accepted. For a copy, that is the places in the
-// folder. It is an error if no measured file is in the folder, as an empty list would look healthy.
-func part(document *format.Document, folder, rule string, now time.Time) (*format.Document, error) {
+// folderIn gives the folder as names of files start with it, or "" for the whole repo. It is an error if no measured file is in it,
+// as an empty list would look healthy.
+func folderIn(document *format.Document, folder string, now time.Time) (string, error) {
 	inside := strings.TrimSuffix(strings.TrimPrefix(folder, "./"), "/") + "/"
 	if inside == "/" || inside == "./" {
-		inside = ""
+		return "", nil
 	}
-	if inside != "" && !slices.ContainsFunc(score.Files(document, now), func(f score.Measured) bool { return strings.HasPrefix(f.Name, inside) }) {
-		return nil, question{fmt.Sprintf("there is no folder %q with code that pejla measured in the latest report. Tests are left out", folder)}
+	if !slices.ContainsFunc(score.Files(document, now), func(f score.Measured) bool { return strings.HasPrefix(f.Name, inside) }) {
+		return "", question{fmt.Sprintf("there is no folder %q with code that pejla measured in the latest report. Tests are left out", folder)}
 	}
-	report := *document.Report
-	report.Problems = nil
-	for _, p := range onlyRule(document.Report.Problems, rule) {
-		if is, _ := p.Accepted(); is {
-			continue
-		}
-		p.Places = slices.DeleteFunc(slices.Clone(p.Places), func(at format.Place) bool { return !strings.HasPrefix(at.File, inside) })
-		if len(p.Places) > 0 {
-			report.Problems = append(report.Problems, p)
-		}
+	return inside, nil
+}
+
+// onlyRule gives a report with the problems of one category, or all if it's empty. It is an error if that wasn't measured, for the
+// same reason as in folderIn.
+func onlyRule(report *format.Report, rule string) (*format.Report, error) {
+	if rule == "" {
+		return report, nil
 	}
-	some := *document
-	some.Report = &report
+	if _, measured := score.Of(report).Costs[rule]; !measured {
+		return nil, question{fmt.Sprintf("pejla has not measured %s here. It may not do that in this language, or there are no functions", rule)}
+	}
+	some := *report
+	some.Problems = slices.DeleteFunc(slices.Clone(report.Problems), func(p format.Problem) bool { return p.Rule != rule })
 	return &some, nil
 }
 
